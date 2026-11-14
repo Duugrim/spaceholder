@@ -34,6 +34,103 @@
     gap: 8px;
   }
 
+  // Above the list: kind filter · search · row height, one dense row.
+  .inventory-toolbar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+
+    > .sh-kind-strip {
+      flex: 0 1 auto;
+    }
+  }
+
+  .inventory-search {
+    display: flex;
+    flex: 1 1 8rem;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 24px;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid var(--sh-border);
+    border-radius: 6px;
+    background: var(--sh-surface-1);
+    color: var(--sh-text-dim);
+
+    > i {
+      flex: 0 0 auto;
+      font-size: 11px;
+    }
+
+    > input {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      color: var(--sh-text);
+      font-size: 12px;
+      outline: none;
+    }
+
+    &:focus-within {
+      border-color: var(--sh-border-focus);
+    }
+  }
+
+  .inventory-density {
+    display: flex;
+    flex: 0 0 auto;
+    overflow: hidden;
+    border: 1px solid var(--sh-border);
+    border-radius: 6px;
+    background: var(--sh-surface-2);
+  }
+
+  .inventory-density__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    min-width: 24px;
+    height: 22px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--sh-text-muted);
+
+    + .inventory-density__btn {
+      border-left: 1px solid var(--sh-border);
+    }
+
+    i {
+      font-size: 11px;
+    }
+
+    &:hover {
+      background: var(--sh-surface-3);
+      color: var(--sh-text);
+    }
+
+    &.is-active {
+      background: rgba(74, 110, 74, 0.35);
+      box-shadow: inset 0 -2px 0 rgba(74, 110, 74, 0.9);
+      color: #9fe39f;
+    }
+  }
+
   .inventory-preview-card,
   .inventory-preview-empty {
     padding: 10px;
@@ -586,6 +683,15 @@
     justify-content: space-between;
     gap: 10px;
 
+    &[hidden] {
+      display: none;
+    }
+
+    // A container shown only because something inside it matches the filter.
+    &.is-context {
+      opacity: 0.5;
+    }
+
     position: relative;
     background: linear-gradient(135deg, var(--sh-surface-2) 0%, var(--sh-surface-3) 100%);
     border: 1px solid var(--sh-inv-tag-border);
@@ -701,6 +807,7 @@
     width: 24px;
     height: 24px;
     min-width: 24px;
+    min-height: 0;
     padding: 0;
     align-self: center;
 
@@ -713,20 +820,77 @@
     }
   }
 
-  .inventory-item-card .item-image {
-    flex: 0 0 auto;
+  .inventory-item-card .item-info {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
 
-    img {
-      width: 32px;
-      height: 32px;
-      border-radius: var(--sh-radius-sm);
-      border: 1px solid var(--sh-inv-tag-border);
+  .inventory-item-card .item-qty,
+  .inventory-item-card .item-weight-total {
+    flex: 0 0 auto;
+    color: var(--sh-text-dim);
+    font-family: $font-mono;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .inventory-item-card .item-weight-total {
+    min-width: 3.5rem;
+    text-align: right;
+  }
+
+  // Quick access pin: on the row under the pointer or selected, always when on.
+  .inventory-row-pin {
+    display: inline-flex;
+    flex: 0 0 22px;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--sh-text-dim);
+    opacity: 0;
+
+    i {
+      font-size: 10px;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--sh-text);
+      opacity: 1;
+    }
+
+    &.is-active {
+      color: #9fe39f;
+      opacity: 1;
     }
   }
 
-  .inventory-item-card .item-info {
-    flex: 1 1 auto;
-    min-width: 0;
+  .inventory-item-card:hover .inventory-row-pin,
+  .inventory-item-card.is-selected .inventory-row-pin {
+    opacity: 0.7;
+  }
+
+  // A row with nothing to pin keeps the place of the pin, so the weight column stays straight.
+  .inventory-row-pin--gap {
+    visibility: hidden;
+  }
+
+  .inventory-item-card .inventory-row-pin.is-active,
+  .inventory-item-card .inventory-row-pin:hover {
+    opacity: 1;
   }
 
   .inventory-item-card .item-name {
@@ -935,14 +1099,15 @@
     }
 
     .inventory-list {
+      gap: 2px;
       padding-right: 0;
       margin-right: 0;
     }
 
     .inventory-item-card {
-      padding: 0 5px 0 0;
-      min-height: 48px;
-      gap: 8px;
+      padding: 0 4px 0 6px;
+      min-height: 26px;
+      gap: 6px;
       border-radius: var(--sh-radius-md) 0 0 var(--sh-radius-md);
       border-right: none;
 
@@ -971,17 +1136,16 @@
       gap: 8px;
     }
 
-    .inventory-item-card .item-image {
-      align-self: stretch;
-      display: flex;
+    .inventory-list--compact .inventory-item-card .item-name {
+      font-size: 12px;
+    }
 
-      img {
-        width: 48px;
-        height: 48px;
-        border-radius: var(--sh-radius-md) 0 0 var(--sh-radius-md);
-        border: none;
-        border-right: 1px solid var(--sh-inv-tag-border);
-        object-fit: cover;
+    // Large rows: a bigger glyph, still no picture (the preview shows the big one).
+    .inventory-list--normal .inventory-item-card {
+      min-height: 36px;
+
+      .sh-item-glyph {
+        --sh-glyph-size: 24px;
       }
     }
 

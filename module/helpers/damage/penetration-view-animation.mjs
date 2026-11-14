@@ -5,9 +5,9 @@
  * only at the rows that are its own (the head of a group it meets, the layers it goes through), and when it is done
  * — a layer held it, or it flew out — the next one goes. The energy stream of a row fills as a bullet reaches it, a
  * layer that holds a projectile stops it: the bullet fades out and a short red dash
- * (`.spaceholder-penetration__stopmark`) is left at the bottom of its stream, the sharp end resting on it, and a thin
- * line (`__stopline`) leads from the dash to the row of the layer that stopped it. Used by the window
- * (`penetration-view-app.mjs`) and by the cards over the tokens (`penetration-overlay.mjs`) alike.
+ * (`.spaceholder-penetration__stopmark`) is left in the middle of the row, where its stream ends, the sharp end
+ * resting on it. A row starts to fill only when the fill of the row before it is over: the bullet waits for it.
+ * Used by the window (`penetration-view-app.mjs`) and by the cards over the tokens (`penetration-overlay.mjs`) alike.
  *
  * DOM only (Web Animations API), no Foundry. Without it — or once it is over, skipped, or with
  * `prefers-reduced-motion` — the end state is shown: the "not reached yet" look (`is-pending`) is only ever
@@ -27,7 +27,7 @@ const ROW = '.spaceholder-penetration__row';
 const STRIP = 'spaceholder-penetration__strip';
 const HEAD = 'spaceholder-penetration__row--head';
 const CLASS = 'spaceholder-penetration';
-const SVG_NS = 'http://www.w3.org/2000/svg';
+const LIVE_FLOW = '.spaceholder-penetration__flow-svg--live';
 
 /** Timing (ms): a bullet's travel to a row is proportional to the distance, within these bounds. */
 const TRAVEL_MIN_MS = 220;
@@ -84,6 +84,9 @@ export class PenetrationPlayback {
 
   #playing = false;
 
+  /** When the stream of the row reached last has filled (`performance.now()`). */
+  #filledAt = 0;
+
   /**
    * @param {HTMLElement} root `.spaceholder-penetration`
    * @param {Object} [options]
@@ -116,10 +119,10 @@ export class PenetrationPlayback {
 
   /** Take away what a run left: the bullets and the dashes. */
   #clear() {
-    this.#root?.querySelectorAll?.(`.${CLASS}__bullet, .${CLASS}__stopmark, .${CLASS}__stopline`).forEach((el) => el.remove());
+    this.#root?.querySelectorAll?.(`.${CLASS}__bullet, .${CLASS}__stopmark`).forEach((el) => el.remove());
   }
 
-  /** The red dash that says a projectile stopped: at the bottom of the row that held it, in the lane of the projectile. */
+  /** The red dash that says a projectile stopped: in the middle of the row that held it, in the lane of the projectile. */
   #showMark(row, lane) {
     const stack = this.#stack;
     if (!stack) return null;
@@ -127,42 +130,18 @@ export class PenetrationPlayback {
     mark.className = `${CLASS}__stopmark`;
     mark.style.setProperty('--lane', String(lane));
     mark.style.setProperty('--lanes', String(Number(row.closest(GROUP)?.dataset.lanes) || 1));
-    mark.style.transform = `translateY(${row.offsetTop + row.offsetHeight - 1}px)`;
+    mark.style.transform = `translateY(${row.offsetTop + (row.offsetHeight / 2) - 1}px)`;
     stack.append(mark);
-    this.#connect(row, mark);
     return mark;
   }
 
-  /**
-   * The thin line from the right edge of a stop dash, at the bottom of its lane, to the left edge of the name of the
-   * row that stopped the projectile, at the middle of that row — so it reads which layer stopped which lane.
-   */
-  #connect(row, mark) {
-    const stack = this.#stack;
-    const label = row.querySelector(`.${CLASS}__label, .${CLASS}__who`);
-    if (!stack || !label) return;
-    const x1 = mark.offsetLeft + mark.offsetWidth;
-    const y1 = row.offsetTop + row.offsetHeight - 1 + mark.offsetHeight / 2;
-    const x2 = row.offsetLeft + row.clientLeft + label.offsetLeft - 3;
-    const y2 = row.offsetTop + row.offsetHeight / 2;
-    if (!(x2 - x1 > 2)) return;
-    const width = x2 - x1;
-    const height = Math.max(1, Math.abs(y1 - y2));
-    const svg = stack.ownerDocument.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', `${CLASS}__stopline`);
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    svg.setAttribute('aria-hidden', 'true');
-    svg.style.left = `${x1}px`;
-    svg.style.top = `${Math.min(y1, y2)}px`;
-    svg.style.width = `${width}px`;
-    svg.style.height = `${height}px`;
-    const line = stack.ownerDocument.createElementNS(SVG_NS, 'line');
-    line.setAttribute('x1', '0');
-    line.setAttribute('y1', String(y1 > y2 ? height : 0));
-    line.setAttribute('x2', String(width));
-    line.setAttribute('y2', String(y1 > y2 ? 0 : height));
-    svg.append(line);
-    stack.append(svg);
+  /** The row starts to fill now; the next one has to wait for that. */
+  #fill(row) {
+    row.classList.remove('is-pending');
+    row.classList.add('is-reached');
+    const live = row.querySelector(LIVE_FLOW);
+    const seconds = live ? parseFloat(getComputedStyle(live).transitionDuration) : 0;
+    if (seconds > 0) this.#filledAt = performance.now() + (seconds * 1000);
   }
 
   /** The bullet fades out where it is, then the dash appears in its place. @returns {Promise<boolean>} still the current run */
@@ -239,6 +218,7 @@ export class PenetrationPlayback {
 
     this.#setPlaying(true);
     this.#clear();
+    this.#filledAt = 0;
     root.classList.add('is-animating');
     root.classList.remove('is-done');
     for (const row of root.querySelectorAll(ROW)) {
@@ -307,8 +287,12 @@ export class PenetrationPlayback {
       move.cancel();
       y = target;
 
-      row.classList.remove('is-pending');
-      row.classList.add('is-reached');
+      const left = this.#filledAt - performance.now();
+      if (left > 0) {
+        await wait(left);
+        if (run !== this.#run) return 'cancelled';
+      }
+      this.#fill(row);
       const energy = String(row.dataset.widths ?? '').split(/\s+/)[lane];
       if (energy !== undefined && energy !== '') bullet.style.setProperty('--bullet-energy', energy);
 

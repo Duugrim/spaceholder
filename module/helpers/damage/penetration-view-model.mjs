@@ -60,11 +60,15 @@ const FLOW_HALF_PCT = 0.4;
 
 const r1 = (n) => Math.round(n * 10) / 10;
 
+/** A stream that ends in a row comes to its point here, percent of the height of the row: where the bullet stops. */
+const STREAM_END_PCT = 50;
+
 /**
  * The outline of the stream of a row, drawn in a 100×100 box stretched over the row: a shape as wide as the
  * energy entering the row (`w0`) at the top and as the energy leaving it (`w1`) at the bottom, and the two
- * side edges (the top and the bottom are not stroked: the next row continues the stream). One lane per
- * projectile: the column is cut into as many slots, each lane is drawn in its own.
+ * side edges (the top and the bottom are not stroked: the next row continues the stream). A lane with nothing
+ * leaving the row ends in a point in the middle of it. One lane per projectile: the column is cut into as many
+ * slots, each lane is drawn in its own.
  * @param {Array<{ w0: number, w1: number }|null>} lanes widths (0–100) of every lane; `null`: the lane is not here
  * @returns {{ shape: string, edges: string }} `d` of the filled shapes, `d` of the stroked edges
  */
@@ -80,8 +84,9 @@ export function lanesFlowGeometry(lanes) {
     const r0 = r1(center + lane.w0 * 0.01 * FLOW_HALF_PCT * slot);
     const l1 = r1(center - lane.w1 * 0.01 * FLOW_HALF_PCT * slot);
     const r1x = r1(center + lane.w1 * 0.01 * FLOW_HALF_PCT * slot);
-    shape.push(`M ${l0} 0 L ${r0} 0 L ${r1x} 100 L ${l1} 100 Z`);
-    edges.push(`M ${l0} 0 L ${l1} 100 M ${r0} 0 L ${r1x} 100`);
+    const bottom = lane.w1 > 0 ? 100 : STREAM_END_PCT;
+    shape.push(`M ${l0} 0 L ${r0} 0 L ${r1x} ${bottom} L ${l1} ${bottom} Z`);
+    edges.push(`M ${l0} 0 L ${l1} ${bottom} M ${r0} 0 L ${r1x} ${bottom}`);
   });
   return { shape: shape.join(' '), edges: edges.join(' ') };
 }
@@ -514,9 +519,8 @@ function groupChipFields(group, t, f) {
 }
 
 /**
- * The preview of a layer: a headline that says what happened to the projectile ("pierces Kevlar 1 mm, energy
- * 46 (92%) → 6 (12%)", "Kevlar 3 mm stops 9x19, energy 30 (60%) → 0") and the rows behind it — the armour piece,
- * the resistance, the damage by type "before → after", the other types, the loss before the layer, wear, the
+ * The preview of a layer: a short headline, the layer and what happened to it ("Kevlar 1 mm: pierced"), and the
+ * rows behind it — the energy, the armour piece, the resistance, the damage by type "before → after", the other types, the loss before the layer, wear, the
  * blow handed on, the damage the tissue took, the organs hit. Several projectiles at the layer: how many got
  * through, a row for each, the damage of all of them together.
  *
@@ -525,25 +529,16 @@ function groupChipFields(group, t, f) {
 function buildStageDetail(stage, { projectile, layer, energy, withPct, typeLabel, t, f, lanes, laneCount }) {
   const many = lanes.length > 1;
   const primary = primaryItem(many ? { items: stage.items ?? [] } : stage) ?? {};
-  const data = {
-    projectile,
-    layer,
-    before: formatValue(primary.eIn),
-    after: formatValue(primary.eOut),
-    beforePct: String(energyPercent(primary.eIn, energy) ?? ''),
-    afterPct: String(energyPercent(primary.eOut, energy) ?? ''),
-    coverage: formatValue(stage.notes?.coverage),
-  };
-  const known = energy !== null && Number.isFinite(Number(primary.eIn));
-  const pickKey = (name) => `${I18N}.Tip.${name}${known ? '' : 'Plain'}`;
+  const data = { layer, coverage: formatValue(stage.notes?.coverage) };
+  const pickKey = (name) => `${I18N}.Tip.${name}`;
 
   let headline;
   const held = many ? lanes.filter((l) => itemsOfLane(stage, l).every((item) => item.verdict === 'hold')).length : 0;
   const passed = many ? lanes.length - held : 0;
   if (stage.verdict === 'skip') {
     headline = stage.skip === 'gap'
-      ? f(`${I18N}.Tip.Gap`, data, `${projectile}: ${layer}`)
-      : f(`${I18N}.Tip.Skip`, data, `${projectile}: ${layer}`);
+      ? f(`${I18N}.Tip.Gap`, data, layer)
+      : f(`${I18N}.Tip.Skip`, data, layer);
   } else if (stage.kind === 'wall' && stage.notes?.reason === 'opaque') {
     headline = f(`${I18N}.Tip.WallOpaque`, data, `${layer}`);
   } else if (stage.kind === 'wall' && stage.notes?.reason === 'unbounded') {
@@ -553,9 +548,9 @@ function buildStageDetail(stage, { projectile, layer, energy, withPct, typeLabel
     headline = f(`${I18N}.Tip.${name}`, { ...data, pass: String(passed), hold: String(held), total: String(lanes.length) }, `${layer}: ${passed}/${lanes.length}`);
   } else if (stage.kind === 'tissue') {
     const name = stage.verdict === 'pass' ? 'TissuePass' : (stage.notes?.inShell ? 'TissueShell' : 'TissueHold');
-    headline = f(pickKey(name), data, `${projectile}: ${layer}`);
+    headline = f(pickKey(name), data, layer);
   } else {
-    headline = f(pickKey(stage.verdict === 'pass' ? 'Pass' : 'Hold'), data, `${projectile}: ${layer}`);
+    headline = f(pickKey(stage.verdict === 'pass' ? 'Pass' : 'Hold'), data, layer);
   }
 
   const rows = [];

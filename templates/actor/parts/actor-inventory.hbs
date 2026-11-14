@@ -127,66 +127,101 @@
     </aside>
 
     <section class="inventory-list-column">
-      <div class='inventory-list'>
+      <div class="inventory-toolbar">
+        {{> "systems/spaceholder/templates/partials/sh-inventory-kind-strip.hbs"
+            kinds=inventoryFilter.kinds action="inventory-kind" label=inventoryFilter.kindLabel}}
+        <label class="inventory-search">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input
+            type="search"
+            data-inventory-search
+            value="{{inventoryFilter.query}}"
+            placeholder="{{inventoryFilter.searchLabel}}"
+            aria-label="{{inventoryFilter.searchLabel}}"
+            autocomplete="off"
+          />
+        </label>
+        <div class="inventory-density" role="group" aria-label="{{localize 'SPACEHOLDER.Inventory.Density.Label'}}">
+          {{#each inventoryDensities as |d|}}
+            <button
+              type="button"
+              class="inventory-density__btn {{#if d.active}}is-active{{/if}}"
+              data-action="inventory-density"
+              data-density="{{d.id}}"
+              data-tooltip="{{d.label}}"
+              aria-label="{{d.label}}"
+              aria-pressed="{{#if d.active}}true{{else}}false{{/if}}"
+            ><i class="{{d.icon}}" aria-hidden="true"></i></button>
+          {{/each}}
+        </div>
+      </div>
+
+      <div class='inventory-list inventory-list--{{inventoryDensity}}'>
         {{#each inventoryRows as |row|}}
           <div
-            class='inventory-item-card{{#if row.depth}} inventory-item-card--nested{{/if}}{{#if row.isSnapshot}} inventory-item-card--storage-snapshot{{/if}}{{#if row.tagClass}} {{row.tagClass}}{{/if}}{{#if row.isHeld}} inventory-item-card--held{{/if}}{{#if row.isSelected}} is-selected{{/if}}'
+            class='inventory-item-card{{#if row.depth}} inventory-item-card--nested{{/if}}{{#if row.isSnapshot}} inventory-item-card--storage-snapshot{{/if}}{{#if row.tagClass}} {{row.tagClass}}{{/if}}{{#if row.isHeld}} inventory-item-card--held{{/if}}{{#if row.isSelected}} is-selected{{/if}}{{#if row.isContext}} is-context{{/if}}'
             data-action="inventory-row-select"
+            data-inventory-row
             data-inventory-row-key='{{row.key}}'
+            data-row-key='{{row.key}}'
+            data-parent-key='{{row.parentKey}}'
+            data-kinds='{{row.kindsText}}'
+            data-name='{{row.name}}'
             {{#if row.itemId}}data-item-id='{{row.itemId}}'{{/if}}
             {{#if row.canDropContainer}}data-sh-inventory-container-drop="1"{{/if}}
             style='--sh-inv-depth: {{row.depth}};{{#if row.tagStyle}} {{row.tagStyle}}{{/if}}'
             role="button"
             tabindex="0"
+            {{#if row.isHidden}}hidden{{/if}}
           >
             <div class='item-main'>
-              <div class='item-image'>
-                {{#if row.isDocument}}
-                <a class='rollable' data-roll-type='item'>
-                  <img
-                    src='{{row.img}}'
-                    title='{{row.name}}'
-                    width='48'
-                    height='48'
-                  />
-                </a>
-                {{else}}
-                  <img
-                    src='{{row.img}}'
-                    title='{{row.name}}'
-                    width='48'
-                    height='48'
-                  />
-                {{/if}}
-              </div>
+              {{> "systems/spaceholder/templates/partials/sh-item-glyph.hbs" glyph=row.glyph}}
               <div class='item-info'>
-                <div class='item-name'>{{row.displayName}}</div>
+                <span class='item-name'>{{row.name}}</span>
                 {{#if row.isSnapshot}}
-                  <div class='item-details'>
-                    <span class='item-storage-kind'>{{localize 'SPACEHOLDER.Inventory.NestedStorageItem'}}</span>
-                  </div>
+                  <span class='item-storage-kind'>{{localize 'SPACEHOLDER.Inventory.NestedStorageItem'}}</span>
                 {{/if}}
               </div>
+              {{#if row.hasChildren}}
+                <button
+                  type="button"
+                  class="icon-btn inventory-row-toggle {{#if row.isCollapsed}}is-collapsed{{/if}}"
+                  data-action="inventory-row-toggle"
+                  data-inventory-row-key="{{row.key}}"
+                  title="{{#if row.isCollapsed}}{{localize 'SPACEHOLDER.Inventory.ExpandItem'}}{{else}}{{localize 'SPACEHOLDER.Inventory.CollapseItem'}}{{/if}}"
+                >
+                  <i class="fa-solid fa-chevron-down"></i>
+                </button>
+              {{/if}}
+              {{#if row.qtyText}}<span class='item-qty'>{{row.qtyText}}</span>{{/if}}
+              {{#if row.weightText}}<span class='item-weight-total'>{{row.weightText}}</span>{{/if}}
             </div>
-            {{#if row.hasChildren}}
+            {{#if row.isDocument}}
               <button
                 type="button"
-                class="icon-btn inventory-row-toggle {{#if row.isCollapsed}}is-collapsed{{/if}}"
-                data-action="inventory-row-toggle"
-                data-inventory-row-key="{{row.key}}"
-                title="{{#if row.isCollapsed}}{{localize 'SPACEHOLDER.Inventory.ExpandItem'}}{{else}}{{localize 'SPACEHOLDER.Inventory.CollapseItem'}}{{/if}}"
-              >
-                <i class="fa-solid fa-chevron-down"></i>
-              </button>
+                class="inventory-row-pin {{#if row.quickAccess}}is-active{{/if}}"
+                data-action="inventory-quick-access"
+                data-item-id="{{row.itemId}}"
+                data-tooltip="{{localize 'SPACEHOLDER.Inventory.QuickAccess'}}"
+                aria-label="{{localize 'SPACEHOLDER.Inventory.QuickAccess'}}: {{row.name}}"
+                aria-pressed="{{#if row.quickAccess}}true{{else}}false{{/if}}"
+              ><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></button>
+            {{else}}
+              <span class="inventory-row-pin inventory-row-pin--gap" aria-hidden="true"></span>
             {{/if}}
           </div>
         {{/each}}
-        {{#unless inventoryRows.length}}
+        {{#if inventoryRows.length}}
+          <div class='empty-inventory' data-inventory-no-match {{#unless inventoryFilter.noMatch}}hidden{{/unless}}>
+            <i class='fa-solid fa-magnifying-glass'></i>
+            <p><em>{{localize 'SPACEHOLDER.Inventory.NoMatch'}}</em></p>
+          </div>
+        {{else}}
           <div class='empty-inventory'>
             <i class='fas fa-box-open'></i>
             <p><em>{{localize 'SPACEHOLDER.Inventory.Empty'}}</em></p>
           </div>
-        {{/unless}}
+        {{/if}}
       </div>
 
       <footer class="inventory-stats inventory-footer">

@@ -1,17 +1,14 @@
 <section class="sh-held-items-panel">
-  <p class="sh-held-items-summary">{{heldItemsSummary}}</p>
-
   {{#if heldItems.length}}
-    {{!-- One toolbar for the selected item; the cards below only select. --}}
-    <div class="sh-held-toolbar" role="toolbar" aria-label="{{heldSelected.name}}">
-      <div class="sh-held-toolbar__tools">
-        {{#if heldSelected.canAttack}}
-          <button type="button" class="icon-btn" data-item-id="{{heldSelected.id}}" data-action="sh-held-item-attack" data-tooltip="{{localize 'SPACEHOLDER.Inventory.HeldActions.AttackTooltip'}}" aria-label="{{localize 'SPACEHOLDER.Inventory.HeldActions.AttackTooltip'}}"><i class="fa-solid fa-crosshairs"></i></button>
-        {{/if}}
-        <button type="button" class="icon-btn" data-item-id="{{heldSelected.id}}" data-action="sh-held-item-open" data-tooltip="{{localize 'SPACEHOLDER.Inventory.HeldActions.OpenTooltip'}}" aria-label="{{localize 'SPACEHOLDER.Inventory.HeldActions.OpenTooltip'}}"><i class="fa-solid fa-pen-to-square"></i></button>
-      </div>
-      {{> "systems/spaceholder/templates/actor/parts/actor-item-action-chips.hbs" actions=heldSelected.actions}}
-    </div>
+    {{!-- The actions of the picked items (the selection of the quick HUD); a click on a card picks it, a double click opens it. --}}
+    {{#each heldSelected as |picked|}}
+      {{#if picked.actions.length}}
+        <div class="sh-held-toolbar" role="toolbar" aria-label="{{picked.name}}">
+          {{#if picked.showName}}<span class="sh-held-toolbar__name">{{picked.name}}</span>{{/if}}
+          {{> "systems/spaceholder/templates/actor/parts/actor-item-action-chips.hbs" actions=picked.actions}}
+        </div>
+      {{/if}}
+    {{/each}}
 
     <div class="sh-held-items-list">
       {{#each heldItems as |entry|}}
@@ -35,4 +32,6 @@
       {{/each}}
     </div>
   {{/if}}
+
+  <p class="sh-held-items-summary">{{heldItemsSummary}}</p>
 </section>

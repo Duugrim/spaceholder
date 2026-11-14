@@ -681,6 +681,12 @@ async function _logicalRound(combat) {
   return Math.max(1, Number(combat?.round) || 1);
 }
 
+/** The mark of an undone row: a glyph (the row itself is dimmed), named for the tooltip and screen readers. */
+function _renderUndoneMark(label) {
+  const text = _esc(label || game.i18n?.localize?.("SPACEHOLDER.ActionChatJournal.Undone") || "Undone");
+  return `<span class="spaceholder-action-journal__undone" title="${text}" aria-label="${text}"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>`;
+}
+
 /**
  * @param {object} line
  * @param {object} opts
@@ -695,7 +701,7 @@ function _renderUndoButton(line, opts = {}) {
   const undoable = line.undoable !== false && String(line.kind) !== "system";
   const undone = !!line.undone;
   if (!undoable) return "";
-  if (undone) return `<span class="spaceholder-action-journal__undone">${_esc(undoneLabel)}</span>`;
+  if (undone) return _renderUndoneMark(undoneLabel);
   const scopeAttr = undoScope ? ` data-undo-scope="${_esc(undoScope)}"` : "";
   const nestedAttr = nested ? ` data-nested="1"` : "";
   return `<button type="button" class="spaceholder-action-journal__undo" data-action="sh-journal-undo"
@@ -748,11 +754,15 @@ function _renderStandardRowHtml(line, ctx) {
       }</span>`
     : "";
   const liAttrs = `class="spaceholder-action-journal__row ${rowClass}" data-line-id="${_esc(line.id || "")}" data-event-id="${_esc(line.combatEventId || "")}"${isReaction ? ` title="${a11yTitle}"` : ""}`;
+  // A reaction is somebody else's action on this turn: the name says whose.
+  const who = isReaction && String(line.actorName || "").trim()
+    ? `<span class="spaceholder-action-journal__who">${_esc(String(line.actorName).trim())}</span>`
+    : "";
   return `<li ${liAttrs}>
       ${gutter}
       <span class="spaceholder-action-journal__main">
         <span class="spaceholder-action-journal__kind"><i class="${_lineIconClass(line)}" aria-hidden="true"></i></span>
-        <span class="spaceholder-action-journal__text">${label}</span>
+        <span class="spaceholder-action-journal__text">${who}${label}</span>
       </span>
       ${_renderApChipHtml(line.apCost)}
       <span class="spaceholder-action-journal__tools">${detailToggle}${btn}</span>
@@ -815,7 +825,7 @@ function _renderMoveGroupHtml(group, ctx) {
           { undoScope: "group" }
         )
       : groupUndone
-      ? `<span class="spaceholder-action-journal__undone">${_esc(game.i18n?.localize?.("SPACEHOLDER.ActionChatJournal.Undone") || "Undone")}</span>`
+      ? _renderUndoneMark()
       : "";
 
   const flatReacts = [];
@@ -911,12 +921,53 @@ function _renderMoveGroupHtml(group, ctx) {
   </li>`;
 }
 
+function _apOf(value) {
+  return Math.max(0, Number(value) || 0);
+}
+
+/**
+ * AP the owner of the journal spent this round: the main lines that were not undone. Reactions are paid by
+ * somebody else, so they do not count.
+ * @param {Array<object>} lines
+ * @returns {number}
+ */
+export function journalApTotal(lines) {
+  let total = 0;
+  for (const line of Array.isArray(lines) ? lines : []) {
+    if (line?.kind === "moveGroup") {
+      for (const seg of line.segments || []) if (!seg?.undone) total += _apOf(seg?.apCost);
+      continue;
+    }
+    if (line?.isReaction || line?.undone) continue;
+    total += _apOf(line?.apCost);
+  }
+  return total;
+}
+
+/**
+ * The head of the journal: whose turn it is, which round, and what the turn cost. It stands in for the chat
+ * message's own header (hidden for round journals), so the total sits in the column of the row costs.
+ * @param {{ title: string, actorName: string, total: number, round: number }} head
+ */
+function _renderJournalHead({ title, actorName, total, round }) {
+  const who = actorName ? `<span class="spaceholder-action-journal__head-who">${_esc(actorName)}</span>` : "";
+  const spentLabel = game.i18n?.localize?.("SPACEHOLDER.ActionChatJournal.SpentTotal") || "Spent this turn";
+  const spent = round > 0 && total > 0
+    ? `<span class="spaceholder-action-journal__head-total" title="${_esc(spentLabel)}">${_esc(total)}</span>`
+    : "";
+  return `<div class="spaceholder-action-journal__head">
+      <span class="spaceholder-action-journal__head-title">${who}<span class="spaceholder-action-journal__head-round">${_esc(title)}</span></span>
+      ${spent}
+    </div>`;
+}
+
 /**
  * @param {Array<object>} lines
- * @param {number} round
+ * @param {number} round 0 for an attack posted outside combat (no round, no total)
  * @param {string} title
+ * @param {{ actorName?: string }} [head] whose journal it is
  */
-export function buildActionJournalHtml(lines, round, title) {
+export function buildActionJournalHtml(lines, round, title, { actorName = "" } = {}) {
   const reactionLabel = game.i18n?.localize?.("SPACEHOLDER.ActionChatJournal.ReactionBadge") || "Reaction";
   const detailsLabel = game.i18n?.localize?.("SPACEHOLDER.ActionChatJournal.ShowDetails") || "Details";
   const expandLabel =
@@ -928,9 +979,15 @@ export function buildActionJournalHtml(lines, round, title) {
     if (line?.kind === "moveGroup") return _renderMoveGroupHtml(line, ctx);
     return _renderStandardRowHtml(line, ctx);
   });
-  const t = _esc(title);
-  return `<div class="spaceholder-action-journal" data-spaceholder-action-journal="1">
-    <div class="spaceholder-action-journal__title">${t}</div>
+  const head = _renderJournalHead({
+    title: String(title ?? ""),
+    actorName: String(actorName || "").trim(),
+    total: journalApTotal(lines),
+    round: Number(round) || 0,
+  });
+  const roundClass = Number(round) > 0 ? " spaceholder-action-journal--round" : "";
+  return `<div class="spaceholder-action-journal${roundClass}" data-spaceholder-action-journal="1">
+    ${head}
     <ol class="spaceholder-action-journal__list">${rows.join("")}</ol>
   </div>`;
 }
@@ -971,6 +1028,18 @@ export function canWriteActionJournal(actor, combat, combatant) {
   return !!actor.testUserPermission?.(game.user, ownerLevel);
 }
 
+/**
+ * The journal message of the actor for a round, if it is there.
+ * @param {Actor} actor
+ * @param {number} round
+ * @returns {ChatMessage|null}
+ */
+function _roundJournalMessage(actor, round) {
+  const ctx = actor.getFlag?.(MODULE_NS, FLAG_ROUND_CHAT) || {};
+  const messageId = ctx.round === round ? String(ctx.messageId || "").trim() : "";
+  return (messageId ? game.messages?.get?.(messageId) : null) ?? null;
+}
+
 export async function ensureCombatActionJournalMessage({
   actor,
   combat,
@@ -982,19 +1051,18 @@ export async function ensureCombatActionJournalMessage({
   const title =
     (game.i18n?.format?.("SPACEHOLDER.ActionChatJournal.Title", { round: String(round) }) ||
       `Round ${round}`);
-  const ctx = actor.getFlag?.(MODULE_NS, FLAG_ROUND_CHAT) || {};
-  const messageId = ctx.round === round ? String(ctx.messageId || "").trim() : "";
-  const existing = messageId ? game.messages?.get?.(messageId) : null;
+  const existing = _roundJournalMessage(actor, round);
   if (existing?.id) return existing;
   const lines = withStartLine ? [_buildStartTurnLine({ actor, combat, combatant })] : [];
-  const content = buildActionJournalHtml(lines, round, title);
+  const actorName = String(actor.name || "").trim();
+  const content = buildActionJournalHtml(lines, round, title, { actorName });
   const msg = await ChatMessage.create({
     author: game.user.id,
     speaker: ChatMessage.getSpeaker({ actor }),
     content,
     flags: {
       [MODULE_NS]: {
-        [FLAG_JOURNAL]: { schema: JOURNAL_SCHEMA, round, lines },
+        [FLAG_JOURNAL]: { schema: JOURNAL_SCHEMA, round, lines, actorName },
       },
     },
   });
@@ -1109,6 +1177,7 @@ async function _appendCombatActionJournalLineNow({
       actorUuid: String(actor.uuid),
       actorName: String(actorName || "").trim(),
     };
+    const isNewMessage = !_roundJournalMessage(anchorA, round);
     const msg = await ensureCombatActionJournalMessage({
       actor: anchorA,
       combat,
@@ -1129,9 +1198,16 @@ async function _appendCombatActionJournalLineNow({
       lines.push(newLine);
     }
 
-    const content = buildActionJournalHtml(lines, round, title);
+    const ownerName = String(prev.actorName || anchorA.name || "").trim();
+    const content = buildActionJournalHtml(lines, round, title, { actorName: ownerName });
     const sh = { ...(msg.flags?.[MODULE_NS] || {}) };
-    sh[FLAG_JOURNAL] = { ...prev, schema: JOURNAL_SCHEMA, round, lines };
+    sh[FLAG_JOURNAL] = { ...prev, schema: JOURNAL_SCHEMA, round, lines, actorName: ownerName };
+    // A message that has just been created is already the last one in the chat. Re-posting it would delete it under
+    // Foundry's notification of the new message, which then fails on the missing element.
+    if (isNewMessage) {
+      await msg.update({ content, [`flags.${MODULE_NS}.${FLAG_JOURNAL}`]: sh[FLAG_JOURNAL] });
+      return;
+    }
     await _replaceJournalMessage(msg, {
       content,
       journalFlags: sh[FLAG_JOURNAL],
@@ -1184,7 +1260,7 @@ export async function applyJournalReplaceMessageAsGm({ messageId, journalFlags, 
   const title =
     game.i18n?.format?.("SPACEHOLDER.ActionChatJournal.Title", { round: String(round) }) || `Round ${round}`;
   const fresh = await _replaceJournalMessageNow(message, {
-    content: buildActionJournalHtml(lines, round, title),
+    content: buildActionJournalHtml(lines, round, title, { actorName: journalFlags?.actorName }),
     journalFlags: { ...journalFlags, schema: JOURNAL_SCHEMA, round, lines },
     anchorActor: await _resolveActorByUuid(anchorActorUuid),
   });
@@ -1227,7 +1303,7 @@ async function _toggleMoveGroupExpandedInMessage(message, groupId, currentlyExpa
   const title =
     game.i18n?.format?.("SPACEHOLDER.ActionChatJournal.Title", { round: String(round) }) ||
     `Round ${round}`;
-  const content = buildActionJournalHtml(lines, round, title);
+  const content = buildActionJournalHtml(lines, round, title, { actorName: fj?.actorName });
   if (!(await _canReplaceJournalMessage(message, null, lines))) {
     _renderJournalContentLocally(message.id, content);
     return;
@@ -1302,7 +1378,7 @@ export async function markJournalLineUndoneInMessage(message, lineId, opts = {})
   const title =
     game.i18n?.format?.("SPACEHOLDER.ActionChatJournal.Title", { round: String(round) }) ||
     `Round ${round}`;
-  const content = buildActionJournalHtml(lines, round, title);
+  const content = buildActionJournalHtml(lines, round, title, { actorName: fj?.actorName });
   const sh = { ...(message.flags?.[MODULE_NS] || {}) };
   sh[FLAG_JOURNAL] = { ...fj, schema: JOURNAL_SCHEMA, round, lines };
 
@@ -1468,7 +1544,7 @@ async function _applyJournalUndoClick(btn, message) {
   }
 }
 
-/** The penetration button of an attack row: open the view of its shot (the track is in this message). */
+/** A row of an attack (a hit, a miss): open the penetration view of its shot (the track is in this message). */
 function _openPenetrationFromControl(control) {
   const shotId = control.getAttribute("data-shot-id") || "";
   const message = _getChatMessageForJournalControl(control);
@@ -1525,6 +1601,20 @@ function _installDelegatedJournalUiOnce() {
       ev.preventDefault();
       ev.stopPropagation();
       void _applyJournalUndoClick(undo, message);
+    },
+    true
+  );
+
+  // A row of a hit is a button (role="button"): Enter and Space open its penetration view like a click.
+  document.addEventListener(
+    "keydown",
+    (ev) => {
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      const row = ev.target?.closest?.('[data-action="sh-journal-open-penetration"][role="button"]');
+      if (!row?.closest?.('[data-spaceholder-action-journal="1"]')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      _openPenetrationFromControl(row);
     },
     true
   );

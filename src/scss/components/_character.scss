@@ -611,8 +611,9 @@
   }
 
   .sh-held-items-panel {
+    display: flex;
+    flex-direction: column;
     margin: 10px 0 10px 0;
-    padding: 5px 5px 5px 0;
     border: 1px solid var(--sh-border);
     border-radius: 0;
     background: rgba(0, 0, 0, 0.24);
@@ -691,62 +692,39 @@
     gap: 6px;
   }
 
+  // The closing line of the panel: who holds what. It stays at the bottom however tall the panel is.
   .sh-held-items-summary {
-    margin: 0;
-    padding-left: 8px;
+    margin: auto 0 0;
+    padding: 5px 8px;
+    border-top: 1px solid var(--sh-border);
     font-size: 12px;
     color: var(--sh-text-muted);
   }
 
-  // One toolbar for the selected held item (its action chips plus attack / open), the cards below only select.
+  // The action chips of a picked held item, the top rows of the panel.
   .sh-held-toolbar {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 6px 0 0 8px;
-    padding: 6px;
-    border: 1px solid var(--sh-border);
-    border-radius: var(--sh-radius-md);
-    background: rgba(255, 255, 255, 0.03);
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--sh-border);
   }
 
-  .sh-held-toolbar__tools {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-
-    .icon-btn {
-      flex: 0 0 auto;
-      box-sizing: border-box;
-      width: 24px;
-      height: 24px;
-      min-width: 24px;
-      min-height: 24px;
-      padding: 0;
-      line-height: 1;
-
-      i {
-        font-size: 12px;
-        line-height: 1;
-      }
-    }
+  .sh-held-toolbar__name {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: var(--sh-text-muted);
   }
 
   .sh-held-items-list {
-    margin-top: 6px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
   }
 
   .sh-held-item-card {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 5px 4px 8px;
-    border: 1px solid var(--sh-border);
-    border-radius: 0 var(--sh-radius-md) var(--sh-radius-md) 0;
-    border-left: none;
+    padding: 4px 8px;
+    border: 1px solid transparent;
     background: rgba(255, 255, 255, 0.03);
     cursor: pointer;
 

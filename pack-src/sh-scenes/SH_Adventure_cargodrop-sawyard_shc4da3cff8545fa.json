@@ -1,0 +1,39 @@
+{
+  "_id": "shc4da3cff8545fa",
+  "name": "Каргодроп: площадка распиловки",
+  "img": "systems/spaceholder/assets/scenes/cargodrop-sawyard/preview-night.webp",
+  "caption": "Вторая карта кампании: остов, который захватила банда, и подступы к нему.",
+  "description": "<p>Две карты, у каждой ночь и день.</p><p><strong>Подступы к остову</strong> — километр пустоши, клетка 10 м. Где бьёт верхняя турель, мины, посты и круг патруля — регионы, их видит только ГМ на слое регионов.</p><p><strong>Площадка распиловки</strong> — остов, закопанный на 5 м: трюм, земля с палубой и верх корпуса тремя уровнями сцены. Между ними люки, съезд в рез и лестница лесов. Всё, что можно сдвинуть, и полотна дверей — плитки, дверь шлюза заперта.</p>",
+  "folder": null,
+  "sort": 100,
+  "flags": {},
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "exportSource": null,
+    "coreVersion": "14.360",
+    "systemId": "spaceholder",
+    "systemVersion": "0.178",
+    "createdTime": 1794000000000,
+    "modifiedTime": 1794000000000,
+    "lastModifiedBy": null
+  },
+  "_key": "!adventures!shc4da3cff8545fa",
+  "actors": [],
+  "cards": [],
+  "combats": [],
+  "folders": [
+    "cargodrop-sawyard/folders/Каргодроп_shcb4850db8091fa.json"
+  ],
+  "items": [],
+  "journal": [],
+  "playlists": [],
+  "scenes": [
+    "cargodrop-sawyard/scenes/Каргодроп_подступы_к_остову_ночь_shc4fd5ba66058c5.json",
+    "cargodrop-sawyard/scenes/Каргодроп_подступы_к_остову_день_shc257d859873ca1.json",
+    "cargodrop-sawyard/scenes/Каргодроп_площадка_распиловки_ночь_shc6004b5bf87fd7.json",
+    "cargodrop-sawyard/scenes/Каргодроп_площадка_распиловки_день_shce495c407e7cd8.json"
+  ],
+  "tables": [],
+  "macros": []
+}

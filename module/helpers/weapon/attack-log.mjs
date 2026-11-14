@@ -19,7 +19,10 @@
  * - `Impact`: one token the shot reached: `{ tokenUuid, name, kind: 'line'|'area', outcome:
  *   'hit'|'area'|'pass', shotId, clock, centrality, energyScale, quality: 'crit'|'full'|'glancing', qualityLabel,
  *   crit, pickedGroup, coverage, coverageMode, effectScale, partName, organs: string[], damage: [{type, amount}],
- *   queued, failed, through, exit }` — a line hit carries the hit quality (`hit-quality.mjs`: how centrally the hitbox was met
+ *   zone, body: { stage, share? }, queued, failed, through, exit }` — `zone` is the aiming-arc zone the shot was
+ *   taken in, `body` what the hit did to the body (`hit-result.mjs`: blocked / pierced / wound with the share of
+ *   the part's HP gone / disabled / destroyed; absent while the damage waits for the GM);
+ *   a line hit carries the hit quality (`hit-quality.mjs`: how centrally the hitbox was met
  *   and the share of the projectile's energy that reached the target); `pass` is a projectile that flew
  *   past the token; `exit` is the damage of the bullet that left the target's body and flew on, `through`
  *   the name of the target it left before it reached this one (the impacts of a ray are in flight order).

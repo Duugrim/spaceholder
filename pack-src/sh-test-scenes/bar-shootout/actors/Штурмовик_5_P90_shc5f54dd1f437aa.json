@@ -56,8 +56,7 @@
           ]
         }
       ],
-      "rootRef": "head#1",
-      "hitGroupOverride": ""
+      "rootRef": "head#1"
     },
     "heightM": 1.75,
     "speedMps": 3,

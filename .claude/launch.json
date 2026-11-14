@@ -4,8 +4,23 @@
     {
       "name": "balance-tool",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["tools/balance/server.mjs", "--port", "8767"],
+      "runtimeArgs": [
+        "tools/balance/server.mjs",
+        "--port",
+        "8767"
+      ],
       "port": 8767
+    },
+    {
+      "name": "foundry",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "E:/Foundry14/Foundry Virtual Tabletop/resources/app/main.mjs",
+        "--dataPath=E:/FoundryVTT",
+        "--world=dev1",
+        "--noupnp"
+      ],
+      "port": 30000
     }
   ]
 }

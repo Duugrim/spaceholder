@@ -8,7 +8,7 @@
  */
 
 /** Bumped when a registry changes in a way an integrating package has to know about. */
-export const INTEGRATION_API_VERSION = 1;
+export const INTEGRATION_API_VERSION = 2;
 
 /** Actor types left out of the create-actor dialog (they stay valid, only creation by hand is hidden). */
 export const hiddenActorTypes = new Set();
@@ -135,95 +135,6 @@ export function activateFactionSheetSections(root, args) {
 }
 
 // ---------------------------------------------------------------------------
-// Faction block of the hotbar
-// ---------------------------------------------------------------------------
-
-/**
- * @typedef {object} HotbarQuickAction
- * @property {string} key       Unique within the provider.
- * @property {string} icon      Font Awesome classes.
- * @property {string} label     Tooltip and aria-label: the control's name.
- * @property {boolean} [disabled]
- * @property {boolean} [active]
- * @property {(event: Event, button: HTMLElement) => void|Promise<void>} [onClick]
- *
- * @typedef {object} HotbarIndicator
- * @property {string} key
- * @property {string} text
- * @property {string} [tooltip]
- *
- * @typedef {object} HotbarFactionItems
- * @property {string} id
- * @property {(ctx: object) => Promise<HotbarQuickAction[]>|HotbarQuickAction[]} [quickActions]
- * @property {(ctx: object) => Promise<HotbarIndicator[]>|HotbarIndicator[]} [indicators]
- */
-const hotbarFactionItems = createRegistry();
-
-/** Prefix of the `data-action` of a button that belongs to a provider; the rest is `<provider id>:<key>`. */
-export const HOTBAR_EXTENSION_ACTION_PREFIX = 'ext:';
-
-/**
- * @param {HotbarFactionItems} spec
- * @returns {() => void}  Unregister.
- */
-export function registerHotbarFactionItems(spec) {
-  const id = requireId(spec, 'hotbar faction items');
-  if (spec.quickActions === undefined && spec.indicators === undefined) {
-    throw new TypeError(`SpaceHolder | integration: hotbar faction items "${id}" give neither quickActions nor indicators`);
-  }
-  if (spec.quickActions !== undefined) requireFunction(spec.quickActions, 'quickActions', `hotbar faction items "${id}"`);
-  if (spec.indicators !== undefined) requireFunction(spec.indicators, 'indicators', `hotbar faction items "${id}"`);
-  return hotbarFactionItems.add(id, { id, quickActions: spec.quickActions, indicators: spec.indicators });
-}
-
-/**
- * Ask every provider for its buttons and indicators.
- * @param {object} ctx  Passed to the providers (the user, the active faction, ...).
- * @returns {Promise<{quickActions: object[], indicators: object[], handlers: Map<string, Function>}>}
- *          Buttons carry a ready `data-action` in `action`; `handlers` maps it to the provider's `onClick`.
- */
-export async function collectHotbarFactionItems(ctx) {
-  const quickActions = [];
-  const indicators = [];
-  const handlers = new Map();
-
-  for (const provider of hotbarFactionItems.list()) {
-    if (provider.quickActions) {
-      try {
-        for (const item of (await provider.quickActions(ctx)) ?? []) {
-          if (!item?.key || !item.icon || !item.label) continue;
-          const action = `${HOTBAR_EXTENSION_ACTION_PREFIX}${provider.id}:${item.key}`;
-          quickActions.push({
-            key: `${provider.id}:${item.key}`,
-            action,
-            icon: String(item.icon),
-            label: String(item.label),
-            disabled: Boolean(item.disabled),
-            active: Boolean(item.active),
-          });
-          if (typeof item.onClick === 'function') handlers.set(action, item.onClick);
-        }
-      } catch (err) {
-        logProviderError('hotbar quick actions', provider.id, err);
-      }
-    }
-    if (provider.indicators) {
-      try {
-        for (const item of (await provider.indicators(ctx)) ?? []) {
-          const text = String(item?.text ?? '').trim();
-          if (!item?.key || !text) continue;
-          indicators.push({ key: `${provider.id}:${item.key}`, text, tooltip: String(item.tooltip ?? '') });
-        }
-      } catch (err) {
-        logProviderError('hotbar indicators', provider.id, err);
-      }
-    }
-  }
-
-  return { quickActions, indicators, handlers };
-}
-
-// ---------------------------------------------------------------------------
 // Journals that belong to a package, not to the journal workflow
 // ---------------------------------------------------------------------------
 
@@ -294,18 +205,15 @@ export function isRegisteredJournalOperation(options) {
 /**
  * The object published as `game.spaceholder.integration`: everything a package may use, in one place.
  * @param {object} hooks  What only the running system can do.
- * @param {() => void} hooks.requestHotbarFactionRender
  * @param {(page: JournalEntryPage) => string} hooks.getJournalPageStatus
  * @param {() => InfluenceManager|null|undefined} hooks.getInfluenceManager
  */
-export function createIntegrationApi({ requestHotbarFactionRender, getJournalPageStatus, getInfluenceManager }) {
+export function createIntegrationApi({ getJournalPageStatus, getInfluenceManager }) {
   return {
     apiVersion: INTEGRATION_API_VERSION,
     hiddenActorTypes,
     tokenPointerOffTypes,
     registerFactionSheetSection,
-    registerHotbarFactionItems,
-    requestHotbarFactionRender: () => requestHotbarFactionRender(),
     registerServiceJournalPredicate,
     registerJournalOperationMarker,
     getJournalPageStatus: (page) => getJournalPageStatus(page),
@@ -317,7 +225,6 @@ export function createIntegrationApi({ requestHotbarFactionRender, getJournalPag
 /** Empty every registry and type set (tests). */
 export function resetIntegrationRegistry() {
   factionSheetSections.clear();
-  hotbarFactionItems.clear();
   serviceJournalPredicates.clear();
   journalOperationMarkers.clear();
   hiddenActorTypes.clear();

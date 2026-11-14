@@ -1,0 +1,8 @@
+{{!-- Item glyph: the icon of the item's main function with small badges of the next ones, shown in inventory
+  lists instead of the item picture. Context: glyph — `buildItemGlyph()` from inventory-kinds.mjs. --}}
+<span class="sh-item-glyph sh-item-glyph--{{glyph.kind}}" data-tooltip="{{glyph.title}}" aria-label="{{glyph.title}}">
+  <i class="sh-item-glyph__main {{glyph.icon}}" aria-hidden="true"></i>
+  {{#each glyph.badges as |b|}}
+    <span class="sh-item-glyph__badge sh-item-glyph__badge--{{@index}} sh-item-glyph--{{b.id}}" aria-hidden="true"><i class="{{b.icon}}"></i></span>
+  {{/each}}
+</span>

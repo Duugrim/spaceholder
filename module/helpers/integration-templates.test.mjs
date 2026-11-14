@@ -37,31 +37,4 @@ const formOpen = html.indexOf('<form');
 const formClose = html.indexOf('</form>');
 assert.ok(formOpen < html.indexOf('data-faction-section="azimuth-pp"') && html.indexOf('data-faction-section="other"') < formClose, 'the sections are inside the form, so their inputs are saved with the sheet');
 
-// ---- hotbar faction block ----
-const HOTBAR = 'templates/hud/hotbar-faction-ui.hbs';
-const hotbarContext = {
-  toggleLabel: 'Red',
-  active: { uuid: 'Actor.f', name: 'Red', img: 'r.svg' },
-  choices: [],
-  canToggle: false,
-  quickActions: [{ key: 'journal-log', action: 'open-journal-update-log', icon: 'fa-solid fa-book', label: 'Journal log', disabled: false, active: false }],
-};
-
-html = render(HOTBAR, hotbarContext);
-assert.ok(html.includes('data-action="open-journal-update-log"'));
-assert.ok(!html.includes('sh-hotbar-faction__pp'), 'no indicators, no counter');
-
-html = render(HOTBAR, {
-  ...hotbarContext,
-  quickActions: [...hotbarContext.quickActions, { key: 'azimuth:events', action: 'ext:azimuth:events', icon: 'fa-solid fa-bolt', label: 'Events', disabled: false, active: true }],
-  indicators: [{ key: 'azimuth:pp', text: '3/20', tooltip: 'Progression points' }],
-});
-assert.ok(html.includes('data-action="ext:azimuth:events"'), 'a package button is drawn like the others');
-assert.ok(/data-action="ext:azimuth:events"[\s\S]*?aria-pressed="true"/.test(html) || html.includes('is-active'), 'its active state shows');
-assert.ok(html.includes('>3/20</div>'), 'the indicator text is drawn');
-assert.ok(html.includes('data-tooltip="Progression points"'));
-
-html = render(HOTBAR, { ...hotbarContext, indicators: [{ key: 'a:b', text: '5', tooltip: 't' }, { key: 'c:d', text: '6', tooltip: 'u' }] });
-assert.equal((html.match(/sh-hotbar-faction__pp/g) ?? []).length, 2, 'indicators of several packages sit together');
-
 console.log('integration-templates.test.mjs: ok');

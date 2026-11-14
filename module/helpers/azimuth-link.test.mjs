@@ -164,7 +164,6 @@ if (!moduleThere) {
   let sceneTokens = [];
   globalThis.canvas = { grid: { size: GRID }, get scene() { return { id: 's1', tokens: { contents: sceneTokens } }; } };
   const opened = [];
-  let hotbarRedraws = 0;
 
   const { InfluenceManager } = await import('./influence-manager.mjs');
   const manager = new InfluenceManager();
@@ -172,7 +171,6 @@ if (!moduleThere) {
 
   // The system as spaceholder.mjs publishes it
   const integration = registry.createIntegrationApi({
-    requestHotbarFactionRender: () => { hotbarRedraws++; },
     getJournalPageStatus: (page) => (page.draft ? 'draft' : 'approved'),
     getInfluenceManager: () => manager,
   });
@@ -206,14 +204,14 @@ if (!moduleThere) {
 
   await e2e('the versions agree on both sides', () => {
     assert.equal(INTEGRATION_API_VERSION, link.EXPECTED_AZIMUTH_API_VERSION, 'the module offers the version the system expects');
-    assert.equal(registry.INTEGRATION_API_VERSION, 1);
+    assert.equal(registry.INTEGRATION_API_VERSION, 2);
     assert.equal(integration.apiVersion, registry.INTEGRATION_API_VERSION);
   });
 
   await e2e('both halves connect', () => {
     assert.equal(moduleIntegrations.installIntegrations(), 'spaceholder', 'the module accepts the system API');
     assert.equal(hostProfile.isFactionType('faction'), true);
-    assert.equal(hostProfile.showsHotbarBlock(), false);
+    assert.equal(hostProfile.showsHotbarBlock(), true, 'the system has no faction block of its own, the module draws one');
     moduleIntegrations.connectIntegrations(api);
     assert.equal(link.installAzimuthLink(), true);
     assert.equal(link.azimuthLinkState(), 'linked');
@@ -266,26 +264,19 @@ if (!moduleThere) {
     manager.enabled = false;
   });
 
-  await e2e('hotbar: the module adds its buttons and the points counter to the system block', async () => {
-    const ctx = { user: { isGM: true }, isGM: true, active: { uuid: '' }, allowedUuids: [] };
-    const out = await registry.collectHotbarFactionItems(ctx);
-    assert.deepEqual(out.quickActions.map((a) => a.action), ['ext:azimuth:timeline', 'ext:azimuth:progression-points', 'ext:azimuth:events', 'ext:azimuth:influence']);
-    assert.deepEqual(out.indicators, [], 'no counter while progression points are off');
+  await e2e('hotbar: the module block gets the influence switch next to its own buttons', async () => {
+    const { hotbarToolItems } = await load('scripts/helpers/hotbar-items.mjs');
+    const tools = hotbarToolItems({ isGM: true, allowedUuids: [] });
+    assert.deepEqual(tools.map((a) => a.key), ['timeline', 'progression-points', 'events', 'influence']);
 
-    out.handlers.get('ext:azimuth:timeline')();
-    out.handlers.get('ext:azimuth:events')();
+    tools.find((a) => a.key === 'timeline').onClick();
+    tools.find((a) => a.key === 'events').onClick();
     assert.deepEqual(opened, ['timeline', 'events'], "a button opens the module's window");
 
-    const before = hotbarRedraws;
-    out.handlers.get('ext:azimuth:influence')();
-    assert.equal(manager.enabled, true, 'the influence button switches the system\'s zones');
-    assert.equal(hotbarRedraws, before + 1, 'and the block redraws so the button shows its state');
+    tools.find((a) => a.key === 'influence').onClick();
+    assert.equal(manager.enabled, true, "the influence button switches the system's zones");
+    assert.equal(hotbarToolItems({ isGM: true, allowedUuids: [] }).at(-1).active, true, 'and the block shows its state when it is redrawn');
     manager.enabled = false;
-
-    progressionOn = true;
-    fire('updateJournalEntryPage');
-    assert.equal(hotbarRedraws, before + 2, 'the counter follows journal pages while points are on');
-    progressionOn = false;
   });
 
   await e2e('faction sheet: the module adds the points section to the system sheet', async () => {

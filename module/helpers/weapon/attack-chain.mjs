@@ -371,6 +371,17 @@ export async function confirmAttackChain({ actor, steps, totalAp, title = '' }) 
 /** Steps that are real actions worth a line in the combat log even when free (the rest is bookkeeping). */
 const LOGGED_FREE_STEPS = new Set(['hold', 'reload', 'bolt', 'ready']);
 
+/** The icon of a chain step in the combat journal (FontAwesome classes). */
+export const STEP_ICONS = Object.freeze({
+  hold: 'fa-solid fa-hand',
+  exitMode: 'fa-solid fa-arrow-right-from-bracket',
+  enterLine: 'fa-solid fa-gun',
+  enterMode: 'fa-solid fa-sliders',
+  reload: 'fa-solid fa-rotate',
+  bolt: 'fa-solid fa-arrows-left-right-to-line',
+  ready: 'fa-solid fa-angles-right',
+});
+
 /**
  * @param {AttackChainStep} step
  * @returns {boolean}
@@ -444,6 +455,7 @@ export async function executeAttackChain({ actor, weaponItem, token, lineId, mod
         tokenDoc: token?.document ?? null,
         actionId: `weaponChain.${step.kind}`,
         label: step.label,
+        icon: STEP_ICONS[step.kind] ?? null,
         baseCost: step.baseApCost ?? step.apCost,
         cost: step.apCost,
         transactionId: paid.transactionId,
@@ -738,7 +750,11 @@ export async function switchWeaponMode({ actor, weaponItem, lineId, modeId }) {
   if (!line || !mode) return false;
 
   const steps = _priceSteps(actor, _buildModeSwitchSteps(weapon, line, mode));
-  if (!steps.length) return true;
+  const aiming = game.spaceholder?.aimingManager;
+  if (!steps.length) {
+    await aiming?.syncWeaponV3Attack?.({ weaponItem, lineId, modeId });
+    return true;
+  }
 
   const totalAp = steps.reduce((sum, s) => sum + Math.max(0, Number(s.apCost) || 0), 0);
   if (CONFIRM_ATTACK_CHAIN_ENABLED && totalAp > 0) {
@@ -746,7 +762,9 @@ export async function switchWeaponMode({ actor, weaponItem, lineId, modeId }) {
     const confirmed = await confirmAttackChain({ actor, steps: describeChainForConfirm(steps, 0), totalAp, title });
     if (!confirmed) return false;
   }
-  return executeAttackChain({ actor, weaponItem, token: null, lineId, modeId, steps });
+  const switched = await executeAttackChain({ actor, weaponItem, token: null, lineId, modeId, steps });
+  if (switched) await aiming?.syncWeaponV3Attack?.({ weaponItem, lineId, modeId });
+  return switched;
 }
 
 /**

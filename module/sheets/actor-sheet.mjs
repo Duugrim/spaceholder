@@ -6,9 +6,9 @@ import { anatomyManager } from '../anatomy-manager.mjs';
 import { AnatomyEditor } from '../helpers/anatomy-editor.mjs';
 import { enrichHTMLWithFactionIcons, resolveFactionDisplay } from '../helpers/faction-display.mjs';
 import { getWorldFactionActors } from '../helpers/user-factions.mjs';
-import { HITBOX_SCALE_MAX, HITBOX_SCALE_MIN, normalizeHitboxScale } from '../helpers/hitbox-scale.mjs';
-import { DEFAULT_PARAMS } from '../helpers/derived-stats.mjs';
-import { ACTION_DRAG_TYPE, actionApShown, collectActorActions, executeActorAction, getActorActionPoints, listableActions, openItemInteractMenu, resolveActionToken, getFavoriteActionIds, toggleFavoriteAction } from '../helpers/actions/action-service.mjs';
+import { DAMAGE_TYPES } from '../helpers/damage/damage-types.mjs';
+import { getSelectedItemIds, setSelectedItemIds } from '../helpers/hud-selection.mjs';
+import { ACTION_DRAG_TYPE, actionApShown, collectActorActions, executeActorAction, getActorActionPoints, listableActions, openItemInteractMenu, getFavoriteActionIds, toggleFavoriteAction } from '../helpers/actions/action-service.mjs';
 import { describeApCounter, ensureCharacterApSynced } from '../helpers/actions/transaction-ledger.mjs';
 import { openSimpleContextMenu, closeSimpleContextMenu } from '../helpers/simple-context-menu.mjs';
 import {
@@ -53,6 +53,19 @@ import {
   activateFactionSheetSections,
   renderFactionSheetSections,
 } from '../helpers/integration-registry.mjs';
+import {
+  ALL_KINDS,
+  INVENTORY_DENSITIES,
+  applyInventoryRowVisibility,
+  buildItemGlyph,
+  buildKindFilterStrip,
+  getInventoryDensity,
+  inventoryRowVisibility,
+  itemKinds,
+  normalizeInventoryKind,
+  setInventoryDensity,
+  syncKindFilterStrip,
+} from '../helpers/inventory-kinds.mjs';
 
 /**
  * Build a short human-readable summary of armor layers for a coverage
@@ -112,11 +125,10 @@ const PROTOTYPE_TOKEN_HEADER_ACTIONS = new Set([
   'configure-prototype-token',
 ]);
 
-const NPC_SHEET_PRIMARY_TABS = Object.freeze([
-  { id: 'description', icon: 'fas fa-file-lines', labelKey: 'SPACEHOLDER.Tabs.Description' },
-  { id: 'items', icon: 'fas fa-suitcase', labelKey: 'SPACEHOLDER.Tabs.Items' },
-  { id: 'effects', icon: 'fas fa-wand-magic-sparkles', labelKey: 'SPACEHOLDER.Tabs.Effects' },
-]);
+/** Between a body part and an organ in the value of an option of the injury's part list. */
+const INJURY_ORGAN_SEPARATOR = '::';
+/** A click on a held item waits this long, ms: a double click opens the item and must not select it. */
+const HELD_CLICK_DELAY_MS = 220;
 
 const LOOT_SHEET_PRIMARY_TABS = Object.freeze([
   { id: 'items', icon: 'fas fa-box-open', labelKey: 'SPACEHOLDER.Tabs.Inventory' },
@@ -282,9 +294,9 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         editable: this.isEditable,
         fold: this._skillFold,
       });
-    } else if (actorData.type === 'npc' || actorData.type === 'loot') {
+    } else if (actorData.type === 'loot') {
       await this._prepareItems(context);
-      context.sheetPrimaryTabs = actorData.type === 'loot' ? LOOT_SHEET_PRIMARY_TABS : NPC_SHEET_PRIMARY_TABS;
+      context.sheetPrimaryTabs = LOOT_SHEET_PRIMARY_TABS;
     }
 
     // Всегда обновляем данные здоровья при каждой перерисовке
@@ -426,113 +438,6 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       srcAimingArc.deviationBaseDeg = Math.max(0, Number(aimingArcCfg.defaultDeviationBaseDeg) || 1);
     }
     context.system.aimingArc = srcAimingArc;
-    context.hitboxScalePercent = normalizeHitboxScale(context.system.hitboxScale);
-  }
-
-  /**
-   * Open the editor for the hitbox scale (`system.hitboxScale`, percent of the token's size).
-   */
-  async _openHitboxDialog() {
-    if (this.actor?.type !== 'character' || !this.isEditable) return;
-    const current = Math.round(normalizeHitboxScale(
-      this.actor._source?.system?.hitboxScale ?? this.actor.system?.hitboxScale,
-    ));
-
-    await foundry.applications.api.DialogV2.wait({
-      classes: ['spaceholder'],
-      window: {
-        title: game.i18n.localize('SPACEHOLDER.Character.HitboxEditDialogTitle'),
-        icon: 'fa-solid fa-bullseye',
-      },
-      position: { width: 360 },
-      content: `
-        <div class="spaceholder-hitbox-dialog">
-          <div class="form-group">
-            <label for="sh-hitbox-scale">${game.i18n.localize('SPACEHOLDER.Derived.Hitbox')}, %</label>
-            <input id="sh-hitbox-scale" type="number" min="${HITBOX_SCALE_MIN}" max="${HITBOX_SCALE_MAX}" step="1" value="${current}">
-          </div>
-          <p class="hint">${game.i18n.localize('SPACEHOLDER.Character.HitboxEditHint')}</p>
-        </div>
-      `,
-      buttons: [
-        {
-          action: 'apply',
-          label: game.i18n.localize('SPACEHOLDER.Actions.Apply'),
-          icon: 'fa-solid fa-check',
-          default: true,
-          callback: async (dlgEvent) => {
-            const root =
-              dlgEvent?.currentTarget?.form ||
-              dlgEvent?.target?.form ||
-              dlgEvent?.currentTarget?.closest?.('form') ||
-              dlgEvent?.target?.closest?.('form') ||
-              dlgEvent?.currentTarget;
-            const raw = String(root?.querySelector?.('#sh-hitbox-scale')?.value ?? '').trim();
-            if (!raw || !Number.isFinite(Number(raw))) return;
-            await this.actor.update({ 'system.hitboxScale': Math.round(normalizeHitboxScale(raw)) });
-          },
-        },
-        {
-          action: 'cancel',
-          label: game.i18n.localize('SPACEHOLDER.Actions.Cancel'),
-          icon: 'fa-solid fa-times',
-        },
-      ],
-    });
-  }
-
-  /**
-   * Edit the gravity γ acting on the actor (`system.params.gravity`, 1 = Earth): a parameter of the
-   * environment. Height and the species' combat speed belong to the anatomy (anatomy editor).
-   */
-  async _openGravityDialog() {
-    if (this.actor?.type !== 'character' || !this.isEditable) return;
-    const src = this.actor._source?.system ?? {};
-    const raw = Number(src.params?.gravity ?? DEFAULT_PARAMS.gravity);
-    const gravity = Number.isFinite(raw) ? raw : DEFAULT_PARAMS.gravity;
-    const t = (key) => game.i18n.localize(key);
-
-    await foundry.applications.api.DialogV2.wait({
-      classes: ['spaceholder'],
-      window: {
-        title: t('SPACEHOLDER.Character.GravityEditDialogTitle'),
-        icon: 'fa-solid fa-person',
-      },
-      position: { width: 340 },
-      content: `
-        <div class="spaceholder-body-params-dialog">
-          <div class="form-group">
-            <label for="sh-body-gravity">${t('SPACEHOLDER.Derived.Gravity')}</label>
-            <input id="sh-body-gravity" type="number" min="0" step="0.01" value="${gravity}">
-          </div>
-          <p class="hint">${t('SPACEHOLDER.Character.GravityEditHint')}</p>
-        </div>
-      `,
-      buttons: [
-        {
-          action: 'apply',
-          label: t('SPACEHOLDER.Actions.Apply'),
-          icon: 'fa-solid fa-check',
-          default: true,
-          callback: async (dlgEvent) => {
-            const root =
-              dlgEvent?.currentTarget?.form ||
-              dlgEvent?.target?.form ||
-              dlgEvent?.currentTarget?.closest?.('form') ||
-              dlgEvent?.target?.closest?.('form') ||
-              dlgEvent?.currentTarget;
-            const rawValue = String(root?.querySelector?.('#sh-body-gravity')?.value ?? '').trim();
-            const g = rawValue && Number.isFinite(Number(rawValue)) ? Number(rawValue) : null;
-            if (g !== null && g >= 0) await this.actor.update({ 'system.params.gravity': g });
-          },
-        },
-        {
-          action: 'cancel',
-          label: t('SPACEHOLDER.Actions.Cancel'),
-          icon: 'fa-solid fa-times',
-        },
-      ],
-    });
   }
 
   /**
@@ -718,6 +623,10 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
           </div>
           <p class="hint">${game.i18n.localize('SPACEHOLDER.Character.HeaderEditNameHint')}</p>
           <div class="form-group">
+            <label for="sh-character-edit-name-token">${game.i18n.localize('SPACEHOLDER.Character.HeaderEditNameToToken')}</label>
+            <input id="sh-character-edit-name-token" type="checkbox" checked>
+          </div>
+          <div class="form-group">
             <label for="sh-character-edit-disposition">${game.i18n.localize('SPACEHOLDER.Character.HeaderEditDisposition')}</label>
             <select id="sh-character-edit-disposition">${dispositionRows}</select>
           </div>
@@ -751,7 +660,11 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
 
             updates['system.gFaction'] = String(root?.querySelector?.('#sh-character-edit-faction')?.value ?? '').trim();
 
+            const nameToToken = !!nameTrim && !!root?.querySelector?.('#sh-character-edit-name-token')?.checked;
+            if (nameToToken) updates['prototypeToken.name'] = nameTrim;
+
             if (Object.keys(updates).length) await this.actor.update(updates);
+            if (nameToToken) await this._renameTokens(nameTrim);
           },
         },
         {
@@ -761,6 +674,16 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         },
       ],
     });
+  }
+
+  /**
+   * Give the actor's tokens its new name: the token of this sheet if it was opened from one, otherwise the tokens
+   * linked to the actor. Unlinked copies are separate characters and keep their names.
+   * @param {string} name
+   */
+  async _renameTokens(name) {
+    const tokens = this.actor.isToken ? [this.actor.token] : this.actor.getDependentTokens({ linked: true });
+    await Promise.all(tokens.filter((token) => token?.isOwner).map((token) => token.update({ name })));
   }
 
   /**
@@ -1337,12 +1260,8 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       container: { fill: 'rgba(125, 113, 175, 0.24)', border: 'rgba(125, 113, 175, 0.72)' },
       armor: { fill: 'rgba(90, 138, 158, 0.24)', border: 'rgba(90, 138, 158, 0.72)' },
     };
-    /** Fixed visual order when several tags are on. */
-    const kinds = [];
-    if (tags.isWeapon || tags.isMelee || tags.isRanged || tags.isThrown) kinds.push('weapon');
-    if (tags.isAmmo) kinds.push('ammo');
-    if (tags.isContainer) kinds.push('container');
-    if (tags.isArmor) kinds.push('armor');
+    /** Fixed visual order when several tags are on (the kind order of inventory lists). */
+    const kinds = itemKinds({ system: { itemTags: tags } }).filter((kind) => Object.hasOwn(palette, kind));
     if (!kinds.length) return { tagClass: '', tagStyle: '' };
 
     const n = kinds.length;
@@ -1365,6 +1284,8 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
   /**
    * Flat rows for the character inventory tab: root items first, then both
    * actor-container children and weapon/ammo nested-storage snapshots.
+   * Children of a collapsed row are listed too (the filter finds them there);
+   * `inventoryRowVisibility` decides what is shown.
    *
    * @param {Actor} actor
    * @param {Item[]} rootGearOrder
@@ -1373,26 +1294,33 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
   _buildInventoryDisplayRows(actor, rootGearOrder) {
     const rows = [];
     const collapsed = this._inventoryCollapsedKeys ??= new Set();
-    const kg = game.i18n?.localize?.('SPACEHOLDER.Units.Kg') ?? 'kg';
+    const localize = (key) => game.i18n?.localize?.(key) ?? key;
+    const kg = localize('SPACEHOLDER.Units.Kg');
 
     const makeInventoryMeta = (itemLike) => {
       const quantity = Math.max(0, Number(itemLike?.system?.quantity) || 0);
       const unitWeight = Math.max(0, Number(itemLike?.system?.weight) || 0);
       const totalWeight = Math.round(unitWeight * quantity * 100) / 100;
-      const name = String(itemLike?.name ?? '').trim() || (game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.UntitledAction') ?? 'Unnamed');
+      const kinds = itemKinds(itemLike);
       return {
+        name: String(itemLike?.name ?? '').trim() || localize('SPACEHOLDER.ActionsSystem.UI.UntitledAction'),
         quantity,
         unitWeight,
         totalWeight,
-        displayName: `${name} x ${quantity}, ${totalWeight} ${kg}`,
+        qtyText: quantity === 1 ? '' : `×${quantity}`,
+        weightText: totalWeight > 0 ? `${totalWeight} ${kg}` : '',
+        kinds,
+        kindsText: kinds.join(' '),
+        glyph: buildItemGlyph(itemLike, localize),
       };
     };
 
     /**
      * @param {Item} item
      * @param {number} depth
+     * @param {string} parentKey
      */
-    const visitDocument = (item, depth) => {
+    const visitDocument = (item, depth, parentKey) => {
       if (!item || item.type !== 'item') return;
       const tags = item.system?.itemTags || {};
       const isWeapon = !!(tags.isWeapon || tags.isMelee || tags.isRanged || tags.isThrown);
@@ -1411,15 +1339,12 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       const meta = makeInventoryMeta(item);
       const tagVisual = this._buildInventoryRowTagVisual(tags);
       rows.push({
+        ...meta,
         item,
         depth,
         key,
+        parentKey,
         itemId: item.id,
-        name: item.name,
-        displayName: meta.displayName,
-        quantity: meta.quantity,
-        unitWeight: meta.unitWeight,
-        totalWeight: meta.totalWeight,
         img: item.img || Item.DEFAULT_ICON,
         system: item.system,
         isDocument: true,
@@ -1432,16 +1357,16 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         hasChildren,
         isCollapsed: collapsed.has(key),
         isHeld: !!item.system?.held,
+        quickAccess: !!item.system?.quickAccess,
         tagClass: tagVisual.tagClass,
         tagStyle: tagVisual.tagStyle,
       });
-      if (!hasChildren || collapsed.has(key)) return;
       for (const cid of childIds) {
         const child = actor.items.get(cid);
-        visitDocument(child, depth + 1);
+        visitDocument(child, depth + 1, key);
       }
       for (const child of storageChildren) {
-        visitStorageSnapshot(child, item, [child.id], depth + 1);
+        visitStorageSnapshot(child, item, [child.id], depth + 1, key);
       }
     };
     /**
@@ -1449,8 +1374,9 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
      * @param {Item} hostItem
      * @param {string[]} path
      * @param {number} depth
+     * @param {string} parentKey
      */
-    const visitStorageSnapshot = (item, hostItem, path, depth) => {
+    const visitStorageSnapshot = (item, hostItem, path, depth, parentKey) => {
       if (!item) return;
       const storageChildren = getNestedStorage(item).contents;
       const key = `nested:${hostItem.id}:${path.join('/')}`;
@@ -1458,14 +1384,11 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       const meta = makeInventoryMeta(item);
       const tagVisual = this._buildInventoryRowTagVisual(item.system?.itemTags);
       rows.push({
+        ...meta,
         item,
         depth,
         key,
-        name: item.name,
-        displayName: meta.displayName,
-        quantity: meta.quantity,
-        unitWeight: meta.unitWeight,
-        totalWeight: meta.totalWeight,
+        parentKey,
         img: item.img || Item.DEFAULT_ICON,
         system: item.system ?? {},
         isSnapshot: true,
@@ -1482,14 +1405,13 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         tagClass: tagVisual.tagClass,
         tagStyle: tagVisual.tagStyle,
       });
-      if (!hasChildren || collapsed.has(key)) return;
       for (const child of storageChildren) {
-        visitStorageSnapshot(child, hostItem, [...path, child.id], depth + 1);
+        visitStorageSnapshot(child, hostItem, [...path, child.id], depth + 1, key);
       }
     };
 
     for (const item of rootGearOrder) {
-      visitDocument(item, 0);
+      visitDocument(item, 0, '');
     }
     return rows;
   }
@@ -1555,6 +1477,17 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
 
     // Character / loot: flat rows for inventory UI — root items first, then nested under each container
     const inventoryRows = this._buildInventoryDisplayRows(this.actor, gear);
+    // Kind / text filter of the list (this sheet only) and collapsed containers decide which rows show.
+    const inventoryFilter = this._inventoryFilter ??= { kind: ALL_KINDS, query: '' };
+    const rowVisibility = inventoryRowVisibility(inventoryRows, {
+      ...inventoryFilter,
+      collapsedKeys: this._inventoryCollapsedKeys ?? [],
+    });
+    for (const row of inventoryRows) {
+      const state = rowVisibility.get(row.key);
+      row.isHidden = state === 'hidden';
+      row.isContext = state === 'context';
+    }
     const selectedKey = String(this._inventorySelectedRowKey ?? '').trim();
     const selectedInventoryRow = inventoryRows.find((row) => row.key === selectedKey) || inventoryRows[0] || null;
     this._inventorySelectedRowKey = selectedInventoryRow?.key ?? '';
@@ -1566,7 +1499,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       const noDescription = game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.NoDescription') ?? 'No description';
       const escape = foundry.utils?.escapeHTML ?? ((s) => String(s ?? ''));
       selectedInventoryRow.enrichedDescription = desc
-        ? await TextEditor.enrichHTML(desc, {
+        ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(desc, {
           async: true,
           secrets: this.document.isOwner,
           relativeTo: selectedInventoryRow.isDocument ? selectedInventoryRow.item : this.actor,
@@ -1580,6 +1513,22 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     context.gear = gear;
     context.inventoryRows = inventoryRows;
     context.selectedInventoryRow = selectedInventoryRow;
+    const L = (key) => game.i18n?.localize?.(key) ?? key;
+    context.inventoryFilter = {
+      kinds: buildKindFilterStrip(inventoryRows, inventoryFilter.kind, L),
+      query: inventoryFilter.query,
+      kindLabel: L('SPACEHOLDER.Inventory.KindFilter'),
+      searchLabel: L('SPACEHOLDER.Inventory.Search'),
+      noMatch: inventoryRows.length > 0 && inventoryRows.every((row) => row.isHidden || row.isContext),
+    };
+    const inventoryDensity = getInventoryDensity();
+    context.inventoryDensity = inventoryDensity;
+    context.inventoryDensities = INVENTORY_DENSITIES.map((id) => ({
+      id,
+      active: id === inventoryDensity,
+      icon: id === 'compact' ? 'fa-solid fa-bars' : 'fa-solid fa-grip-lines',
+      label: L(id === 'compact' ? 'SPACEHOLDER.Inventory.Density.Compact' : 'SPACEHOLDER.Inventory.Density.Normal'),
+    }));
     context.features = features;
     context.spells = spells;
     context.totalWeight = Math.round(totalWeight * 100) / 100; // Round to 2 decimal places
@@ -1590,24 +1539,22 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       .sort((a, b) => String(a?.name ?? '').localeCompare(String(b?.name ?? ''), game.i18n?.lang || 'en'));
     const heldNames = heldItems.map((item) => String(item?.name ?? '').trim()).filter(Boolean).join(', ');
     const actorName = String(this.actor?.name ?? '').trim() || (game.i18n?.localize?.('SPACEHOLDER.Actor.UnknownName') ?? 'Actor');
-    // One of the held items is selected; the toolbar above the cards acts on it (the first one until the user picks).
-    const heldSelectedItem = heldItems.find((item) => item.id === this._heldSelectedItemId) ?? heldItems[0] ?? null;
-    this._heldSelectedItemId = heldSelectedItem?.id ?? '';
+    // The selection is the quick HUD's: what is picked here is picked there, and the other way round.
+    const selectedIds = new Set(getSelectedItemIds(this.actor));
+    const heldSelected = heldItems.filter((item) => selectedIds.has(item.id));
     context.heldItems = heldItems.map((item) => ({
       id: item.id,
       name: String(item?.name ?? '').trim() || (game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.UntitledAction') ?? 'Unnamed'),
       img: item?.img || Item.DEFAULT_ICON,
       typeLabel: game.i18n?.localize?.('SPACEHOLDER.ItemTypes.Item') ?? 'Item',
-      isSelected: item.id === heldSelectedItem?.id,
+      isSelected: selectedIds.has(item.id),
     }));
-    context.heldSelected = heldSelectedItem
-      ? {
-        id: heldSelectedItem.id,
-        name: String(heldSelectedItem.name ?? '').trim(),
-        canAttack: !!heldSelectedItem.canAttack,
-        actions: this._buildItemActionsForPreview({ isDocument: true, item: heldSelectedItem }),
-      }
-      : null;
+    context.heldSelected = heldSelected.map((item) => ({
+      id: item.id,
+      name: String(item.name ?? '').trim(),
+      showName: heldSelected.length > 1,
+      actions: this._buildItemActionsForPreview({ isDocument: true, item }),
+    }));
     context.heldItemsSummary = heldNames
       ? (game.i18n?.format?.('SPACEHOLDER.Inventory.HeldSummaryWithItems', { name: actorName, items: heldNames }) ?? `${actorName} holds ${heldNames}.`)
       : (game.i18n?.format?.('SPACEHOLDER.Inventory.HeldSummaryEmpty', { name: actorName }) ?? `${actorName} holds nothing.`);
@@ -2185,15 +2132,6 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       item?.sheet?.render(true);
     };
 
-    const getHeldItemFromControl = (sourceEl) => {
-      const card = sourceEl?.closest?.('.sh-held-item-card');
-      const itemId = card?.dataset?.itemId || sourceEl?.dataset?.itemId;
-      if (!itemId) return null;
-      const item = this.actor.items.get(itemId);
-      if (!item || item.type !== 'item') return null;
-      return item;
-    };
-
     const openWeaponInteractFromCard = async (ev) => {
       const card = ev.target?.closest?.('.inventory-item-card, .sh-held-item-card');
       const itemId = card?.dataset?.itemId;
@@ -2214,27 +2152,29 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       el.addEventListener('contextmenu', openWeaponInteractFromCard, true);
     }
 
-    el.querySelectorAll('[data-action="sh-held-item-open"]').forEach((node) => {
-      node.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        openHeldItem(ev.currentTarget);
-      });
-    });
-
-    // A held-item card only selects the item; what can be done with it is the toolbar above the cards.
+    // A click on a held-item card picks the item (the same selection as in the quick HUD), a double click opens it.
     el.querySelectorAll('[data-action="sh-held-item-select"]').forEach((card) => {
-      const select = (ev) => {
+      let pending = null;
+      const toggle = async () => {
         const id = String(card.dataset?.itemId ?? '').trim();
-        if (!id || id === this._heldSelectedItemId) return;
-        ev.preventDefault();
-        this._heldSelectedItemId = id;
-        this.render(false);
+        if (!id || !this.isEditable) return;
+        const current = getSelectedItemIds(this.actor);
+        await setSelectedItemIds(this.actor, current.includes(id) ? current.filter((other) => other !== id) : [...current, id]);
       };
-      card.addEventListener('click', select);
+      card.addEventListener('click', (ev) => {
+        if (ev.detail > 1) return;
+        clearTimeout(pending);
+        pending = setTimeout(toggle, HELD_CLICK_DELAY_MS);
+      });
+      card.addEventListener('dblclick', (ev) => {
+        ev.preventDefault();
+        clearTimeout(pending);
+        openHeldItem(card);
+      });
       card.addEventListener('keydown', (ev) => {
         if (ev.key !== 'Enter' && ev.key !== ' ') return;
-        select(ev);
+        ev.preventDefault();
+        toggle();
       });
     });
 
@@ -2259,19 +2199,6 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
           openHealthEquippedItem(ev.currentTarget);
         });
       }
-    });
-
-    el.querySelectorAll('[data-action="sh-held-item-attack"]').forEach((node) => {
-      node.addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (!this.isEditable) return;
-        const item = getHeldItemFromControl(ev.currentTarget);
-        if (!item?.canAttack) return;
-        const tokenDoc = this._getTokenDocumentFromContext?.() ?? null;
-        const token = resolveActionToken({ tokenDoc }, this.actor);
-        await item.attack({ token });
-      });
     });
 
     if (this.actor?.type === 'loot') {
@@ -2445,22 +2372,6 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         btn.addEventListener('click', async (ev) => {
           ev.preventDefault();
           await this._openAbilitiesEditDialog();
-          this.render(false);
-        });
-      });
-
-      el.querySelectorAll('[data-action="sh-hitbox-edit"]').forEach((btn) => {
-        btn.addEventListener('click', async (ev) => {
-          ev.preventDefault();
-          await this._openHitboxDialog();
-          this.render(false);
-        });
-      });
-
-      el.querySelectorAll('[data-action="sh-gravity-edit"]').forEach((btn) => {
-        btn.addEventListener('click', async (ev) => {
-          ev.preventDefault();
-          await this._openGravityDialog();
           this.render(false);
         });
       });
@@ -2678,6 +2589,51 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       });
     });
 
+    // Inventory filter: the kind strip and the search act in place (no re-render: the search keeps its focus).
+    const inventoryList = el.querySelector('.inventory-list');
+    const getInventoryFilter = () => (this._inventoryFilter ??= { kind: ALL_KINDS, query: '' });
+    const applyInventoryFilter = () => applyInventoryRowVisibility(inventoryList, {
+      ...getInventoryFilter(),
+      collapsedKeys: this._inventoryCollapsedKeys ?? [],
+    });
+    el.querySelectorAll('[data-action="inventory-kind"]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const filter = getInventoryFilter();
+        filter.kind = normalizeInventoryKind(btn.dataset.kind);
+        syncKindFilterStrip(btn.closest('.sh-kind-strip'), filter.kind);
+        applyInventoryFilter();
+      });
+    });
+    el.querySelectorAll('[data-inventory-search]').forEach((input) => {
+      // No `name`: keep it out of the sheet's submitOnChange (APP_V2_SHEET_PATTERNS §5), Enter submits nothing.
+      input.addEventListener('change', (ev) => ev.stopImmediatePropagation());
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') ev.preventDefault();
+      });
+      input.addEventListener('input', (ev) => {
+        ev.stopImmediatePropagation();
+        getInventoryFilter().query = input.value;
+        applyInventoryFilter();
+      });
+    });
+    el.querySelectorAll('[data-action="inventory-density"]').forEach((btn) => {
+      btn.addEventListener('click', async (ev) => {
+        ev.preventDefault();
+        await setInventoryDensity(btn.dataset.density);
+        this.render(false);
+      });
+    });
+    el.querySelectorAll('[data-action="inventory-quick-access"]').forEach((btn) => {
+      btn.addEventListener('click', async (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const item = this.actor.items.get(String(btn.dataset.itemId ?? ''));
+        if (!item || !this.isEditable) return;
+        await item.update({ 'system.quickAccess': !item.system?.quickAccess });
+      });
+    });
+
     el.querySelectorAll('[data-action="inventory-row-select"]').forEach(card => {
       const selectRow = (ev) => {
         if (ev.target?.closest?.('button, a, input, select, textarea')) return;
@@ -2726,7 +2682,9 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     const editorContainer = el.querySelector('[data-anatomy-editor="container"]');
     const selectedPanel = el.querySelector('[data-anatomy-editor="panel"]');
     if (editorContainer) {
-      const preserveEdit = this._anatomyEditor?.editMode ?? false;
+      // An unlinked token keeps only a delta of its actor: editing the anatomy there breaks the part tree.
+      const canEditAnatomy = this.isEditable && !this.actor.isToken;
+      const preserveEdit = canEditAnatomy && (this._anatomyEditor?.editMode ?? false);
       const preserveLink = this._anatomyEditor?.linkMode ?? false;
       const preserveSel = this._anatomyEditor?.selectedPartId ?? null;
       const preservePanelTabs = this._anatomyEditor?.panelTabs
@@ -2736,7 +2694,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         fixedDisplayWidth: 378,
         fixedDisplayHeight: 420,
         actor: this.actor,
-        editable: this.isEditable,
+        editable: canEditAnatomy,
         selectedPanel: selectedPanel ?? undefined,
         editMode: preserveEdit,
         linkMode: preserveLink,
@@ -2753,8 +2711,11 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       const anatomyBtn = el.querySelector('.anatomy-current-btn');
 
       const applyEditState = () => {
-        const isEditing = !!this._anatomyEditor?.editMode && this.isEditable;
-        if (editBtn) editBtn.classList.toggle('active', isEditing);
+        const isEditing = !!this._anatomyEditor?.editMode && canEditAnatomy;
+        if (editBtn) {
+          editBtn.classList.toggle('active', isEditing);
+          editBtn.style.display = canEditAnatomy ? '' : 'none';
+        }
         if (linkModeBtn) {
           linkModeBtn.style.display = isEditing ? '' : 'none';
           if (!isEditing) linkModeBtn.classList.remove('active');
@@ -2764,7 +2725,8 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         if (gridBtn) gridBtn.style.display = isEditing ? '' : 'none';
         if (speciesBtn) speciesBtn.style.display = isEditing ? '' : 'none';
         if (anatomyBtn) {
-          anatomyBtn.disabled = !isEditing || !this.isEditable;
+          anatomyBtn.disabled = !isEditing;
+          if (this.actor.isToken) anatomyBtn.dataset.tooltip = game.i18n.localize('SPACEHOLDER.Health.Anatomy.TokenReadOnly');
         }
       };
 
@@ -3338,6 +3300,39 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     return await Item.create(itemData, { parent: this.actor });
   }
 
+  /**
+   * Options of the part list of an injury: every body part, and under it its organs, indented.
+   * @param {Array<{id: string, name: string}>} options the parts (id: uuid or slotRef)
+   * @param {object} bodyParts
+   * @returns {string}
+   */
+  _injuryTargetOptionsHtml(options, bodyParts) {
+    const escape = foundry.utils.escapeHTML;
+    return options.flatMap((opt) => {
+      const part = Object.values(bodyParts).find((p) => p?.uuid === opt.id) ?? bodyParts[opt.id];
+      const organs = (part?.inners ?? []).map((inner) => {
+        const name = inner.displayName || inner.name || inner.id;
+        return `<option value="${escape(opt.id)}${INJURY_ORGAN_SEPARATOR}${escape(inner.id)}">&nbsp;&nbsp;&nbsp;└ ${escape(name)}</option>`;
+      });
+      return [`<option value="${escape(opt.id)}">${escape(opt.name)}</option>`, ...organs];
+    }).join('');
+  }
+
+  /**
+   * Options of the damage type list of an injury. A type that is not in the registry (`unknown`, an old wound)
+   * stays selectable, so that saving the injury does not change it.
+   * @param {string} [selected]
+   * @returns {string}
+   */
+  _injuryTypeOptionsHtml(selected = '') {
+    const escape = foundry.utils.escapeHTML;
+    const known = Object.values(DAMAGE_TYPES).map((type) => ({ id: type.id, label: game.i18n.localize(type.label) }));
+    const list = selected && !DAMAGE_TYPES[selected] ? [{ id: selected, label: selected }, ...known] : known;
+    return list
+      .map(({ id, label }) => `<option value="${escape(id)}"${id === selected ? ' selected' : ''}>${escape(label)}</option>`)
+      .join('');
+  }
+
   /** Открыть диалог создания травмы */
   async _onInjuryCreateOpen(event) {
     event.preventDefault();
@@ -3357,14 +3352,15 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     const options = Array.isArray(this._context?.bodyPartSelectOptions)
       ? this._context.bodyPartSelectOptions
       : Object.entries(bodyParts).map(([id, p]) => ({ id, name: p.displayName || p.name || id }));
-    const optionsHTML = options.map((opt) => `<option value="${opt.id}">${opt.name}</option>`).join('');
+    const optionsHTML = this._injuryTargetOptionsHtml(options, bodyParts);
+    const typeOptionsHTML = this._injuryTypeOptionsHtml();
     const content = `
       <div class="injury-create-dialog">
         <div class="form-group"><label>${labelPart}</label>
           <select id="inj-part" style="width:100%; height:32px;">${optionsHTML}</select>
         </div>
         <div class="form-group"><label>${labelDamage}</label><input id="inj-amount" type="number" step="0.01" min="0" placeholder="0.00"/></div>
-        <div class="form-group"><label>${labelType}</label><input id="inj-type" type="text" placeholder="${optional}"/></div>
+        <div class="form-group"><label>${labelType}</label><select id="inj-type" style="width:100%; height:32px;">${typeOptionsHTML}</select></div>
         <div class="form-group"><label>${labelStatus}</label><input id="inj-status" type="text" placeholder="${optional}"/></div>
         <div class="form-group"><label>${labelSource}</label><input id="inj-source" type="text" placeholder="${optional}"/></div>
       </div>`;
@@ -3384,7 +3380,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
               dlgEvent?.currentTarget?.closest?.('form') ||
               dlgEvent?.target?.closest?.('form') ||
               dlgEvent?.currentTarget;
-            const partRef = root.querySelector('#inj-part')?.value;
+            const [partRef, innerId] = String(root.querySelector('#inj-part')?.value ?? '').split(INJURY_ORGAN_SEPARATOR);
             const amountStr = root.querySelector('#inj-amount')?.value ?? '0';
             const type = root.querySelector('#inj-type')?.value ?? '';
             const status = root.querySelector('#inj-status')?.value ?? '';
@@ -3396,7 +3392,8 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
             }
             const amount = Math.max(0, Math.floor(parsed * 100));
             // partRef может быть как uuid, так и slotRef — передаём оба для обратной совместимости.
-            await this.actor.addInjury({ partUuid: partRef, partId: partRef, amount, type, status, source });
+            const inners = innerId ? [{ id: innerId, amount }] : [];
+            await this.actor.addInjury({ partUuid: partRef, partId: partRef, amount, type, status, source, inners });
             this.render(false);
           }
         },
@@ -3453,7 +3450,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       <div class="injury-edit-dialog">
         <p><strong>${heading}</strong></p>
         <div class="form-group"><label>${labelDamage}</label><input id="inj-amount" type="number" step="0.01" value="${(existing.amount||0)/100}"/></div>
-        <div class="form-group"><label>${labelType}</label><input id="inj-type" type="text" value="${existing.type||''}"/></div>
+        <div class="form-group"><label>${labelType}</label><select id="inj-type" style="width:100%; height:32px;">${this._injuryTypeOptionsHtml(existing.type)}</select></div>
         <div class="form-group"><label>${labelStatus}</label><input id="inj-status" type="text" value="${existing.status||'raw'}"/></div>
         <div class="form-group"><label>${labelSource}</label><input id="inj-source" type="text" value="${sourceValue}" ${sourceInputAttrs}/>${sourceHint}</div>
       </div>
@@ -3540,7 +3537,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
   async _onAnatomyManageClick(event) {
     event.preventDefault();
 
-    if (!this.isEditable || !this._anatomyEditor?.editMode) {
+    if (!this.isEditable || this.actor.isToken || !this._anatomyEditor?.editMode) {
       ui.notifications?.info?.("Включите режим редактирования, чтобы менять анатомию.");
       return;
     }
@@ -4255,20 +4252,6 @@ export class SpaceHolderCharacterSheet extends SpaceHolderBaseActorSheet {
     const selected = this._activeTabPrimary ?? (hasAnyParts ? 'overview' : 'health');
     options.tab = { primary: selected };
   }
-}
-
-// NPC-specific sheet (Application V2)
-export class SpaceHolderNPCSheet extends SpaceHolderBaseActorSheet {
-  static TABS = {
-    primary: {
-      tabs: [ { id: 'description' }, { id: 'items' }, { id: 'effects' } ],
-      initial: 'description',
-    },
-  };
-
-  static PARTS = {
-    body: { root: true, template: 'systems/spaceholder/templates/actor/actor-npc-sheet.hbs' }
-  };
 }
 
 // Loot-specific sheet (Application V2)

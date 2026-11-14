@@ -63,11 +63,18 @@
     <div class="sh-character-header__ap {{#if actionPointsCurrent.isSpent}}is-spent{{/if}}">
       <span
         class="sh-character-header__ap-inner"
-        data-tooltip="{{actionPointsCurrent.tooltip}}"
-        aria-label="{{actionPointsCurrent.tooltip}}"
+        data-tooltip="{{actionPointsCurrent.sheetTooltip}}"
+        aria-label="{{actionPointsCurrent.sheetTooltip}}"
       >
-        <span class="sh-character-header__ap-label">{{#if actionPointsCurrent.isSpent}}{{localize 'SPACEHOLDER.ActionsSystem.UI.APSpentHeaderLabel'}}{{else}}{{localize 'SPACEHOLDER.ActionsSystem.UI.APHeaderLabel'}}{{/if}}</span>
-        <span class="sh-character-header__ap-value">{{#if actionPointsCurrent.isSpent}}{{actionPointsCurrent.value}}{{else}}{{actionPointsCurrent.value}} / {{actionPointsCurrent.max}}{{/if}}</span>
+        {{#if actionPointsCurrent.isSpent}}
+          <span class="sh-character-header__ap-label">{{localize 'SPACEHOLDER.ActionsSystem.UI.APActionsLabel'}}</span>
+          <span class="sh-character-header__ap-value">{{actionPointsCurrent.actions}}</span>
+          <span class="sh-character-header__ap-label">{{localize 'SPACEHOLDER.ActionsSystem.UI.APMovementLabel'}}</span>
+          <span class="sh-character-header__ap-value">{{actionPointsCurrent.moved}}</span>
+        {{else}}
+          <span class="sh-character-header__ap-label">{{localize 'SPACEHOLDER.ActionsSystem.UI.APHeaderLabel'}}</span>
+          <span class="sh-character-header__ap-value">{{actionPointsCurrent.value}} / {{actionPointsCurrent.max}}</span>
+        {{/if}}
       </span>
     </div>
   {{/if}}

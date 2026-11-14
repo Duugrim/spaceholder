@@ -6,6 +6,7 @@
       {
         "id": "cc8fe01692053b7c",
         "type": "tabs",
+        "dimension": 42.7797833935018,
         "children": [
           {
             "id": "7e11e734cc26bee6",
@@ -35,6 +36,7 @@
       {
         "id": "e328199cc1ee4437",
         "type": "tabs",
+        "dimension": 57.2202166064982,
         "children": [
           {
             "id": "d4d551d054d3019d",
@@ -42,12 +44,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Kanban/S-XL Баланс HP частей анатомии.md",
-                "mode": "source",
+                "file": "Kanban/A-L Карта Каргодроп — улочка.md",
+                "mode": "preview",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "S-XL Баланс HP частей анатомии"
+              "title": "A-L Карта Каргодроп — улочка"
             }
           },
           {
@@ -56,15 +58,16 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Kanban/Мини-игра взлома замков.md",
+                "file": "Kanban/Прогон проверок Work.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Мини-игра взлома замков"
+              "title": "Прогон проверок Work"
             }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -214,44 +217,44 @@
       "obsidian-kanban:Create new board": false
     }
   },
-  "active": "7e11e734cc26bee6",
+  "active": "0633fe12bb9cc20c",
   "lastOpenFiles": [
-    "Kanban/B-L Теги действий.md",
+    "Kanban/Tasks.md",
+    "Kanban/Прогон проверок Work.md",
+    "Kanban/A-L Карта Каргодроп — улочка.md",
+    "Kanban/sedyuYEfE",
+    "Kanban/A-L Карта Каргодроп — площадка распиловки.md",
+    "Kanban/A-L Карта Каргодроп — площадка распиловки.md.tmp.5372.9aded3dd5031",
+    "Kanban/sed4qvUiQ",
+    "code/reference/SCENE_MAPS.md",
+    "code/reference/SCENE_MAPS.md.tmp.3756.73830d4f56f7",
+    "Kanban/B-M Оверлей хитбоксов.md",
+    "Kanban/B-S Боеготовность только спереди.md",
+    "Kanban/B-M Износ в превью предмета.md",
+    "Kanban/A-L Очереди в визуализаторе — группой.md",
+    "Kanban/A-S Автоогонь — уверенность и крит.md",
+    "Kanban/A-L Карта Каргодроп — улочка.md.tmp.25768.20824d0391ab",
+    "Kanban/C-S Удержание больше двух предметов.md",
+    "Kanban/B-M Рост и скорость вида в анатомию.md",
+    "Kanban/C-M Стили шкал заряда.md",
+    "Kanban/B-M Настройки игры — разобрать.md",
+    "Kanban/B-M Порядок частей тела в списке.md",
+    "Kanban/B-XL Анатомии — доделать виды и перевести в предметы.md",
+    "Kanban/A-L Два источника сопротивления попаданию.md",
+    "Kanban/A-M Список эффектов на листе персонажа.md",
+    "Kanban/A-M Эффекты на предметах.md",
+    "Kanban/A-L Листы предметов — шапка и Сводка.md",
+    "Kanban/A-L Быстрый HUD — несколько токенов.md",
+    "Pasted image 20261104154324.png",
+    "Kanban/Прогон проверок Work.md.tmp.17828.37922df5597f",
+    "Kanban/A-M Визуализатор пробития.md",
+    "Kanban/S-L Качество попадания.md",
+    "Kanban/A-M Статусы и конец хода в быстром HUD.md",
+    "Kanban/Tasks.md.tmp.27516.e706ca4ab097",
+    "Kanban/A-M Журнал боя — вид и раскраска попаданий.md",
+    "Kanban/A-M Журнал боя — вид и раскраска попаданий.md.tmp.27516.76bad3f26418",
     "Kanban/A-M Эффекты и статусы системы.md.tmp.21772.bfa239d5971e",
     "Kanban/Tasks.md.tmp.21772.3cfda4ed34d5",
-    "Kanban/A-M Эффекты и статусы системы.md",
-    "Kanban/A-M Эффекты и статусы системы.md.tmp.21772.12313ef72698",
-    "code/reference/EFFECTS.md.tmp.21772.4034fbaaf6e5",
-    "code/reference/EFFECTS.md.tmp.21772.1ccdb12f4afe",
-    "code/reference/EFFECTS.md",
-    "code/reference/EFFECTS.md.tmp.21772.14630896a5ac",
-    "code/reference/PENETRATION_VIEW.md.tmp.26360.40a5d135626f",
-    "Kanban/A-M Визуализатор пробития.md",
-    "Kanban/A-M Визуализатор пробития.md.tmp.28068.1c67d825db8d",
-    "code/reference/PENETRATION_VIEW.md",
-    "code/reference/PENETRATION_VIEW.md.tmp.28068.29d927885bc2",
-    "Kanban/S-XL Баланс HP частей анатомии.md",
-    "Kanban/Tasks.md",
-    "Kanban/B-M Рост и скорость вида в анатомию.md",
-    "Kanban/B-XL Модуль иконок — вынос из системы.md",
-    "Kanban/B-M Фон иконок — шестиугольник и щиты.md",
-    "Kanban/B-XL Модуль Азимут — вынос глобальной карты.md.tmp.9128.69e8a1849312",
-    "Kanban/B-XL Модуль Азимут — вынос глобальной карты.md",
-    "Видео/Модули/Iconic/сценарий.md",
-    "Kanban/B-L Сквозное попадание во вторую цель.md",
-    "Kanban/B-XL Кинетический урон.md",
-    "Kanban/B-XL Формула пробития v4.md",
-    "code/tooling/BALANCE_TOOL.md",
-    "Kanban/S-L Уверенность выстрела и сопротивление попаданию.md",
-    "Kanban/Тесты.md",
-    "Kanban/S-L Доработка травм.md",
-    "Kanban/B-M Смена режима стрельбы во время прицеливания.md",
-    "Kanban/A-L Реальные навыки.md",
-    "Kanban/C-M Переработка UI навыков в древо.md",
-    "Kanban/A-L Действие прицеливания.md",
-    "Kanban/B-M Общее время.md",
-    "Kanban/A-L Журнал и undo боя.md",
-    "Kanban/S-L Качество попадания.md",
     "Pasted image 20261011013038.png",
     "Pasted image 20261010135530.png",
     "Pasted image 20260827150750.png",

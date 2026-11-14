@@ -149,13 +149,14 @@ export class MovementManager {
    */
   async _onUpdateToken(tokenDocument, changes, options, userId) {
     try {
-      if (!game.combat) return; // только в бою
       if (String(userId ?? '') !== String(game.user?.id ?? '')) return;
       const movement = tokenDocument?.movement;
       if (!movement) return;
-      if (!movement.recorded || movement.state !== 'completed') {
+      // Core records movement only for a combatant of a started combat; out of combat a completed move still costs AP
+      const inStartedCombat = !!tokenDocument.combatant?.combat?.started;
+      if ((inStartedCombat && !movement.recorded) || movement.state !== 'completed' || options?.isUndo === true) {
         const isUndo = options?.isUndo === true;
-        if (isUndo && game.spaceholder?.combatSessionManager?.syncUndoFromTokenUpdate) {
+        if (isUndo && game.combat && game.spaceholder?.combatSessionManager?.syncUndoFromTokenUpdate) {
           await game.spaceholder.combatSessionManager.syncUndoFromTokenUpdate({
             combatId: game.combat?.id || null,
             tokenUuid: tokenDocument?.uuid || null,

@@ -13,7 +13,7 @@
   "shiftY": 0,
   "initialLevel": "defaultLevel0000",
   "grid": {
-    "type": 1,
+    "type": 0,
     "size": 100,
     "style": "solidLines",
     "thickness": 1,
@@ -41,7 +41,7 @@
         "top": null
       },
       "background": {
-        "color": "#55524c",
+        "color": "#000000",
         "src": "systems/spaceholder/assets/scenes/bar-shootout.svg",
         "tint": "#ffffff",
         "alphaThreshold": 0.75

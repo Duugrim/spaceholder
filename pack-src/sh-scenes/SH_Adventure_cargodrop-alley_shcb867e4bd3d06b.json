@@ -1,0 +1,37 @@
+{
+  "_id": "shcb867e4bd3d06b",
+  "name": "Каргодроп: улочка",
+  "img": "systems/spaceholder/assets/scenes/cargodrop-alley/preview-night.webp",
+  "caption": "Первая карта кампании: Г-образная улочка трущоб и пустой двор за ней.",
+  "description": "<p>Две сцены, ночь и день: улицы и крыши двумя уровнями сцены, всё, что можно сдвинуть, отдельными плитками, стены и запертая дверь в заборе на месте. Концы улочки уходят за край карты.</p>",
+  "folder": null,
+  "sort": 0,
+  "flags": {},
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "exportSource": null,
+    "coreVersion": "14.360",
+    "systemId": "spaceholder",
+    "systemVersion": "0.178",
+    "createdTime": 1794000000000,
+    "modifiedTime": 1794000000000,
+    "lastModifiedBy": null
+  },
+  "_key": "!adventures!shcb867e4bd3d06b",
+  "actors": [],
+  "cards": [],
+  "combats": [],
+  "folders": [
+    "cargodrop-alley/folders/Каргодроп_shcb4850db8091fa.json"
+  ],
+  "items": [],
+  "journal": [],
+  "playlists": [],
+  "scenes": [
+    "cargodrop-alley/scenes/Каргодроп_улочка_ночь_shc23d3161694004.json",
+    "cargodrop-alley/scenes/Каргодроп_улочка_день_shc1fea49fd95a8c.json"
+  ],
+  "tables": [],
+  "macros": []
+}

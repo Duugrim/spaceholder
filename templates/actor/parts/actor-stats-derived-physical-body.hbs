@@ -52,15 +52,6 @@
               <button type="button" class="sh-derived-toggle ability-mod sh-derived-readonly{{#if loadSlowsDown}} sh-derived-readonly--slowed{{/if}}" data-action="sh-speed-unit-toggle" data-tooltip="{{localize 'SPACEHOLDER.Derived.SpeedUnitToggle'}}">{{numberFormat travelSpeedDisplay decimals=speedDecimals}}</button>
             </div>
           </div>
-          <div class="capacity-line">
-            <div class="capacity-name" data-tooltip="{{localize 'SPACEHOLDER.Derived.Tooltip.Hitbox'}}">{{localize 'SPACEHOLDER.Derived.Hitbox'}}</div>
-            <div class="capacity-value sh-derived-value">
-              <span class="ability-mod sh-derived-readonly">{{numberFormat hitboxScalePercent decimals=0}}%</span>
-              {{#if editable}}
-              <button type="button" class="icon-btn" data-action="sh-hitbox-edit" data-tooltip="{{localize 'SPACEHOLDER.Character.HitboxEditButton'}}" aria-label="{{localize 'SPACEHOLDER.Character.HitboxEditButton'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
-              {{/if}}
-            </div>
-          </div>
           </div>
         </div>
       </div>
@@ -76,15 +67,6 @@
           <div class="capacity-line">
             <div class="capacity-name" data-tooltip="{{localize 'SPACEHOLDER.Derived.Tooltip.SpeciesSpeed'}}">{{localize 'SPACEHOLDER.Derived.SpeciesSpeed'}}</div>
             <div class="capacity-value sh-derived-value"><span class="ability-mod sh-derived-readonly">{{numberFormat system.speedMps decimals=2}}</span></div>
-          </div>
-          <div class="capacity-line">
-            <div class="capacity-name" data-tooltip="{{localize 'SPACEHOLDER.Derived.Tooltip.Gravity'}}">{{localize 'SPACEHOLDER.Derived.Gravity'}}</div>
-            <div class="capacity-value sh-derived-value">
-              <span class="ability-mod sh-derived-readonly">{{numberFormat system.derivedStats.gravity decimals=2}}</span>
-              {{#if editable}}
-              <button type="button" class="icon-btn" data-action="sh-gravity-edit" data-tooltip="{{localize 'SPACEHOLDER.Character.GravityEditButton'}}" aria-label="{{localize 'SPACEHOLDER.Character.GravityEditButton'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
-              {{/if}}
-            </div>
           </div>
           </div>
         </div>

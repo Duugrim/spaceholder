@@ -2,7 +2,7 @@
 import { SpaceHolderActor } from './documents/actor.mjs';
 import { SpaceHolderItem } from './documents/item.mjs';
 // Import sheet classes (Application V2)
-import { SpaceHolderCharacterSheet, SpaceHolderNPCSheet, SpaceHolderLootSheet, SpaceHolderFactionSheet } from './sheets/actor-sheet.mjs';
+import { SpaceHolderCharacterSheet, SpaceHolderLootSheet, SpaceHolderFactionSheet } from './sheets/actor-sheet.mjs';
 import { SpaceHolderItemSheet_Item, SpaceHolderItemSheet_Feature, SpaceHolderItemSheet_Spell, SpaceHolderItemSheet_Generic, SpaceHolderItemSheet_Material } from './sheets/item-sheet.mjs';
 // Import helper/utility classes and constants.
 import { preloadHandlebarsTemplates } from './helpers/templates.mjs';
@@ -42,10 +42,10 @@ import { InfluenceManager } from './helpers/influence-manager.mjs';
 import { installWallConfigHooks } from './helpers/walls/wall-config.mjs';
 import { registerShotTrailSettings } from './helpers/shot-trail.mjs';
 // Hotbar: faction selector (packages add their buttons and counters)
-import { installHotbarFactionUiHooks, requestHotbarFactionRender } from './helpers/hotbar-faction-ui.mjs';
 import { hiddenActorTypes, tokenPointerOffTypes, createIntegrationApi } from './helpers/integration-registry.mjs';
 import { installAzimuthLink, warnIfAzimuthUnsupported } from './helpers/azimuth-link.mjs';
 import { installTokenQuickHudHooks, registerTokenQuickHudSettings } from './helpers/token-quick-hud.mjs';
+import { registerInventoryListSettings } from './helpers/inventory-kinds.mjs';
 // import './helpers/old-aiming-socket-manager.mjs'; // Socket менеджер - DISABLED
 // Token Controls integration
 import { registerTokenControlButtons, installTokenControlsHooks } from './helpers/token-controls.mjs';
@@ -90,7 +90,9 @@ import { installTurnPickOverlay } from './helpers/combat/turn-pick-overlay.mjs';
 import { registerItemPilesShSettings, initializeItemPilesSh } from './helpers/item-piles-sh/index.mjs';
 import { ITEM_PILES_SH } from './helpers/item-piles-sh/constants.mjs';
 import { registerSpaceholderActiveEffectModels } from './helpers/register-active-effect-models.mjs';
-import { registerSpaceholderStatusEffects } from './helpers/status-effects.mjs';
+import { hideCoreStatusesFromHud, registerSpaceholderStatusEffects } from './helpers/status-effects.mjs';
+import { SpaceHolderActiveEffect } from './documents/active-effect.mjs';
+import { SpaceHolderToken, installTokenLookHooks, registerTokenLookSettings } from './canvas/token.mjs';
 import {
   addItemToNestedStorage,
   extractNestedItemToActor,
@@ -118,6 +120,7 @@ import { coverageKey, getCoverageFace, parseCoverageKey } from './helpers/body-p
 Hooks.once('init', function () {
   registerSpaceholderActiveEffectModels();
   registerSpaceholderStatusEffects();
+  hideCoreStatusesFromHud();
 
   // Register SpaceHolder settings and menus early
   registerAbilityScaleMigrationSetting();
@@ -128,6 +131,8 @@ Hooks.once('init', function () {
   registerJournalCheckSettings();
   registerItemPilesShSettings();
   registerTokenQuickHudSettings();
+  registerInventoryListSettings();
+  registerTokenLookSettings();
   registerShotTrailSettings();
   registerPenetrationOverlaySettings();
   registerHitQualitySettings();
@@ -201,7 +206,6 @@ Hooks.once('init', function () {
     getPartGroups: (actor, slotRef) => getPartGroups(actor, slotRef),
     // Extension points for packages that work alongside the system (the Azimuth module)
     integration: createIntegrationApi({
-      requestHotbarFactionRender,
       getJournalPageStatus,
       getInfluenceManager: () => game.spaceholder.influenceManager,
     }),
@@ -250,12 +254,12 @@ Hooks.once('init', function () {
   installWallConfigHooks();
   // Install Token Pointer hooks
   installTokenPointerHooks();
+  // Frame and pointer colour follow the faction
+  installTokenLookHooks();
   // Install Token Rotator keybindings and hooks
   installTokenRotator();
   // Install User -> Factions hooks (UserConfig UI)
   installUserFactionsHooks();
-  // Hotbar: faction selector
-  installHotbarFactionUiHooks();
   installTokenQuickHudHooks();
   // Install Journal Directory hooks (Clear Journals button)
   installJournalDirectoryHooks();
@@ -288,6 +292,8 @@ Hooks.once('init', function () {
   // Define custom Document classes
   CONFIG.Actor.documentClass = SpaceHolderActor;
   CONFIG.Item.documentClass = SpaceHolderItem;
+  CONFIG.ActiveEffect.documentClass = SpaceHolderActiveEffect;
+  CONFIG.Token.objectClass = SpaceHolderToken;
 
   // Active Effects are never copied to the Actor,
   // but will still apply to the Actor from within the Item
@@ -302,11 +308,6 @@ Hooks.once('init', function () {
   // Register Actor sheets by type
   foundry.documents.collections.Actors.registerSheet('spaceholder', SpaceHolderCharacterSheet, {
     types: ['character'],
-    makeDefault: true,
-    label: 'SPACEHOLDER.SheetLabels.Actor',
-  });
-  foundry.documents.collections.Actors.registerSheet('spaceholder', SpaceHolderNPCSheet, {
-    types: ['npc'],
     makeDefault: true,
     label: 'SPACEHOLDER.SheetLabels.Actor',
   });

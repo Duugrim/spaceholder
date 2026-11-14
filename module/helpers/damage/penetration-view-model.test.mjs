@@ -54,19 +54,19 @@ const rowsOf = (view, i = 0) => Object.fromEntries(stagesOf(view)[i].detail.rows
 {
   const view = buildPenetrationView(trackOf([stage()]), ru);
   assert('preview: the sentence of the brief — projectile pierces the layer, energy before → after with percent of the muzzle energy',
-    headline(view) === '9x19 пробивает Кевлар 1 мм, энергия 46 (92%) → 6 (12%)', headline(view));
+    headline(view) === 'Кевлар 1 мм: пробито', headline(view));
 }
 {
   const view = buildPenetrationView(trackOf([stage({ verdict: 'hold', items: [item({ verdict: 'hold', eIn: 30, eOut: 0, dOut: 0 })], thickness: 3 })]), ru);
-  assert('preview: a layer that holds', headline(view) === 'Кевлар 3 мм останавливает 9x19, энергия 30 (60%) → 0', headline(view));
+  assert('preview: a layer that holds', headline(view) === 'Кевлар 3 мм: остановлено', headline(view));
 }
 {
   const view = buildPenetrationView(buildPenetrationTrack({ shotId: 's', projectile: '9x19', groups: [{ kind: 'wall', stages: [stage()] }] }), ru);
-  assert('preview: without a muzzle energy the first layer is the reference (100%)', headline(view) === '9x19 пробивает Кевлар 1 мм, энергия 46 (100%) → 6 (13%)', headline(view));
+  assert('preview: without a muzzle energy the first layer is the reference (100%)', stagesOf(view)[0].detail.rows.find((r) => r.label === 'Энергия')?.value.startsWith('46 (100%)'), headline(view));
 }
 {
   const view = buildPenetrationView({ v: 1, shotId: 's', projectile: '9x19', groups: [{ kind: 'wall', stages: [stage()] }] }, ru);
-  assert('preview: with no energy reference at all, plain numbers and no stream', headline(view) === '9x19 пробивает Кевлар 1 мм, энергия 46 → 6'
+  assert('preview: with no energy reference at all, plain numbers and no stream', headline(view) === 'Кевлар 1 мм: пробито'
     && stagesOf(view)[0].flow === null && view.groups[0].flow === null, headline(view));
 }
 {
@@ -76,9 +76,9 @@ const rowsOf = (view, i = 0) => Object.fromEntries(stagesOf(view)[i].detail.rows
     stage({ kind: 'tissue', name: 'Череп', verdict: 'hold', items: [item({ verdict: 'hold', eIn: 6, eOut: 0, dOut: 0 })], notes: { inShell: true } }),
   ]), ru);
   assert('preview: tissue — through / lodged / the shell stops it',
-    headline(view, 0) === '9x19 проходит Грудь насквозь, энергия 6 (12%) → 2 (4%)'
-    && headline(view, 1) === '9x19 застревает: Голова, энергия 6 (12%) → 0'
-    && headline(view, 2) === 'Череп: оболочка останавливает 9x19, энергия 6 (12%) → 0',
+    headline(view, 0) === 'Грудь: насквозь'
+    && headline(view, 1) === 'Голова: застрял'
+    && headline(view, 2) === 'Череп: оболочка остановила',
     [headline(view, 0), headline(view, 1), headline(view, 2)]);
   const rows = rowsOf(view, 0);
   assert('preview: tissue lists the deposit and the organs', rows['Ткань получает урона'] === '3.5' && rows['Задеты органы'] === 'Лёгкое', rows);
@@ -91,8 +91,8 @@ const rowsOf = (view, i = 0) => Object.fromEntries(stagesOf(view)[i].detail.rows
     stage({ verdict: 'skip', skip: 'gap', items: [], notes: { coverage: 60 } }),
     stage({ verdict: 'skip', skip: 'degraded', name: 'Керамика', items: [item({ verdict: 'skip', eIn: 46, eOut: 46 })] }),
   ]), ru);
-  assert('preview: a layer missed through a gap, and a worn-out layer', headline(view, 0) === '9x19 проходит в щель покрытия: Кевлар 1 мм пропущен (покрытие 60%)'
-    && headline(view, 1) === '9x19 не задевает Керамика 1 мм: слой повреждён', [headline(view, 0), headline(view, 1)]);
+  assert('preview: a layer missed through a gap, and a worn-out layer', headline(view, 0) === 'Кевлар 1 мм: пропущен, щель покрытия (покрытие 60%)'
+    && headline(view, 1) === 'Керамика 1 мм: не задет, слой повреждён', [headline(view, 0), headline(view, 1)]);
   assert('verdict labels: gap and bypass', stagesOf(view)[0].verdictLabel === 'Щель' && stagesOf(view)[1].verdictLabel === 'Обход');
 }
 {
@@ -125,7 +125,7 @@ const rowsOf = (view, i = 0) => Object.fromEntries(stagesOf(view)[i].detail.rows
 }
 {
   const view = buildPenetrationView(trackOf([stage()]), en);
-  assert('preview: English wording', headline(view) === '9x19 pierces Кевлар 1 mm, energy 46 (92%) → 6 (12%)', headline(view));
+  assert('preview: English wording', headline(view) === 'Кевлар 1 mm: pierced', headline(view));
 }
 
 /* -------------------------------------------- */
@@ -211,10 +211,10 @@ assert('flowWidth: share of the muzzle energy, never thinner than the minimum wh
   const g = flowGeometry(100, 50);
   assert('flowGeometry: a shape as wide as the energy entering at the top and leaving at the bottom, the muzzle energy being 80% of the column',
     g.shape === 'M 10 0 L 90 0 L 70 100 L 30 100 Z' && g.edges === 'M 10 0 L 30 100 M 90 0 L 70 100', g);
-  assert('flowGeometry: a stream that ends is a point', flowGeometry(20, 0).shape === 'M 42 0 L 58 0 L 50 100 L 50 100 Z');
+  assert('flowGeometry: a stream that ends is a point', flowGeometry(20, 0).shape === 'M 42 0 L 58 0 L 50 50 L 50 50 Z');
   const lanes = lanesFlowGeometry([{ w0: 100, w1: 100 }, null, { w0: 50, w1: 0 }]);
   assert('lanesFlowGeometry: the column is cut into a slot for each lane, a lane that is not here is left empty',
-    lanes.shape === 'M 3.3 0 L 30 0 L 30 100 L 3.3 100 Z M 76.7 0 L 90 0 L 83.3 100 L 83.3 100 Z', lanes);
+    lanes.shape === 'M 3.3 0 L 30 0 L 30 100 L 3.3 100 Z M 76.7 0 L 90 0 L 83.3 50 L 83.3 50 Z', lanes);
   assert('streamWidth: room for a lane to be seen, within bounds', streamWidth(1) === 64 && streamWidth(3) === 64 && streamWidth(8) === 112 && streamWidth(16) === 160
     && streamWidth(8, { base: 40, perLane: 10, max: 120 }) === 80, [streamWidth(1), streamWidth(8), streamWidth(16)]);
 }

@@ -5,7 +5,7 @@
  * Each case prints a single PASS/FAIL line. Process exits with code 1 if any assertion fails.
  */
 
-import { AP_SHORTAGE, apReadout, planApSpend, readApPool } from './ap-pool.mjs';
+import { AP_SHORTAGE, apReadout, planApSpend, readApPool, spentApText } from './ap-pool.mjs';
 
 let failed = 0;
 
@@ -88,6 +88,12 @@ function assert(label, cond, detail) {
   const out = apReadout({ inCombat: false, pool: readApPool({ rawValue: -240, max: 100 }) });
   assert('out of combat the counter shows what was spent since the last combat', out.mode === 'spent' && out.value === 340 && out.max === 100 && !out.empty, out);
 
+  const walked = apReadout({ inCombat: false, pool: { ...readApPool({ rawValue: 60, max: 100 }), moved: 10 } });
+  assert('out of combat the spent AP split into actions and movement', walked.actions === 30 && walked.moved === 10 && walked.value === 40);
+  assert('the text shows both parts', spentApText(walked) === '30 + 10');
+  assert('no movement: one number', spentApText(apReadout({ inCombat: false, pool: readApPool({ rawValue: 80, max: 100 }) })) === '20');
+  assert('movement cannot exceed what was spent',
+    apReadout({ inCombat: false, pool: { ...readApPool({ rawValue: 95, max: 100 }), moved: 40 } }).actions === 0);
   const dry = apReadout({ inCombat: true, pool: readApPool({ rawValue: 0, max: 100 }) });
   assert('an empty pool in combat is flagged', dry.empty === true, dry);
 }

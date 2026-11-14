@@ -1,5 +1,7 @@
 // Settings menus (submenus) for SpaceHolder (Application V2)
 
+import { HIT_QUALITY_SETTING_KEYS } from './hit-quality.mjs';
+
 const MODULE_NS = 'spaceholder';
 
 class V2Base extends foundry.applications.api.HandlebarsApplicationMixin(foundry.applications.api.ApplicationV2) {
@@ -112,8 +114,50 @@ export class TokenRotatorSettingsApp extends V2Base {
   }
 }
 
+/** The GM's zones of a hit: how the place on the hitbox turns into the energy of the shot. */
+export class HitQualitySettingsApp extends V2Base {
+  static DEFAULT_OPTIONS = {
+    id: 'spaceholder-hit-quality-settings',
+    window: { title: 'SPACEHOLDER.Settings.HitQuality.Menu.Name' },
+    form: { handler: HitQualitySettingsApp.onSubmit, submitOnChange: false, closeOnSubmit: true },
+  };
+
+  static PARTS = {
+    form: { template: 'systems/spaceholder/templates/settings/hit-quality.hbs' },
+  };
+
+  static async onSubmit(event, form, formData) {
+    const map = {};
+    for (const [field, key] of Object.entries(HIT_QUALITY_SETTING_KEYS)) map[key] = Number(formData.object[field]);
+    await V2Base._applySettings(map);
+  }
+
+  async _prepareContext() {
+    const fields = Object.entries(HIT_QUALITY_SETTING_KEYS).map(([field, key]) => {
+      const setting = game.settings.settings.get(`${MODULE_NS}.${key}`);
+      return {
+        field,
+        name: setting.name,
+        hint: setting.hint,
+        min: setting.range.min,
+        max: setting.range.max,
+        value: game.settings.get(MODULE_NS, key),
+      };
+    });
+    return { fields };
+  }
+}
+
 export function registerSpaceholderSettingsMenus() {
-  // Submenus under system settings (Token Rotator only)
+  // Submenus under system settings
+  game.settings.registerMenu(MODULE_NS, 'hit-quality-menu', {
+    name: 'SPACEHOLDER.Settings.HitQuality.Menu.Name',
+    label: 'SPACEHOLDER.Settings.HitQuality.Menu.Label',
+    hint: 'SPACEHOLDER.Settings.HitQuality.Menu.Hint',
+    icon: 'fa-solid fa-bullseye',
+    type: HitQualitySettingsApp,
+    restricted: true,
+  });
   game.settings.registerMenu(MODULE_NS, 'tokenrotator-menu', {
     name: 'Token Rotator', label: 'Configure', hint: 'Configure Token Rotator settings',
     type: TokenRotatorSettingsApp, restricted: false,

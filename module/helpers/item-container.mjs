@@ -299,6 +299,38 @@ export function orderedContainerDescendants(actor, rootHostId) {
 }
 
 /**
+ * Every Item of the actor as a tree, parents first: root items (no host, or a host that is gone), each followed
+ * by its children in `getOrderedDirectChildItemIds` order (container contents and weapon-hosted ammo alike).
+ * @param {Actor|null|undefined} actor
+ * @returns {Array<{ item: Item, depth: number, parentId: string }>}
+ */
+export function listActorInventoryTree(actor) {
+  const out = [];
+  if (!actor?.items) return out;
+  const items = Array.from(actor.items).filter((it) => it?.type === 'item');
+  const ids = new Set(items.map((it) => it.id));
+  const seen = new Set();
+
+  const visit = (item, depth, parentId) => {
+    if (seen.has(item.id)) return;
+    seen.add(item.id);
+    out.push({ item, depth, parentId });
+    for (const id of getOrderedDirectChildItemIds(actor, item.id)) {
+      const child = actor.items.get(id);
+      if (child?.type === 'item') visit(child, depth + 1, item.id);
+    }
+  };
+
+  for (const item of items) {
+    const host = String(item.system?.containerHostId ?? '').trim();
+    if (!host || !ids.has(host)) visit(item, 0, '');
+  }
+  // Broken data (a host cycle) leaves items unreached: list them at the root.
+  for (const item of items) visit(item, 0, '');
+  return out;
+}
+
+/**
  * Clear `containerHostId` for direct children of a host (e.g. before the host Item is deleted).
  * Nested containers keep their own subtree intact.
  * @param {Actor|null|undefined} actor

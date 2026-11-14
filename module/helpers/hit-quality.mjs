@@ -85,7 +85,8 @@ export function normalizeHitQualityConfig(raw = {}) {
 }
 
 /**
- * Register the world settings (call from `init`).
+ * Register the world settings (call from `init`). They are the GM's: edited in a menu of their own
+ * (`HitQualitySettingsApp` in `settings-menus.mjs`), not in the common list.
  */
 export function registerHitQualitySettings() {
   const entries = [
@@ -98,7 +99,7 @@ export function registerHitQualitySettings() {
       name: `SPACEHOLDER.Settings.HitQuality.${name}.Name`,
       hint: `SPACEHOLDER.Settings.HitQuality.${name}.Hint`,
       scope: 'world',
-      config: true,
+      config: false,
       type: Number,
       range: { min, max, step: 1 },
       default: HIT_QUALITY_DEFAULTS[field],

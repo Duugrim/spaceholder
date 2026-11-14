@@ -529,6 +529,17 @@ export function canReloadBlock(actor, block) {
   return _hasCompatibleAmmo(actor, block);
 }
 
+/**
+ * Why a block cannot be loaded or reloaded now.
+ * @param {Actor} actor
+ * @param {object} block
+ * @returns {'Full'|'NoMagazine'|'NoAmmo'} key of the reason (`SPACEHOLDER.WeaponV3.BlockActions.Blocked.*`)
+ */
+export function blockedAmmoActionReason(actor, block) {
+  if (block?.type === AMMO_BLOCK_TYPES.EXTERNAL_MAGAZINE || block?.type === AMMO_BLOCK_TYPES.EXTERNAL_CHARGE) return 'NoMagazine';
+  return blockReserveFreeSlots(block, actor) <= 0 ? 'Full' : 'NoAmmo';
+}
+
 /** @returns {boolean} */
 export function canBoltBlock(block, actor = null) {
   if (!block?.apActions?.bolt?.enabled || !block.chamberEnabled) return false;

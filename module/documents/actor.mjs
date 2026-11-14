@@ -10,6 +10,7 @@ import { applyBodyState } from '../helpers/body-state.mjs';
 import { normalizeSkillsData } from '../helpers/skills/skills.mjs';
 import { ABILITY_IDS, DEFAULT_PARAMS, abilityMod, computeDerivedStats } from '../helpers/derived-stats.mjs';
 import { AP_PER_SECOND } from '../helpers/weapon/weapon-model.mjs';
+import { snapshotParts } from '../helpers/weapon/hit-result.mjs';
 import {
   sanitizeAnatomyGroups,
   DEFAULT_ANATOMY_HEIGHT_M,
@@ -111,14 +112,13 @@ export class SpaceHolderActor extends Actor {
   prepareDerivedData() {
     const actorData = this;
 
-    // Make separate methods for each Actor type (character, npc, etc.) to keep
+    // Make separate methods for each Actor type (character, loot, etc.) to keep
     // things organized.
     this._prepareCharacterData(actorData);
-    this._prepareNpcData(actorData);
   }
 
   /**
-   * D20-style ability modifiers; shared by types that define `system.abilities` (incl. NPC/loot for v14 effects/initiative).
+   * D20-style ability modifiers; shared by types that define `system.abilities` (incl. loot for v14 effects/initiative).
    * @param {object} systemData
    */
   _prepareAbilityModifiers(systemData) {
@@ -623,12 +623,15 @@ export class SpaceHolderActor extends Actor {
    *   bodyDamageBySlot: Object<string, Array<{type:string, amount:number}>>,
    *   path: Array<Object>,
    *   trace: Array<Object>,
-   *   slotRef: string|null
+   *   slotRef: string|null,
+   *   partsAfter: Object<string, {currentHp:number, effectiveMaxHp:number, disabled:boolean, lost:boolean}>
    * }>}
    *   `bodyDamage` is the merged damage for the **entry** slot (for
    *   backward compatibility with legacy callers that cared about one
    *   part only). `bodyDamageBySlot` is the full per-part breakdown,
    *   and `path` lists every visited slot with its entry/exit details.
+   *   `partsAfter` is the state of the parts that took damage (and the entry
+   *   part) once the wounds are in — what the attack journal paints the hit with.
    */
   async applyDamagePackage({
     partId,
@@ -694,7 +697,8 @@ export class SpaceHolderActor extends Actor {
       exitApplications: traversal.exitApplications,
       path: traversal.path,
       trace: traversal.trace,
-      slotRef
+      slotRef,
+      partsAfter: snapshotParts(this.system?.health?.bodyParts, [slotRef, ...Object.keys(traversal.bodyDamageBySlot ?? {})])
     };
   }
 
@@ -1096,18 +1100,6 @@ export class SpaceHolderActor extends Actor {
   }
 
   /**
-   * Prepare NPC type specific data.
-   */
-  _prepareNpcData(actorData) {
-    if (actorData.type !== 'npc') return;
-
-    // Make modifications to data here. For example:
-    const systemData = actorData.system;
-    this._prepareAbilityModifiers(systemData);
-    systemData.xp = systemData.cr * systemData.cr * 100;
-  }
-
-  /**
    * Override getRollData() that's supplied to rolls.
    */
   getRollData() {
@@ -1116,7 +1108,6 @@ export class SpaceHolderActor extends Actor {
 
     // Prepare character roll data.
     this._getCharacterRollData(data);
-    this._getNpcRollData(data);
 
     return data;
   }
@@ -1147,12 +1138,4 @@ export class SpaceHolderActor extends Actor {
     }
   }
 
-  /**
-   * Prepare NPC roll data.
-   */
-  _getNpcRollData(data) {
-    if (this.type !== 'npc') return;
-
-    // Process additional NPC data here.
-  }
 }

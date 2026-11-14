@@ -32,6 +32,7 @@ tags:
 - **`sh-test-items`** (`SpaceHolder Test Items`) — исходники в **`pack-src/sh-test-items/`**, тип `Item`.
 - **`sh-test-actors`** (`SpaceHolder Test Actors`) — исходники в **`pack-src/sh-test-actors/`**, тип `Actor`. Содержит `Стрелок` (humanoid + стартовый каталог: АК, Глок, лазер, броня) и `Мишень` (одна часть `chest`). Актёры: `npm run generate:sh-test-actors` (после правок предметов или анатомии), затем пересобрать пак.
 - **`sh-test-scenes`** (`SpaceHolder Test Scenes`) — тип **`Adventure`**: одна запись = сцена со своими актёрами, фракциями, журналом «что проверить» и папками; импорт приключения создаёт всё сразу с теми же id, поэтому токены сцены находят своих актёров. Исходники — `pack-src/sh-test-scenes/SH_Adventure_<сцена>_<id>.json` и папка `pack-src/sh-test-scenes/<сцена>/` (вложенные документы отдельными файлами; в записи приключения — пути к ним, это развёрнутый формат CLI). Генератор: `npm run generate:sh-test-scenes` (берёт предметы из `pack-src/sh-test-items` и анатомии из `data/anatomy`, пишет и задник `assets/scenes/<сцена>.svg`). Сейчас одна сцена — «Перестрелка в баре».
+- **`sh-scenes`** (`SpaceHolder Scenes`, папка паков Campaign) — тип **`Adventure`**, сцены кампании, не тестовые. Сейчас одна запись — «Каргодроп: улочка» (папка сцен и две сцены: ночь и день). Исходники — `pack-src/sh-scenes/`, формат тот же, что у `sh-test-scenes`; общие документы и запись приключения — `scripts/lib/sh-scene-builder.mjs`.
 - Актёров обоих паков собирает общий модуль **`scripts/lib/sh-actor-builder.mjs`**: части тела из пресета (как `AnatomyManager`, с `tissue` и органами), снаряжение из каталога (в руках, надето, заряжено в оружие: магазин — `attachedItemId`, патроны во внутренний магазин — `contentItemIds`, в патронник — `chamberItemId`).
 - **Источник истины для предметов — `pack-src/sh-test-items`.** Числа баланса туда пишет утилита баланса («В компендиум…», см. `BALANCE_TOOL.md`) или руки. `generate:sh-catalog` устарел относительно исходников (после него пропадут миграции: слоты брони `upperTorso` + сторона, `effortShare`) — не запускать, пока его не обновят.
 
@@ -81,11 +82,17 @@ tags:
 | `npm run generate:sh-test-scenes` | Перегенерировать `pack-src/sh-test-scenes/**` и задники `assets/scenes/*.svg`. Перед `pack:sh-test-scenes`. |
 | `npm run pack:sh-test-scenes` | Основная сборка в **`packs/sh-test-scenes`**. **Foundry должен быть закрыт.** |
 | `npm run pack:sh-test-scenes:next` | Сборка в **`packs/sh-test-scenes-next`** (обход LOCK). |
+| `npm run generate:cargodrop-alley` | Перерисовать карту и пересобрать её сцены: `assets/scenes/cargodrop-alley/*.svg` (исходники), `*.webp` и `props/*.webp` (их грузят сцены; нужен Chrome, путь — `CHROME_PATH`), `pack-src/sh-scenes/**`. Перед `pack:sh-scenes`. |
+| `npm run pack:sh-scenes` | Сборка в **`packs/sh-scenes`**. **Foundry должен быть закрыт.** |
 | `npm run pack:sh-test-actors` | Основная сборка в **`packs/sh-test-actors`**. **Foundry должен быть закрыт.** |
 | `npm run pack:sh-test-actors:next` | Сборка в **`packs/sh-test-actors-next`** (обход LOCK на основном каталоге, пока клиент открыт). |
 | `npm run unpack:sh-test-actors` | Выгрузить текущий LevelDB из **`packs/sh-test-actors`** в **`pack-src/sh-test-actors`** (с `-c` очищает цель). |
 
 Зависимость: **`@foundryvtt/foundryvtt-cli`** (devDependency), см. официальный CLI и статью Foundry про LevelDB-паки.
+
+## Сцена из нарисованной карты
+
+Как рисовать карту и собирать из неё сцену (уровни, стены, плитки, регионы, запекание) — `docs/code/reference/SCENE_MAPS.md`.
 
 ## Добавление нового пака предметов (чеклист)
 

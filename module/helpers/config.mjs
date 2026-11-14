@@ -114,9 +114,8 @@ SPACEHOLDER.aimingArc = {
   defaultDeadZoneDeg: 0,
   defaultDeviationBaseDeg: 1,
   deviationMultipliers: [0, 0, 1, 2, 4],
-  overlayThicknessPx: 44,
+  // Colours of the zones in the order of the zones: crit, then the four standard ones. The look is in aiming-arc-style.mjs
   overlayColors: [0x9b59ff, 0x46d36a, 0xf0d04a, 0xf39c3d, 0xe05252],
-  overlayAlpha: 0.56,
 };
 
 /**

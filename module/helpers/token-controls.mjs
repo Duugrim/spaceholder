@@ -3,6 +3,7 @@
  * Добавляет пользовательские кнопки в панель Token Controls
  */
 import { refreshAimingArcOverlays } from './aiming-arc-overlay.mjs';
+import { HIT_PICKER_SETTING, isHitPickerOn, registerHitPickerSetting } from './hit-part-picker.mjs';
 
 const MODULE_NS = 'spaceholder';
 const AIMING_ARC_SETTING = 'aimingArc.showOnHover';
@@ -26,6 +27,7 @@ export function registerTokenControlButtons() {
       refreshAimingArcOverlays();
     },
   });
+  registerHitPickerSetting();
 }
 
 /**
@@ -98,6 +100,15 @@ function addCustomButtons(tokenControls) {
     button: true,
     order: 12,
   }) : false;
+  const addedHitPicker = game.user?.isGM ? upsertTool(tokenControls, {
+    name: 'hit-part-picker',
+    title: game.i18n.localize('SPACEHOLDER.TokenControls.HitPickerTool.Title'),
+    icon: 'fas fa-person-rays',
+    toggle: true,
+    active: isHitPickerOn(),
+    onChange: (event, isActive) => game.settings.set(MODULE_NS, HIT_PICKER_SETTING, resolveToolActive(event, isActive) === true),
+    order: 12.5,
+  }) : false;
   const addedSkipTime = game.user?.isGM ? upsertTool(tokenControls, {
     name: 'skip-personal-time',
     title: game.i18n.localize('SPACEHOLDER.TokenControls.SkipTime.Title'),
@@ -123,7 +134,7 @@ function addCustomButtons(tokenControls) {
     order: 15,
   });
 
-  if (addedAiming || addedAimingArcHover || addedArmorTester || addedSkipTime || addedHackMinigame || addedLockpickMinigame) {
+  if (addedAiming || addedAimingArcHover || addedArmorTester || addedHitPicker || addedSkipTime || addedHackMinigame || addedLockpickMinigame) {
     console.log('SpaceHolder | Added custom Token Control buttons');
   }
 }

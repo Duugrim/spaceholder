@@ -13,11 +13,13 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   CORE_STATUS_IDS,
+  HIDDEN_CORE_STATUS_IDS,
   STATUS_EVENTS,
   STATUS_IDS,
   SPACEHOLDER_STATUS_EFFECTS,
   activeBlockers,
   endEventsOf,
+  hideCoreStatusesFromHud,
   registerSpaceholderStatusEffects,
   statusFitsActorType,
   tokenChangeEvents,
@@ -148,8 +150,8 @@ assert('blockers: the list is extendable at runtime', activeBlockers('combatRead
 assert('blockers: the definitions are not touched by that',
   !SPACEHOLDER_STATUS_EFFECTS.find((s) => s.id === 'combatReady').blockedBy.includes('stun'));
 
-assert('actor types: combat statuses fit characters and NPCs, not loot',
-  statusFitsActorType('combatReady', 'character', registry) && statusFitsActorType('moving', 'npc', registry)
+assert('actor types: combat statuses fit characters, not loot',
+  statusFitsActorType('combatReady', 'character', registry) && statusFitsActorType('moving', 'character', registry)
   && !statusFitsActorType('combatReady', 'loot', registry));
 assert('actor types: a status without hud.actorTypes fits anyone', statusFitsActorType('dead', 'loot', registry));
 
@@ -168,6 +170,29 @@ assert('token change: anything else is neither', tokenChangeEvents({ name: 'A', 
   && tokenChangeEvents(null).length === 0 && tokenChangeEvents(undefined).length === 0);
 
 // ---------------------------------------------------------------------------------------------
+// Palette cleanup
+// ---------------------------------------------------------------------------------------------
+
+const coreIds = ['dead', 'unconscious', 'prone', 'bleeding', 'poison', 'silence', 'curse', 'bless', 'fly', 'target', 'upgrade'];
+const palette = { statusEffects: createStatusEffects(coreIds.map((id) => ({ id, name: `EFFECT.Status.${id}`, img: `icons/svg/${id}.svg` }))) };
+registerSpaceholderStatusEffects(palette);
+const hiddenNow = hideCoreStatusesFromHud(palette);
+const offered = (cfg) => cfg.statusEffects.filter((s) => s.hud !== false).map((s) => s.id);
+
+assert('palette: fantasy and generic statuses leave the HUD', ['silence', 'curse', 'bless', 'fly', 'target', 'upgrade']
+  .every((id) => palette.statusEffects[id].hud === false), hiddenNow);
+assert('palette: the ones with a meaning here stay', ['dead', 'unconscious', 'prone', 'bleeding', 'poison']
+  .every((id) => palette.statusEffects[id].hud !== false), offered(palette));
+assert('palette: the system statuses are untouched', ids.every((id) => offered(palette).includes(id)));
+assert('palette: only the registered ids are reported', [...hiddenNow].sort().join() === ['bless', 'curse', 'fly', 'silence', 'target', 'upgrade'].join(), hiddenNow);
+assert('palette: hidden statuses stay registered (effects that carry them still work)',
+  palette.statusEffects.some((s) => s.id === 'curse'));
+assert('palette: calling twice changes nothing', hideCoreStatusesFromHud(palette).length === hiddenNow.length);
+assert('palette: nothing hidden is a system status', HIDDEN_CORE_STATUS_IDS.every((id) => !ids.includes(id)));
+assert('palette: no duplicates in the list', new Set(HIDDEN_CORE_STATUS_IDS).size === HIDDEN_CORE_STATUS_IDS.length);
+assert('palette: the death statuses are never hidden', !HIDDEN_CORE_STATUS_IDS.includes('dead') && !HIDDEN_CORE_STATUS_IDS.includes('unconscious'));
+
+// ---------------------------------------------------------------------------------------------
 // Against Foundry's own ActiveEffect model (optional)
 // ---------------------------------------------------------------------------------------------
 
@@ -177,6 +202,9 @@ const serverEntry = join(foundryApp, 'common/server.mjs');
 if (!existsSync(serverEntry)) {
   console.log(`SKIP  Foundry source not found at ${foundryApp} — set FOUNDRY_APP to run the ActiveEffect check`);
 } else {
+  const coreConfig = readFileSync(join(foundryApp, 'client/config.mjs'), 'utf8');
+  assert('palette: every hidden id is a real Foundry status', HIDDEN_CORE_STATUS_IDS.every((id) => coreConfig.includes(`id: "${id}"`)),
+    HIDDEN_CORE_STATUS_IDS.filter((id) => !coreConfig.includes(`id: "${id}"`)));
   globalThis.foundry = await import(pathToFileURL(serverEntry).href);
   const { BaseActiveEffect } = foundry.documents;
   globalThis.game = {

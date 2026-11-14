@@ -18,18 +18,37 @@ import { previewItemAttack, previewModeSwitchAp, switchWeaponMode } from './weap
 import { openSimpleContextMenu } from './simple-context-menu.mjs';
 import { AIMING_CHANGED_HOOK } from './aiming-manager.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from './hud-selection.mjs';
+import { HUD_STATE_STATUS_IDS, buildStatusChips, isShownAsChip } from './hud-statuses.mjs';
+import { hitResistanceOfActor } from './shot-confidence.mjs';
+import { activeCombat, combatantForActor } from './actions/combat-action-log.mjs';
+import { listActorInventoryTree } from './item-container.mjs';
+import {
+  ALL_KINDS,
+  applyInventoryRowVisibility,
+  buildItemGlyph,
+  buildKindFilterStrip,
+  inventoryRowVisibility,
+  itemKinds,
+  normalizeInventoryKind,
+  syncKindFilterStrip,
+} from './inventory-kinds.mjs';
 
 const UI_ID = 'spaceholder-token-quick-hud';
 const TEMPLATE_PATH = 'systems/spaceholder/templates/hud/token-quick-hud.hbs';
 const ANCHOR_GAP_PX = 6;
 const VIEWPORT_MARGIN_PX = 12;
-const EFFECT_ICON_LIMIT = 6;
+/** Effect icons next to the AP and resistance pills; the rest is the «+N» with a tooltip. */
+const EFFECT_ICON_LIMIT = 3;
 /** Inline icon buttons per selected card group; the rest stay reachable via the ⋯ menu. */
 const SELECTED_TOOL_LIMIT = 4;
 const FX_LAYER_ID = 'spaceholder-token-quick-hud-fx';
 /** Tray ↔ loadout flight duration. */
 const FLY_MS = 340;
 export const HIDE_HELD_ACTIONS_SETTING = 'tokenQuickHud.hideActionsOfHeldItems';
+/** Client UI state of the side panels (not in the settings window). */
+const IDENTITY_COLLAPSED_SETTING = 'tokenQuickHud.identityCollapsed';
+const INVENTORY_OPEN_SETTING = 'tokenQuickHud.inventoryOpen';
+const INVENTORY_KIND_SETTING = 'tokenQuickHud.inventoryKind';
 
 let _hooksInstalled = false;
 let _uiInstance = null;
@@ -216,6 +235,38 @@ export function registerTokenQuickHudSettings() {
     requiresReload: false,
     onChange: () => _scheduleFromHotbar(),
   });
+
+  for (const [key, type, value] of [
+    [IDENTITY_COLLAPSED_SETTING, Boolean, false],
+    [INVENTORY_OPEN_SETTING, Boolean, false],
+    [INVENTORY_KIND_SETTING, String, ALL_KINDS],
+  ]) {
+    game.settings.register('spaceholder', key, { scope: 'client', config: false, type, default: value });
+  }
+}
+
+/**
+ * @param {string} key
+ * @param {unknown} fallback
+ */
+function _readClientSetting(key, fallback) {
+  try {
+    return game.settings.get('spaceholder', key) ?? fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+/**
+ * @param {string} key
+ * @param {unknown} value
+ */
+function _writeClientSetting(key, value) {
+  try {
+    game.settings.set('spaceholder', key, value)?.catch?.(() => {});
+  } catch (_) {
+    // ignore
+  }
 }
 
 /**
@@ -357,7 +408,7 @@ function _buildItemCard(actor, item, { isStowed }) {
 }
 
 /**
- * Held items first, then attack-capable quick-access items not in hands.
+ * Held items first, then quick-access items not in hands.
  * @param {Actor} actor
  */
 function _collectItemCards(actor) {
@@ -369,12 +420,67 @@ function _collectItemCards(actor) {
     if (item?.type !== 'item') continue;
     if (item.system?.held) {
       held.push(_buildItemCard(actor, item, { isStowed: false }));
-    } else if (item.system?.quickAccess && item.canAttack) {
+    } else if (item.system?.quickAccess) {
       stowed.push(_buildItemCard(actor, item, { isStowed: true }));
     }
   }
 
   return { held, stowed };
+}
+
+/**
+ * Rows of the quick inventory: every item of the actor as a tree (containers and weapons list what they hold),
+ * with the kind glyph instead of the picture. `kind` hides the rows of other kinds.
+ * @param {Actor} actor
+ * @param {string} kind
+ */
+function _buildInventoryRows(actor, kind) {
+  const rows = listActorInventoryTree(actor).map(({ item, depth, parentId }) => {
+    const quantity = Math.max(0, Number(item.system?.quantity) || 0);
+    const kinds = itemKinds(item);
+    return {
+      key: String(item.id),
+      parentKey: String(parentId ?? ''),
+      depth,
+      kinds,
+      kindsText: kinds.join(' '),
+      itemId: String(item.id),
+      itemUuid: String(item.uuid ?? ''),
+      name: String(item.name ?? '').trim() || String(item.id),
+      qtyText: quantity === 1 ? '' : `×${quantity}`,
+      glyph: buildItemGlyph(item, _t),
+      isHeld: !!item.system?.held,
+      quickAccess: !!item.system?.quickAccess,
+    };
+  });
+  const visibility = inventoryRowVisibility(rows, { kind });
+  for (const row of rows) {
+    const state = visibility.get(row.key);
+    row.isHidden = state === 'hidden';
+    row.isContext = state === 'context';
+  }
+  return rows;
+}
+
+/**
+ * The quick inventory panel: kind strip, rows, labels.
+ * @param {Actor} actor
+ * @param {string} kind
+ */
+function _buildInventoryContext(actor, kind) {
+  const rows = _buildInventoryRows(actor, kind);
+  return {
+    inventoryRows: rows,
+    inventoryCount: rows.length,
+    inventoryKinds: buildKindFilterStrip(rows, kind, _t),
+    inventoryNoMatch: rows.length > 0 && rows.every((r) => r.isHidden || r.isContext),
+    inventoryLabel: _t('SPACEHOLDER.TokenQuickHud.Inventory'),
+    inventoryKindLabel: _t('SPACEHOLDER.Inventory.KindFilter'),
+    inventoryNoMatchLabel: _t('SPACEHOLDER.Inventory.NoMatch'),
+    inventoryEmptyLabel: _t('SPACEHOLDER.Inventory.Empty'),
+    heldMarkLabel: _t('SPACEHOLDER.Inventory.Held'),
+    quickAccessLabel: _t('SPACEHOLDER.Inventory.QuickAccess'),
+  };
 }
 
 /**
@@ -431,8 +537,8 @@ function _buildFireSwitches(item) {
 }
 
 /**
- * One-click weapon buttons (reload, load N, bolt) for a selected weapon.
- * With several ammo blocks the label keeps the line/block prefix.
+ * One-click weapon buttons (reload, load N, bolt) for a selected weapon: all the weapon has, greyed out with the
+ * reason while they cannot be used. With several ammo blocks the label keeps the line/block prefix.
  * @param {Actor} actor
  * @param {Item} item
  * @param {object} ctx action context
@@ -449,24 +555,21 @@ function _buildWeaponTools(actor, item, ctx, dragImgFor) {
 }
 
 /**
- * «Attack» button state. The button lives in the selected-items block, so it
- * exists only while an attack-capable item is selected. While the actor is aiming
- * it turns into «Cancel attack» (`isAiming`).
+ * «Attack» button of a row of the selected-items block: every attack-capable item has its own. While the actor
+ * aims with that item (or with no item at all, a debug aim) it turns into «Cancel attack» (`isAiming`).
  * @param {Actor} actor
- * @param {object[]} selectedCards
+ * @param {object} card the selected item
  */
-function _buildAttackContext(actor, selectedCards) {
-  const attackCards = selectedCards.filter((c) => c.canAttack);
+function _buildAttackContext(actor, card) {
   const base = {
-    show: attackCards.length > 0,
+    show: !!card.canAttack,
     enabled: false,
     canDrag: false,
     isBlocked: false,
     isAiming: false,
     label: _t('SPACEHOLDER.TokenQuickHud.Attack'),
-    itemId: '',
-    itemUuid: '',
-    hint: '',
+    itemId: card.itemId,
+    itemUuid: card.itemUuid,
     unaffordable: false,
     prepText: '',
     shotText: '',
@@ -474,7 +577,9 @@ function _buildAttackContext(actor, selectedCards) {
   };
   if (!base.show) return base;
 
-  if (game.spaceholder?.aimingManager?.isAimingActor?.(actor)) {
+  const aiming = game.spaceholder?.aimingManager;
+  const aimedUuid = aiming?.currentOptions?.weaponV3?.weaponItemUuid;
+  if (aiming?.isAimingActor?.(actor) && (!aimedUuid || aimedUuid === card.itemUuid)) {
     return {
       ...base,
       enabled: true,
@@ -484,15 +589,6 @@ function _buildAttackContext(actor, selectedCards) {
     };
   }
 
-  if (attackCards.length > 1) {
-    return {
-      ...base,
-      hint: _t('SPACEHOLDER.TokenQuickHud.AttackSelectOne'),
-      tooltip: _t('SPACEHOLDER.TokenQuickHud.AttackMultiUnsupported'),
-    };
-  }
-
-  const card = attackCards[0];
   const item = actor.items.get(card.itemId);
   const preview = previewItemAttack({ actor, item });
   const weapon = getWeaponData(item);
@@ -500,10 +596,9 @@ function _buildAttackContext(actor, selectedCards) {
     ? `${preview.lineName} / ${preview.modeName}`
     : preview.modeName;
   const target = [card.name, modeText].filter(Boolean).join(' · ');
-  const identity = { ...base, itemId: card.itemId, itemUuid: card.itemUuid };
   if (!preview.ok) {
     const reason = _t(`SPACEHOLDER.WeaponV3.Chain.Blocked.${preview.reason ?? 'unknown'}`);
-    return { ...identity, isBlocked: true, tooltip: reason };
+    return { ...base, isBlocked: true, tooltip: reason };
   }
 
   // The price on the button: what it takes to start shooting (dim) + the first shot (red). The tooltip
@@ -518,7 +613,7 @@ function _buildAttackContext(actor, selectedCards) {
   const unaffordable = preview.affordable === false;
   const tooltip = _t('SPACEHOLDER.TokenQuickHud.AttackTooltip', { item: target, ap: costParts.join(', ') });
   return {
-    ...identity,
+    ...base,
     enabled: true,
     canDrag: true,
     unaffordable,
@@ -531,18 +626,22 @@ function _buildAttackContext(actor, selectedCards) {
 }
 
 /**
- * Active temporary effects (status icons) of the actor.
+ * Icons of the effects the actor is under: temporary ones and those that carry a status (bleeding, poison…).
+ * The four statuses of the state switches are not repeated here.
  * @param {Actor} actor
+ * @param {Iterable<string>} [switchIds] ids of the statuses shown as switches
  */
-function _collectEffectIcons(actor) {
+function _collectEffectIcons(actor, switchIds = HUD_STATE_STATUS_IDS) {
   let effects = [];
   try {
-    effects = Array.from(actor?.temporaryEffects ?? []);
+    effects = Array.from(actor?.appliedEffects ?? []);
   } catch (_) {
     effects = [];
   }
   const icons = effects
     .filter((e) => e && !e.disabled && !e.isSuppressed)
+    .filter((e) => e.isTemporary || e.statuses?.size)
+    .filter((e) => !isShownAsChip(e.statuses, switchIds))
     .map((e) => ({ img: String(e.img ?? '').trim(), name: String(e.name ?? '').trim() }))
     .filter((e) => e.img);
   return {
@@ -550,6 +649,55 @@ function _collectEffectIcons(actor) {
     effectsOverflow: Math.max(0, icons.length - EFFECT_ICON_LIMIT),
     effectsOverflowTooltip: icons.slice(EFFECT_ICON_LIMIT).map((e) => e.name).join(', '),
   };
+}
+
+/**
+ * The state switches (statuses the rules read) and the hit resistance they add up to. The number is the one
+ * a shot is judged by (`hitResistanceOfActor`).
+ * @param {Actor} actor
+ */
+function _buildStateContext(actor) {
+  const registry = CONFIG.statusEffects;
+  const chips = buildStatusChips({ registry, actorType: actor.type, activeIds: actor.statuses ?? [] });
+  const stateChips = chips.map((chip) => {
+    const name = _t(chip.nameKey);
+    const blockers = chip.blockedBy.map((id) => _t(registry[id]?.name ?? id)).join(', ');
+    return {
+      id: chip.id,
+      img: chip.img,
+      name,
+      active: chip.active,
+      disabled: chip.disabled,
+      tooltip: chip.disabled
+        ? _t('SPACEHOLDER.Effect.Blocked', { status: name, blockers })
+        : _t('SPACEHOLDER.TokenQuickHud.StatusTooltip', { name, value: chip.resistance ?? 0 }),
+    };
+  });
+  const resistance = hitResistanceOfActor(actor).value;
+  const resistanceLabel = _t('SPACEHOLDER.TokenQuickHud.HitResistance');
+  return {
+    stateChips,
+    hasStateChips: stateChips.length > 0,
+    resistance,
+    resistanceTooltip: resistanceLabel,
+    resistanceAria: `${resistanceLabel}: ${resistance}`,
+    statesLabel: _t('SPACEHOLDER.TokenQuickHud.States'),
+  };
+}
+
+/**
+ * «End turn» for the token whose turn it is in the running combat; nothing otherwise.
+ * @param {Actor} actor
+ * @param {TokenDocument|null} tokenDoc
+ * @returns {{ combatId: string, label: string }|null}
+ */
+function _buildEndTurn(actor, tokenDoc) {
+  const combat = activeCombat();
+  if (!combat) return null;
+  const combatant = combatantForActor(actor, tokenDoc, combat);
+  const activeId = String(combat.getFlag('spaceholder', 'combatState')?.activeTurn?.combatantId ?? '').trim();
+  if (!combatant || !activeId || combatant.id !== activeId) return null;
+  return { combatId: combat.id, label: _t('SPACEHOLDER.Combat.EndTurn') };
 }
 
 /**
@@ -625,6 +773,8 @@ function _focusKeyOf(el) {
     itemId: String(el?.dataset?.itemId ?? ''),
     modeId: String(el?.dataset?.modeId ?? ''),
     scope: String(el?.dataset?.focusScope ?? ''),
+    statusId: String(el?.dataset?.statusId ?? ''),
+    kind: String(el?.dataset?.kind ?? ''),
   };
 }
 
@@ -633,6 +783,10 @@ class TokenQuickHud {
     this._renderSeq = 0;
     this._scheduled = null;
     this._isExpanded = false;
+    /** Side panel state; read from the client settings on first use. */
+    this._identityCollapsed = null;
+    this._inventoryOpen = null;
+    this._inventoryKind = null;
     this._anchorResizeObserver = null;
     this._onRootClick = this._onRootClick.bind(this);
     this._onRootContextMenu = this._onRootContextMenu.bind(this);
@@ -643,6 +797,21 @@ class TokenQuickHud {
 
   get element() {
     return document.getElementById(UI_ID);
+  }
+
+  get identityCollapsed() {
+    this._identityCollapsed ??= !!_readClientSetting(IDENTITY_COLLAPSED_SETTING, false);
+    return this._identityCollapsed;
+  }
+
+  get inventoryOpen() {
+    this._inventoryOpen ??= !!_readClientSetting(INVENTORY_OPEN_SETTING, false);
+    return this._inventoryOpen;
+  }
+
+  get inventoryKind() {
+    this._inventoryKind ??= normalizeInventoryKind(_readClientSetting(INVENTORY_KIND_SETTING, ALL_KINDS));
+    return this._inventoryKind;
   }
 
   async _buildContext() {
@@ -718,6 +887,7 @@ class TokenQuickHud {
         toolsLabel: _t('SPACEHOLDER.TokenQuickHud.SelectedWeaponTools', { name: card.name }),
         menuLabel: _t(canAttack ? 'SPACEHOLDER.TokenQuickHud.WeaponMenu' : 'SPACEHOLDER.TokenQuickHud.ItemMenu'),
         canAttack,
+        attack: _buildAttackContext(actor, card),
         notReady,
         notReadyLabel: card.notReadyLabel,
         ammo: card.ammo,
@@ -740,6 +910,13 @@ class TokenQuickHud {
     return {
       isEmpty: false,
       isExpanded: this._isExpanded,
+      identityCollapsed: this.identityCollapsed,
+      identityToggleLabel: _t(this.identityCollapsed
+        ? 'SPACEHOLDER.TokenQuickHud.ExpandPanel'
+        : 'SPACEHOLDER.TokenQuickHud.CollapsePanel'),
+      inventoryOpen: this.inventoryOpen,
+      ..._buildInventoryContext(actor, this.inventoryKind),
+      canEditItems: editable,
       actorId: String(actor.id ?? ''),
       actorName,
       tokenImg,
@@ -748,9 +925,10 @@ class TokenQuickHud {
       apEmpty: ap.empty,
       apSpent: ap.spent,
       apTooltip: ap.tooltip,
+      ..._buildStateContext(actor),
       ..._collectEffectIcons(actor),
+      endTurn: editable ? _buildEndTurn(actor, tokenDoc) : null,
       canConfigureToken: !!tokenDoc?.isOwner,
-      attack: _buildAttackContext(actor, selectedCards),
       generalActions,
       hasActions: generalActions.length > 0,
       actionCount: generalActions.length,
@@ -812,6 +990,8 @@ class TokenQuickHud {
     if (hotbar instanceof HTMLElement) observer.observe(hotbar);
     if (actionBar instanceof HTMLElement && actionBar !== hotbar) observer.observe(actionBar);
     if (preview instanceof HTMLElement) observer.observe(preview);
+    // Side panels fold and unfold: the center column has to stay over the hotbar.
+    observer.observe(panelEl);
     this._anchorResizeObserver = observer;
   }
 
@@ -854,6 +1034,8 @@ class TokenQuickHud {
       && (!key.actionId || String(control.dataset.actionId ?? '') === String(key.actionId))
       && (!key.itemId || String(control.dataset.itemId ?? '') === String(key.itemId))
       && (!key.modeId || String(control.dataset.modeId ?? '') === String(key.modeId))
+      && (!key.statusId || String(control.dataset.statusId ?? '') === String(key.statusId))
+      && (!key.kind || String(control.dataset.kind ?? '') === String(key.kind))
       && (!includeScope || !key.scope || String(control.dataset.focusScope ?? '') === String(key.scope))
     );
 
@@ -948,18 +1130,71 @@ class TokenQuickHud {
     } else {
       panelEl.style.removeProperty('--sh-token-quick-hud-anchor-width');
     }
-    const panelWidth = Math.max(0, panelEl.getBoundingClientRect().width);
-    const idealCenterX = anchorRect.left + (anchorRect.width / 2);
-    const minCenterX = VIEWPORT_MARGIN_PX + (panelWidth / 2);
-    const maxCenterX = window.innerWidth - VIEWPORT_MARGIN_PX - (panelWidth / 2);
-    const centerX = minCenterX <= maxCenterX
-      ? Math.min(Math.max(idealCenterX, minCenterX), maxCenterX)
-      : window.innerWidth / 2;
+    const panelRect = panelEl.getBoundingClientRect();
+    const panelWidth = Math.max(0, panelRect.width);
+    // The center column (cards, actions) sits over the hotbar; the side panels hang off its sides.
+    const stackRect = panelEl.querySelector('.sh-token-quick-hud__stack')?.getBoundingClientRect?.();
+    const centerOffset = stackRect?.width > 0
+      ? (stackRect.left - panelRect.left) + (stackRect.width / 2)
+      : panelWidth / 2;
+    const idealLeft = anchorRect.left + (anchorRect.width / 2) - centerOffset;
+    const maxLeft = window.innerWidth - VIEWPORT_MARGIN_PX - panelWidth;
+    const left = maxLeft >= VIEWPORT_MARGIN_PX
+      ? Math.min(Math.max(idealLeft, VIEWPORT_MARGIN_PX), maxLeft)
+      : (window.innerWidth - panelWidth) / 2;
     const bottom = Math.max(0, window.innerHeight - hotbarRect.top + ANCHOR_GAP_PX);
 
-    panelEl.style.left = `${centerX}px`;
+    panelEl.style.left = `${Math.round(left)}px`;
     panelEl.style.bottom = `${bottom}px`;
-    panelEl.style.transform = 'translateX(-50%)';
+    panelEl.style.transform = 'none';
+  }
+
+  /**
+   * Fold / unfold the identity panel (portrait, name, AP, states) down to the portrait and the name.
+   * @param {HTMLElement} root
+   * @param {boolean} collapsed
+   */
+  _setIdentityCollapsed(root, collapsed) {
+    this._identityCollapsed = !!collapsed;
+    _writeClientSetting(IDENTITY_COLLAPSED_SETTING, this._identityCollapsed);
+    root.dataset.identity = this._identityCollapsed ? 'collapsed' : 'open';
+    const toggle = root.querySelector('[data-action="toggle-identity"]');
+    if (toggle instanceof HTMLElement) {
+      const label = _t(this._identityCollapsed
+        ? 'SPACEHOLDER.TokenQuickHud.ExpandPanel'
+        : 'SPACEHOLDER.TokenQuickHud.CollapsePanel');
+      toggle.setAttribute('aria-expanded', this._identityCollapsed ? 'false' : 'true');
+      toggle.setAttribute('aria-label', label);
+      toggle.dataset.tooltip = label;
+    }
+    this._syncAnchorPosition(document.getElementById('hotbar'), root);
+  }
+
+  /**
+   * Open / close the quick inventory.
+   * @param {HTMLElement} root
+   * @param {boolean} open
+   */
+  _setInventoryOpen(root, open) {
+    this._inventoryOpen = !!open;
+    _writeClientSetting(INVENTORY_OPEN_SETTING, this._inventoryOpen);
+    root.dataset.inventory = this._inventoryOpen ? 'open' : 'closed';
+    root.querySelector('[data-action="toggle-inventory"]')
+      ?.setAttribute('aria-expanded', this._inventoryOpen ? 'true' : 'false');
+    this._syncAnchorPosition(document.getElementById('hotbar'), root);
+  }
+
+  /**
+   * Filter the quick inventory by kind, in place (no re-render, the list keeps its scroll).
+   * @param {HTMLElement} root
+   * @param {string} kind
+   */
+  _setInventoryKind(root, kind) {
+    this._inventoryKind = normalizeInventoryKind(kind);
+    _writeClientSetting(INVENTORY_KIND_SETTING, this._inventoryKind);
+    const body = root.querySelector('.sh-token-quick-hud__inventory-body');
+    syncKindFilterStrip(body?.querySelector('.sh-kind-strip'), this._inventoryKind);
+    applyInventoryRowVisibility(body, { kind: this._inventoryKind });
   }
 
   _onWindowResize() {
@@ -1001,6 +1236,7 @@ class TokenQuickHud {
 
     const existing = this.element;
     const prevZones = existing ? _captureZones(existing) : null;
+    const prevInventoryScroll = existing?.querySelector('[data-inventory-list]')?.scrollTop ?? 0;
     if (existing) {
       this._detachRootListeners(existing);
       try { existing.replaceWith(nextEl); } catch (_) {
@@ -1021,6 +1257,8 @@ class TokenQuickHud {
     this._bindAnchorObserver(hotbarEl, nextEl);
     if (prevZones && existing?.dataset.actorId === nextEl.dataset.actorId) {
       this._animateZoneChanges(prevZones, nextEl);
+      const list = nextEl.querySelector('[data-inventory-list]');
+      if (list) list.scrollTop = prevInventoryScroll;
     }
 
     requestAnimationFrame(() => {
@@ -1089,6 +1327,11 @@ class TokenQuickHud {
         [hidden, { ...hidden, offset: 0.45 }, { opacity: 1, clipPath: 'inset(0px)' }],
         { duration: FLY_MS, easing: 'ease-out', fill: 'backwards' },
       );
+      // The attack button of the row comes in with the card.
+      el.closest('.sh-token-quick-hud__selected-row')?.querySelector('.sh-token-quick-hud__attack')?.animate(
+        [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }],
+        { duration: FLY_MS, easing: 'ease-out', fill: 'backwards' },
+      );
 
       // Ghost of the old card: flies to the new place and dissolves.
       const ghost = prev.node.cloneNode(true);
@@ -1143,20 +1386,20 @@ class TokenQuickHud {
   }
 
   /**
-   * Item interact menu for a card or a selected-item row.
-   * @param {HTMLElement} heldItemEl element carrying `data-item-id` / `data-item-uuid`
+   * Item interact menu for a card, a selected-item row or a quick inventory row.
+   * @param {HTMLElement} hostEl element carrying `data-item-id` / `data-item-uuid` (`data-item-host`)
    * @param {MouseEvent|KeyboardEvent|null} ev
    * @param {HTMLElement} [anchorElement]
    * @param {Partial<ReturnType<typeof _focusKeyOf>>|null} [focusKey] control to refocus afterwards
    */
-  async _openHeldItemMenu(heldItemEl, ev, anchorElement = heldItemEl, focusKey = null) {
-    if (!(heldItemEl instanceof HTMLElement)) return;
+  async _openItemMenu(hostEl, ev, anchorElement = hostEl, focusKey = null) {
+    if (!(hostEl instanceof HTMLElement)) return;
     const resolved = this._resolveActorContext();
     if (!resolved) return;
 
     const { tokenDoc, actor, editable } = resolved;
-    const itemUuid = String(heldItemEl.dataset.itemUuid ?? '').trim();
-    const itemId = String(heldItemEl.dataset.itemId ?? '').trim();
+    const itemUuid = String(hostEl.dataset.itemUuid ?? '').trim();
+    const itemId = String(hostEl.dataset.itemId ?? '').trim();
     if (!itemUuid) return;
 
     let item = null;
@@ -1175,11 +1418,9 @@ class TokenQuickHud {
         event: menuEvent,
         anchorElement,
       });
-      await this._renderImmediately(focusKey ?? {
-        action: 'select-held-item',
-        itemId,
-        scope: 'held',
-      });
+      await this._renderImmediately(focusKey ?? (hostEl.hasAttribute('data-inventory-row')
+        ? { action: 'inventory-item', itemId, scope: 'inventory' }
+        : { action: 'select-held-item', itemId, scope: 'held' }));
     } catch (e) {
       console.error('SpaceHolder | token quick HUD item interact failed', e);
     }
@@ -1223,10 +1464,10 @@ class TokenQuickHud {
       return;
     }
 
-    const heldItemEl = ev.target?.closest?.('[data-held-item]');
-    if (!heldItemEl) return;
+    const hostEl = ev.target?.closest?.('[data-item-host]');
+    if (!hostEl) return;
     ev.preventDefault();
-    await this._openHeldItemMenu(heldItemEl, ev, heldItemEl);
+    await this._openItemMenu(hostEl, ev, hostEl);
   }
 
   _onRootKeydown(ev) {
@@ -1345,11 +1586,27 @@ class TokenQuickHud {
     if (control.getAttribute('aria-disabled') === 'true') return;
     const action = String(control.dataset.action ?? '');
 
-    if (action === 'toggle-drawer') {
-      ev.preventDefault();
-      this._setDrawerExpanded(root, !this._isExpanded);
-      this._syncActionOverflow(root);
-      return;
+    // Panel state of this client only: no actor needed, no re-render.
+    switch (action) {
+      case 'toggle-drawer':
+        ev.preventDefault();
+        this._setDrawerExpanded(root, !this._isExpanded);
+        this._syncActionOverflow(root);
+        return;
+      case 'toggle-identity':
+        ev.preventDefault();
+        this._setIdentityCollapsed(root, !this.identityCollapsed);
+        this._syncActionOverflow(root);
+        return;
+      case 'toggle-inventory':
+        ev.preventDefault();
+        this._setInventoryOpen(root, !this.inventoryOpen);
+        return;
+      case 'inventory-kind':
+        ev.preventDefault();
+        this._setInventoryKind(root, control.dataset.kind);
+        return;
+      default:
     }
 
     const resolved = this._resolveActorContext();
@@ -1403,6 +1660,23 @@ class TokenQuickHud {
           return;
         }
 
+        case 'toggle-status': {
+          ev.preventDefault();
+          const statusId = String(control.dataset.statusId ?? '').trim();
+          if (!statusId || !editable) return;
+          await actor.toggleStatusEffect(statusId, { active: control.getAttribute('aria-pressed') !== 'true' });
+          await this._renderImmediately(_focusKeyOf(control));
+          return;
+        }
+
+        case 'end-turn': {
+          ev.preventDefault();
+          if (!editable) return;
+          await game.spaceholder?.endCombatTurn?.({ combatId: String(control.dataset.combatId ?? '').trim() });
+          await this._renderImmediately();
+          return;
+        }
+
         case 'cancel-aim': {
           ev.preventDefault();
           game.spaceholder?.aimingManager?.stopAiming?.();
@@ -1410,10 +1684,20 @@ class TokenQuickHud {
           return;
         }
 
-        case 'item-menu': {
+        case 'item-menu':
+        case 'inventory-item': {
           ev.preventDefault();
-          const host = control.closest('[data-held-item]');
-          await this._openHeldItemMenu(host, ev, control, _focusKeyOf(control));
+          const host = control.closest('[data-item-host]');
+          await this._openItemMenu(host, ev, action === 'item-menu' ? control : host, _focusKeyOf(control));
+          return;
+        }
+
+        case 'toggle-quick-access': {
+          ev.preventDefault();
+          const item = actor.items.get(itemId);
+          if (!item || !editable) return;
+          await item.update({ 'system.quickAccess': !item.system?.quickAccess });
+          await this._renderImmediately(_focusKeyOf(control));
           return;
         }
 

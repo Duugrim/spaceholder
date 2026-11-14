@@ -56,12 +56,22 @@ export function planApSpend({ inCombat, pool, cost, shortage = AP_SHORTAGE.BLOCK
 }
 
 /**
- * What a counter shows: AP left in combat, AP spent since the last combat otherwise.
- * @param {{ inCombat: boolean, pool: { value: number, max: number, spent: number } }} args
- * @returns {{ mode: 'pool'|'spent', value: number, max: number, empty: boolean }}
+ * What a counter shows: AP left in combat, AP spent since the last combat otherwise, split into actions and
+ * movement. Movement out of combat is part of `spent`; `moved` says how much of it.
+ * @param {{ inCombat: boolean, pool: { value: number, max: number, spent: number, moved?: number } }} args
+ * @returns {{ mode: 'pool'|'spent', value: number, max: number, empty: boolean, actions: number, moved: number }}
  */
 export function apReadout({ inCombat, pool } = {}) {
-  return inCombat
-    ? { mode: 'pool', value: pool.value, max: pool.max, empty: pool.value <= 0 }
-    : { mode: 'spent', value: pool.spent, max: pool.max, empty: false };
+  if (inCombat) return { mode: 'pool', value: pool.value, max: pool.max, empty: pool.value <= 0, actions: 0, moved: 0 };
+  const moved = Math.min(pool.spent, Math.max(0, Math.floor(num(pool.moved, 0))));
+  return { mode: 'spent', value: pool.spent, max: pool.max, empty: false, actions: pool.spent - moved, moved };
+}
+
+/**
+ * Short text of the spent counter: `30 + 10` (actions + movement), a single number with no movement.
+ * @param {{ actions: number, moved: number }} readout from {@link apReadout}
+ * @returns {string}
+ */
+export function spentApText({ actions, moved }) {
+  return moved > 0 ? `${actions} + ${moved}` : String(actions);
 }

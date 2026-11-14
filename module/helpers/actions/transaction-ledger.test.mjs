@@ -115,8 +115,7 @@ function assert(label, cond, detail) {
   const counter = ledger.describeApCounter(actor);
   assert('out of combat: the counter shows AP spent since the last combat', counter.isSpent && counter.text === '340' && counter.mode === 'spent', counter);
 
-  assert('out of combat: personal time follows the whole spend (340 of a 100 pool = 34 s)',
-    Math.abs(personalTime.getPersonalTimeTotal(actor) - 34) < 1e-9, personalTime.getPersonalTimeTotal(actor));
+  assert('AP do not move personal time', personalTime.getPersonalTimeTotal(actor) === 0, personalTime.getPersonalTimeTotal(actor));
 
   const afford = ledger.canAffordAp(actor, 9999);
   assert('out of combat: anything can be afforded', afford.ok === true && afford.inCombat === false, afford);
@@ -142,7 +141,6 @@ function assert(label, cond, detail) {
   assert('combat: a spend the pool cannot cover is refused', refused.ok === false && refused.code === 'notEnoughAp', refused);
   assert('combat: the refusal says what was needed and what was left', /70/.test(refused.error) && /60/.test(refused.error), refused.error);
   assert('combat: a refused spend changes nothing', actor.system.actionPoints.value === 60 && combat.ledger().length === 1);
-  assert('combat: and moves no personal time', Math.abs(personalTime.getPersonalTimeTotal(actor) - 4) < 1e-9, personalTime.getPersonalTimeTotal(actor));
 
   const exact = await ledger.spendAp(actor, 60);
   assert('combat: spending exactly what is left works', exact.ok && actor.system.actionPoints.value === 0);
@@ -165,8 +163,6 @@ function assert(label, cond, detail) {
   enterCombat(makeCombat(['a1']));
   const res = await ledger.spendAp(actor, 90, { shortage: ledger.AP_SHORTAGE.CLAMP });
   assert('clamp: the move takes what is left and is not refused', res.ok && actor.system.actionPoints.value === 0, actor.system.actionPoints.value);
-  assert('clamp: personal time follows only what was really spent (25 of 100 = 2.5 s)',
-    Math.abs(personalTime.getPersonalTimeTotal(actor) - 2.5) < 1e-9, personalTime.getPersonalTimeTotal(actor));
 }
 {
   const bystander = makeActor('b1', { value: 100 });
@@ -182,11 +178,9 @@ function assert(label, cond, detail) {
 {
   leaveCombat();
   const actor = makeActor('a1', { value: -240 });
-  const before = personalTime.getPersonalTimeTotal(actor);
   const res = await ledger.resetApPool(actor);
   assert('reset: the pool is full again', res.ok && actor.system.actionPoints.value === 100 && actor.system.actionPoints.max === 100, actor.system.actionPoints);
   assert('reset: out of combat the counter starts from zero spent', ledger.describeApCounter(actor).text === '0');
-  assert('reset: no personal time passes with it', personalTime.getPersonalTimeTotal(actor) === before);
 
   const again = await ledger.resetApPool(actor);
   assert('reset: a full pool is left alone (no ledger entry)', again.ok && again.transactionId === null);
@@ -203,11 +197,10 @@ function assert(label, cond, detail) {
   const actor = makeActor('a1', { value: -50 });
   await ledger.refreshApPool(actor);
   assert('turn start after an overspend: the pool is refilled', actor.system.actionPoints.value === 100);
-  assert('turn start after an overspend: the debt is not counted as remaining AP (no negative time)', personalTime.getPersonalTimeTotal(actor) === 0);
 
   const other = makeActor('a3', { value: 30 });
   await ledger.refreshApPool(other);
-  assert('turn start: the unspent 30 of 100 still passes as 3 s', Math.abs(personalTime.getPersonalTimeTotal(other) - 3) < 1e-9, personalTime.getPersonalTimeTotal(other));
+  assert('turn start: what was left of the pool is no time either', personalTime.getPersonalTimeTotal(other) === 0, personalTime.getPersonalTimeTotal(other));
 }
 
 if (failed > 0) {

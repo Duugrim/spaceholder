@@ -1,8 +1,15 @@
 /**
- * PIXI overlay on tokens during `combatState.turnPick`: segmented ring, slow rotation, click → pickTurn.
+ * PIXI overlay on tokens during `combatState.turnPick`: a thin segmented ring with rounded ends, one segment per start
+ * of the fighter's round (the ones already spent stay in the ring, grey and nearly transparent), slow rotation,
+ * click → pickTurn. The look is in `turn-pick-ring.mjs`, in the style of the selection frame.
  * On pick resolve (`turnPick` cleared + `activeTurn` set): picked token’s ring scales up and fades; others fade out.
  * Only tokens on the scene currently viewed on this client (`canvas.scene`).
  */
+
+import { PICK_RING, parsePickColor, pickRingRadius, pickRingSegments } from "./turn-pick-ring.mjs";
+
+/** Under the effect strip and the name of the token (zIndex 0), above its frame while it is not hovered (−1). */
+const OVERLAY_Z_INDEX = -0.5;
 
 const MODULE_NS = "spaceholder";
 
@@ -26,12 +33,6 @@ function findCombatantForToken(token) {
     if (td.id === token.document.id) return c;
   }
   return null;
-}
-
-function parseSideColor(css) {
-  const s = String(css || "").trim();
-  if (/^#[0-9a-fA-F]{6}$/.test(s)) return Number.parseInt(s.slice(1), 16);
-  return 0x8c8cf0;
 }
 
 function canUserPickCombatant(combatant) {
@@ -137,22 +138,36 @@ function beginPickResolveExpand(token) {
   canvas.app.ticker.add(container._shResolveTicker);
 }
 
-function drawRingSegments(g, outerR, innerR, segments, color, gap = 0.07) {
-  g.clear();
-  const n = Math.max(1, Math.floor(segments));
-  const lw = Math.max(3, outerR - innerR);
-  const mid = (outerR + innerR) / 2;
-  if (typeof g.lineStyle === "function") {
-    g.lineStyle(lw, color, 0.9);
-  } else if (typeof g.setStrokeStyle === "function") {
-    g.setStrokeStyle({ width: lw, color, alpha: 0.9 });
-  }
-  for (let i = 0; i < n; i++) {
-    const a0 = (Math.PI * 2 * i) / n + gap;
-    const a1 = (Math.PI * 2 * (i + 1)) / n - gap;
-    g.moveTo(mid * Math.cos(a0), mid * Math.sin(a0));
-    g.arc(0, 0, mid, a0, a1, false);
-  }
+/**
+ * Draw the ring: the starts left in the colour of the side, with a black rim under the bright line as the selection
+ * frame is drawn, and the starts already spent behind them, grey and nearly transparent. Ends are round.
+ * @param {{ spent: PIXI.Graphics, left: PIXI.Graphics }} layers
+ * @param {number} radius
+ * @param {number} max        starts in a round
+ * @param {number} remaining  starts left
+ * @param {number} color      colour of the side, 0xRRGGBB
+ * @param {boolean} hover     the mouse is on the ring: brighter and thicker
+ */
+function drawPickRing(layers, radius, max, remaining, color, hover) {
+  const uiScale = canvas.dimensions.uiScale;
+  const line = PICK_RING.LINE * uiScale * (hover ? PICK_RING.HOVER_LINE_BOOST : 1);
+  const rim = PICK_RING.RIM * uiScale;
+  const segments = pickRingSegments(max, remaining, { capRad: ((line + rim) / 2) / radius });
+
+  const stroke = (g, list, layersOfLine) => {
+    g.clear();
+    for (const [width, strokeColor] of layersOfLine) {
+      g.lineStyle({ width, color: strokeColor, alpha: 1, cap: PIXI.LINE_CAP.ROUND, join: PIXI.LINE_JOIN.ROUND });
+      for (const { start, end } of list) {
+        g.moveTo(radius * Math.cos(start), radius * Math.sin(start));
+        g.arc(0, 0, radius, start, end, false);
+      }
+    }
+  };
+  stroke(layers.spent, segments.filter((seg) => seg.spent), [[line, PICK_RING.SPENT_COLOR]]);
+  stroke(layers.left, segments.filter((seg) => !seg.spent), [[line + rim, 0x000000], [line, color]]);
+  layers.spent.alpha = PICK_RING.SPENT_ALPHA;
+  layers.left.alpha = hover ? PICK_RING.ALPHA_HOVER : PICK_RING.ALPHA_IDLE;
 }
 
 /** Avoid full rebuild on every `refreshToken` (hover/highlight): keeps rotation + ticker smooth. */
@@ -221,14 +236,16 @@ function ensureOverlay(token, combat, combatant) {
   }
 
   const sideId = String(st.currentSide || "");
-  const color = parseSideColor(mgr.getCombatSideColor(sideId));
-  const { remaining } = mgr.getTurnSegmentsForCombatant(combat, combatant.id);
-  const segments = Math.max(1, remaining);
+  const color = parsePickColor(mgr.getCombatSideColor(sideId));
+  const { maxStarts, remaining } = mgr.getTurnSegmentsForCombatant(combat, combatant.id);
+  const segments = `${Math.max(1, maxStarts)}:${Math.max(0, remaining)}`;
 
-  const gridPx = canvas.grid.size;
-  const gu = Math.max(_num(token.document.width, 1), _num(token.document.height, 1)) + 0.5;
-  const outerR = (gu * gridPx) / 2;
-  const innerR = outerR * 0.72;
+  const outerR = pickRingRadius({
+    widthGrid: _num(token.document.width, 1),
+    heightGrid: _num(token.document.height, 1),
+    gridPx: canvas.grid.size,
+  });
+  const innerR = outerR;
   const pickOk = canUserPickCombatant(combatant);
 
   const visualKey = _turnPickOverlayVisualKey(combat, combatant, token, {
@@ -253,6 +270,7 @@ function ensureOverlay(token, combat, combatant) {
   if (!container || container.destroyed) {
     container = new PIXI.Container();
     container.name = "spaceholderTurnPickOverlay";
+    container.zIndex = OVERLAY_Z_INDEX;
     token.spaceholderTurnPickOverlay = container;
     token.addChild(container);
   }
@@ -277,11 +295,16 @@ function ensureOverlay(token, combat, combatant) {
   container.y = token.h / 2;
   container.rotation = 0;
 
-  container.removeChildren();
-  const g = new PIXI.Graphics();
-  g.name = "ring";
-  drawRingSegments(g, outerR, innerR, segments, color);
-  container.addChild(g);
+  container.removeChildren().forEach((child) => child.destroy({ children: true }));
+  // The ring turns as a whole: the spent starts behind, the starts left in front
+  const ring = new PIXI.Container();
+  ring.name = "ring";
+  const layers = { spent: ring.addChild(new PIXI.Graphics()), left: ring.addChild(new PIXI.Graphics()) };
+  container.addChild(ring);
+  container.ring = ring;
+  const total = Math.max(1, maxStarts);
+  container._shPickDraw = () => drawPickRing(layers, outerR, total, Math.max(0, remaining), color, !!container._shHover);
+  container._shPickDraw();
 
   container._shTurnPickVisualKey = visualKey;
 
@@ -291,7 +314,17 @@ function ensureOverlay(token, combat, combatant) {
   container.hitArea = new PIXI.Rectangle(-r, -r, r * 2, r * 2);
 
   container.removeAllListeners?.("pointerdown");
+  container.removeAllListeners?.("pointerover");
+  container.removeAllListeners?.("pointerout");
   if (pickOk) {
+    container.on("pointerover", () => {
+      container._shHover = true;
+      container._shPickDraw?.();
+    });
+    container.on("pointerout", () => {
+      container._shHover = false;
+      container._shPickDraw?.();
+    });
     container.on("pointerdown", (ev) => {
       try {
         ev.stopPropagation?.();
@@ -304,7 +337,9 @@ function ensureOverlay(token, combat, combatant) {
 
   if (canvas?.app?.ticker) {
     container._shTicker = () => {
-      container.rotation += (Math.PI / 2) * (canvas.app.ticker.deltaMS / 1000);
+      if (container.ring && !container.ring.destroyed) {
+        container.ring.rotation += ((PICK_RING.SPIN_DEG_PER_S * Math.PI) / 180) * (canvas.app.ticker.deltaMS / 1000);
+      }
     };
     canvas.app.ticker.add(container._shTicker);
   }

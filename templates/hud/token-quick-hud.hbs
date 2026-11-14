@@ -5,6 +5,7 @@
     data-drag-action-id="{{id}}"
     data-drag-label="{{fullLabel}}"
     data-drag-img="{{dragImg}}"
+    {{#unless enabled}}data-tooltip="{{tooltip}}"{{/unless}}
   >
     <button
       type="button"
@@ -59,7 +60,7 @@
   <div
     class="sh-token-quick-hud__held-item {{#if isStowed}}is-stowed{{/if}} {{#if isWeapon}}is-weapon{{#unless ready}} is-not-ready{{/unless}}{{/if}}"
     data-zone="tray"
-    data-held-item
+    data-item-host
     data-item-id="{{itemId}}"
     data-item-uuid="{{itemUuid}}"
     {{#if canAttack}}draggable="true" data-drag-attack-uuid="{{itemUuid}}"{{/if}}
@@ -101,6 +102,8 @@
   class="spaceholder sh-token-quick-hud {{#if isEmpty}}is-empty{{/if}}"
   data-actor-id="{{actorId}}"
   data-expanded="{{#if isExpanded}}true{{else}}false{{/if}}"
+  data-identity="{{#if identityCollapsed}}collapsed{{else}}open{{/if}}"
+  data-inventory="{{#if inventoryOpen}}open{{else}}closed{{/if}}"
   aria-label="{{ariaLabel}}"
 >
   {{#if isEmpty}}
@@ -109,185 +112,10 @@
       <span>{{actorName}}</span>
     </div>
   {{else}}
-    <div class="sh-token-quick-hud__stack">
-      {{#if hasSelection}}
-        <div class="sh-token-quick-hud__selected" role="group" aria-label="{{selectedLabel}}">
-          <div class="sh-token-quick-hud__selected-list">
-            {{#each selectedGroups as |g|}}
-              <div
-                class="sh-token-quick-hud__selected-card {{#if g.notReady}}is-not-ready{{/if}} {{#if g.isStowed}}is-stowed{{/if}}"
-                data-zone="selected"
-                data-held-item
-                data-item-id="{{g.itemId}}"
-                data-item-uuid="{{g.itemUuid}}"
-                {{#if g.canAttack}}draggable="true" data-drag-attack-uuid="{{g.itemUuid}}"{{/if}}
-              >
-                <div class="sh-token-quick-hud__selected-icon">
-                  {{#if g.img}}
-                    <img class="sh-token-quick-hud__selected-img" src="{{g.img}}" alt="" />
-                  {{else}}
-                    <span class="sh-token-quick-hud__selected-img sh-token-quick-hud__selected-img--placeholder">
-                      <i class="{{g.icon}}" aria-hidden="true"></i>
-                    </span>
-                  {{/if}}
-                  <button
-                    type="button"
-                    class="icon-btn sh-token-quick-hud__deselect"
-                    data-action="deselect-item"
-                    data-item-id="{{g.itemId}}"
-                    data-focus-scope="selected"
-                    data-tooltip="{{g.deselectLabel}}"
-                    aria-label="{{g.deselectLabel}}: {{g.name}}"
-                  >
-                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                  </button>
-                </div>
-
-                <div class="sh-token-quick-hud__selected-main">
-                  <span class="sh-token-quick-hud__selected-name" data-tooltip="{{g.name}}">{{g.name}}</span>
-                  <div class="sh-token-quick-hud__selected-foot" role="group" aria-label="{{g.toolsLabel}}">
-                    {{#if g.itemTools.length}}
-                      <div class="sh-actions-grid sh-token-quick-hud__selected-tools">
-                        {{#each g.itemTools as |a|}}
-                          {{> shHudActionChip a scope="selected-tools" text=a.compactLabel fullLabel=a.label}}
-                        {{/each}}
-                      </div>
-                    {{/if}}
-                    <button
-                      type="button"
-                      class="icon-btn sh-token-quick-hud__tool sh-token-quick-hud__item-menu"
-                      data-action="item-menu"
-                      data-item-id="{{g.itemId}}"
-                      data-focus-scope="item-menu"
-                      data-tooltip="{{g.menuLabel}}"
-                      aria-label="{{g.menuLabel}}"
-                      aria-haspopup="menu"
-                    >
-                      <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
-                    </button>
-                  </div>
-                </div>
-
-                {{#if g.hasLoadout}}
-                  <div class="sh-token-quick-hud__fire {{#unless g.hasModes}}is-tabs-only{{/unless}}">
-                    {{#if g.lineSwitch.length}}
-                      <div class="sh-token-quick-hud__line-tabs" role="group" aria-label="{{@root.fireLineLabel}}">
-                        {{#each g.lineSwitch as |b|}}
-                          {{> shHudFireButton b=b g=g scope="fire-line"}}
-                        {{/each}}
-                      </div>
-                    {{/if}}
-                    <div class="sh-token-quick-hud__fire-row">
-                      {{#if g.weaponTools.length}}
-                        <div class="sh-actions-grid sh-token-quick-hud__selected-tools">
-                          {{#each g.weaponTools as |a|}}
-                            {{> shHudActionChip a scope="weapon-tools" text=a.compactLabel fullLabel=a.label}}
-                          {{/each}}
-                        </div>
-                      {{/if}}
-                      {{#if g.notReady}}
-                        <span class="sh-token-quick-hud__ammo-pill">
-                          <i
-                            class="fa-solid fa-triangle-exclamation sh-token-quick-hud__readiness"
-                            data-tooltip="{{g.notReadyLabel}}"
-                            aria-label="{{g.notReadyLabel}}"
-                          ></i>
-                          {{> shHudAmmo g}}
-                        </span>
-                      {{else if g.ammo.length}}
-                        <span class="sh-token-quick-hud__ammo-pill">{{> shHudAmmo g}}</span>
-                      {{/if}}
-                      {{#if g.modeSwitch.length}}
-                        <div class="sh-token-quick-hud__mode-plate" role="group" aria-label="{{@root.fireModeLabel}}">
-                          {{#each g.modeSwitch as |b|}}
-                            {{> shHudFireButton b=b g=g scope="fire-mode"}}
-                          {{/each}}
-                        </div>
-                      {{/if}}
-                    </div>
-                  </div>
-                {{/if}}
-              </div>
-            {{/each}}
-          </div>
-
-          {{#if attack.show}}
-            <button
-              type="button"
-              class="sh-token-quick-hud__attack {{#unless attack.enabled}}is-disabled{{/unless}} {{#if attack.isBlocked}}is-blocked{{/if}} {{#if attack.unaffordable}}is-unaffordable{{/if}} {{#if attack.isAiming}}is-aiming{{/if}}"
-              data-action="{{#if attack.isAiming}}cancel-aim{{else}}attack{{/if}}"
-              data-item-id="{{attack.itemId}}"
-              data-focus-scope="attack"
-              data-tooltip="{{attack.tooltip}}"
-              aria-label="{{#if attack.isAiming}}{{attack.tooltip}}{{else}}{{attack.label}}: {{attack.tooltip}}{{/if}}"
-              aria-disabled="{{#if attack.enabled}}false{{else}}true{{/if}}"
-              {{#if attack.canDrag}}draggable="true" data-drag-attack-uuid="{{attack.itemUuid}}"{{/if}}
-            >
-              <span class="sh-token-quick-hud__attack-label">
-                {{#if attack.isAiming}}<i class="fa-solid fa-xmark" aria-hidden="true"></i>{{/if}}{{attack.label}}
-              </span>
-              {{#if attack.shotText}}
-                <span class="sh-token-quick-hud__attack-cost">
-                  {{#if attack.prepText}}
-                    <span class="sh-token-quick-hud__attack-prep">{{attack.prepText}}</span>
-                    <span class="sh-token-quick-hud__attack-sep" aria-hidden="true">+</span>
-                  {{/if}}
-                  <span class="sh-token-quick-hud__attack-shot"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i>{{attack.shotText}}</span>
-                </span>
-              {{/if}}
-              {{#if attack.isBlocked}}
-                <i class="fa-solid fa-triangle-exclamation sh-token-quick-hud__attack-warn" aria-hidden="true"></i>
-              {{/if}}
-              {{#if attack.hint}}
-                <span class="sh-token-quick-hud__attack-hint">{{attack.hint}}</span>
-              {{/if}}
-            </button>
-          {{/if}}
-        </div>
-      {{/if}}
-
-      {{#if hasCards}}
-        <div class="sh-token-quick-hud__held-islands" role="group" aria-label="{{heldLabel}}">
-          {{#each heldCards as |card|}}
-            {{> shHudItemCard card}}
-          {{/each}}
-          {{#if hasStowedCards}}
-            {{#if heldCards.length}}<span class="sh-token-quick-hud__held-divider" aria-hidden="true"></span>{{/if}}
-            {{#each stowedCards as |card|}}
-              {{> shHudItemCard card}}
-            {{/each}}
-          {{/if}}
-        </div>
-      {{/if}}
-
-      {{#if hasActions}}
-        <div
-          id="spaceholder-token-quick-hud-drawer"
-          class="sh-token-quick-hud__drawer"
-          aria-hidden="{{#if isExpanded}}false{{else}}true{{/if}}"
-          {{#unless isExpanded}}inert hidden{{/unless}}
-        >
-          <div class="sh-token-quick-hud__drawer-header">
-            <div class="sh-token-quick-hud__drawer-title">
-              <i class="fa-solid fa-bolt" aria-hidden="true"></i>
-              <span>{{quickActionsLabel}}</span>
-              <span class="sh-token-quick-hud__count" aria-hidden="true">{{actionCount}}</span>
-            </div>
-          </div>
-          <div
-            class="sh-actions-grid sh-token-quick-hud__drawer-actions"
-            role="group"
-            aria-label="{{quickActionsLabel}}"
-          >
-            {{#each generalActions as |a|}}
-              {{> shHudActionChip a scope="drawer" text=a.label fullLabel=a.label}}
-            {{/each}}
-          </div>
-        </div>
-      {{/if}}
-
-      <div class="sh-token-quick-hud__dock" role="toolbar" aria-label="{{ariaLabel}}">
-        <div class="sh-token-quick-hud__identity">
+    <div class="sh-token-quick-hud__layout">
+      {{!-- Left: who it is. Folds down to the portrait and the name. --}}
+      <aside class="sh-token-quick-hud__identity" role="group" aria-label="{{actorName}}">
+        <div class="sh-token-quick-hud__identity-head">
           <button
             type="button"
             class="sh-token-quick-hud__portrait-wrap"
@@ -306,7 +134,20 @@
           </button>
 
           <div class="sh-token-quick-hud__identity-meta">
-            <span class="sh-token-quick-hud__title" data-tooltip="{{actorName}}">{{actorName}}</span>
+            <div class="sh-token-quick-hud__title-row">
+              <span class="sh-token-quick-hud__title" data-tooltip="{{actorName}}">{{actorName}}</span>
+              <button
+                type="button"
+                class="icon-btn sh-token-quick-hud__fold"
+                data-action="toggle-identity"
+                data-focus-scope="identity"
+                data-tooltip="{{identityToggleLabel}}"
+                aria-label="{{identityToggleLabel}}"
+                aria-expanded="{{#if identityCollapsed}}false{{else}}true{{/if}}"
+              >
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              </button>
+            </div>
             <div class="sh-token-quick-hud__status">
               {{#if showAp}}
                 <span
@@ -318,6 +159,16 @@
                   <span class="sh-token-quick-hud__ap-value">{{apText}}</span>
                 </span>
               {{/if}}
+              {{#if hasStateChips}}
+                <span
+                  class="sh-token-quick-hud__resist {{#unless resistance}}is-zero{{/unless}}"
+                  data-tooltip="{{resistanceTooltip}}"
+                  aria-label="{{resistanceAria}}"
+                >
+                  <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                  <span class="sh-token-quick-hud__resist-value">{{resistance}}</span>
+                </span>
+              {{/if}}
               {{#each effects as |e|}}
                 <img class="sh-token-quick-hud__effect" src="{{e.img}}" alt="{{e.name}}" data-tooltip="{{e.name}}" />
               {{/each}}
@@ -326,38 +177,59 @@
               {{/if}}
             </div>
             <div class="sh-token-quick-hud__identity-tools">
-              <button
-                type="button"
-                class="icon-btn sh-token-quick-hud__tool"
-                data-action="pan-to-token"
-                data-focus-scope="identity"
-                data-tooltip="{{panToTokenLabel}}"
-                aria-label="{{panToTokenLabel}}"
-              >
-                <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
-              </button>
-              <button
-                type="button"
-                class="icon-btn sh-token-quick-hud__tool"
-                data-action="open-sheet"
-                data-focus-scope="identity"
-                data-tooltip="{{openSheetLabel}}"
-                aria-label="{{openSheetLabel}}"
-              >
-                <i class="fa-solid fa-id-card" aria-hidden="true"></i>
-              </button>
-              {{#if canConfigureToken}}
+              {{#if hasStateChips}}
+                <div class="sh-token-quick-hud__states" role="group" aria-label="{{statesLabel}}">
+                  {{#each stateChips as |s|}}
+                    <button
+                      type="button"
+                      class="sh-token-quick-hud__state {{#if s.active}}is-active{{/if}} {{#if s.disabled}}is-disabled{{/if}}"
+                      data-action="toggle-status"
+                      data-status-id="{{s.id}}"
+                      data-focus-scope="identity"
+                      data-tooltip="{{s.tooltip}}"
+                      aria-label="{{s.tooltip}}"
+                      aria-pressed="{{#if s.active}}true{{else}}false{{/if}}"
+                      {{#if s.disabled}}aria-disabled="true"{{/if}}
+                    >
+                      <img src="{{s.img}}" alt="" />
+                    </button>
+                  {{/each}}
+                </div>
+              {{/if}}
+              <div class="sh-token-quick-hud__tools">
                 <button
                   type="button"
                   class="icon-btn sh-token-quick-hud__tool"
-                  data-action="open-token-config"
+                  data-action="pan-to-token"
                   data-focus-scope="identity"
-                  data-tooltip="{{openTokenConfigLabel}}"
-                  aria-label="{{openTokenConfigLabel}}"
+                  data-tooltip="{{panToTokenLabel}}"
+                  aria-label="{{panToTokenLabel}}"
                 >
-                  <i class="fa-solid fa-gear" aria-hidden="true"></i>
+                  <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
                 </button>
-              {{/if}}
+                <button
+                  type="button"
+                  class="icon-btn sh-token-quick-hud__tool"
+                  data-action="open-sheet"
+                  data-focus-scope="identity"
+                  data-tooltip="{{openSheetLabel}}"
+                  aria-label="{{openSheetLabel}}"
+                >
+                  <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+                </button>
+                {{#if canConfigureToken}}
+                  <button
+                    type="button"
+                    class="icon-btn sh-token-quick-hud__tool"
+                    data-action="open-token-config"
+                    data-focus-scope="identity"
+                    data-tooltip="{{openTokenConfigLabel}}"
+                    aria-label="{{openTokenConfigLabel}}"
+                  >
+                    <i class="fa-solid fa-gear" aria-hidden="true"></i>
+                  </button>
+                {{/if}}
+              </div>
             </div>
           </div>
         </div>
@@ -374,34 +246,302 @@
           <span class="sh-token-quick-hud__health-track" aria-hidden="true"></span>
           <span class="sh-token-quick-hud__health-value">—</span>
         </div>
+      </aside>
 
-        <div class="sh-actions-grid sh-token-quick-hud__preview" role="group" aria-label="{{quickActionsLabel}}">
-          {{#if hasActions}}
-            {{#each generalActions as |a|}}
-              {{> shHudActionChip a scope="dock" text=a.label fullLabel=a.label}}
+      {{!-- Center: the loadout, the tray of item cards and, at the bottom, the actions. --}}
+      <div class="sh-token-quick-hud__stack">
+        {{#if hasSelection}}
+          <div class="sh-token-quick-hud__selected" role="group" aria-label="{{selectedLabel}}">
+            <div class="sh-token-quick-hud__selected-list">
+              {{#each selectedGroups as |g|}}
+                <div class="sh-token-quick-hud__selected-row">
+                <div
+                  class="sh-token-quick-hud__selected-card {{#if g.notReady}}is-not-ready{{/if}} {{#if g.isStowed}}is-stowed{{/if}}"
+                  data-zone="selected"
+                  data-item-host
+                  data-item-id="{{g.itemId}}"
+                  data-item-uuid="{{g.itemUuid}}"
+                  {{#if g.canAttack}}draggable="true" data-drag-attack-uuid="{{g.itemUuid}}"{{/if}}
+                >
+                  <div class="sh-token-quick-hud__selected-icon">
+                    {{#if g.img}}
+                      <img class="sh-token-quick-hud__selected-img" src="{{g.img}}" alt="" />
+                    {{else}}
+                      <span class="sh-token-quick-hud__selected-img sh-token-quick-hud__selected-img--placeholder">
+                        <i class="{{g.icon}}" aria-hidden="true"></i>
+                      </span>
+                    {{/if}}
+                    <button
+                      type="button"
+                      class="icon-btn sh-token-quick-hud__deselect"
+                      data-action="deselect-item"
+                      data-item-id="{{g.itemId}}"
+                      data-focus-scope="selected"
+                      data-tooltip="{{g.deselectLabel}}"
+                      aria-label="{{g.deselectLabel}}: {{g.name}}"
+                    >
+                      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                  </div>
+
+                  <div class="sh-token-quick-hud__selected-main">
+                    <span class="sh-token-quick-hud__selected-name" data-tooltip="{{g.name}}">{{g.name}}</span>
+                    <div class="sh-token-quick-hud__selected-foot" role="group" aria-label="{{g.toolsLabel}}">
+                      {{#if g.itemTools.length}}
+                        <div class="sh-actions-grid sh-token-quick-hud__selected-tools">
+                          {{#each g.itemTools as |a|}}
+                            {{> shHudActionChip a scope="selected-tools" text=a.compactLabel fullLabel=a.label}}
+                          {{/each}}
+                        </div>
+                      {{/if}}
+                      <button
+                        type="button"
+                        class="icon-btn sh-token-quick-hud__tool sh-token-quick-hud__item-menu"
+                        data-action="item-menu"
+                        data-item-id="{{g.itemId}}"
+                        data-focus-scope="item-menu"
+                        data-tooltip="{{g.menuLabel}}"
+                        aria-label="{{g.menuLabel}}"
+                        aria-haspopup="menu"
+                      >
+                        <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  {{#if g.hasLoadout}}
+                    <div class="sh-token-quick-hud__fire {{#unless g.hasModes}}is-tabs-only{{/unless}}">
+                      {{#if g.lineSwitch.length}}
+                        <div class="sh-token-quick-hud__line-tabs" role="group" aria-label="{{@root.fireLineLabel}}">
+                          {{#each g.lineSwitch as |b|}}
+                            {{> shHudFireButton b=b g=g scope="fire-line"}}
+                          {{/each}}
+                        </div>
+                      {{/if}}
+                      <div class="sh-token-quick-hud__fire-row">
+                        {{#if g.weaponTools.length}}
+                          <div class="sh-actions-grid sh-token-quick-hud__selected-tools">
+                            {{#each g.weaponTools as |a|}}
+                              {{> shHudActionChip a scope="weapon-tools" text=a.compactLabel fullLabel=a.label}}
+                            {{/each}}
+                          </div>
+                        {{/if}}
+                        {{#if g.notReady}}
+                          <span class="sh-token-quick-hud__ammo-pill">
+                            <i
+                              class="fa-solid fa-triangle-exclamation sh-token-quick-hud__readiness"
+                              data-tooltip="{{g.notReadyLabel}}"
+                              aria-label="{{g.notReadyLabel}}"
+                            ></i>
+                            {{> shHudAmmo g}}
+                          </span>
+                        {{else if g.ammo.length}}
+                          <span class="sh-token-quick-hud__ammo-pill">{{> shHudAmmo g}}</span>
+                        {{/if}}
+                        {{#if g.modeSwitch.length}}
+                          <div class="sh-token-quick-hud__mode-plate" role="group" aria-label="{{@root.fireModeLabel}}">
+                            {{#each g.modeSwitch as |b|}}
+                              {{> shHudFireButton b=b g=g scope="fire-mode"}}
+                            {{/each}}
+                          </div>
+                        {{/if}}
+                      </div>
+                    </div>
+                  {{/if}}
+                </div>
+                  {{#if g.attack.show}}
+                    <button
+                      type="button"
+                      class="sh-token-quick-hud__attack {{#unless g.attack.enabled}}is-disabled{{/unless}} {{#if g.attack.isBlocked}}is-blocked{{/if}} {{#if g.attack.unaffordable}}is-unaffordable{{/if}} {{#if g.attack.isAiming}}is-aiming{{/if}}"
+                      data-action="{{#if g.attack.isAiming}}cancel-aim{{else}}attack{{/if}}"
+                      data-item-id="{{g.attack.itemId}}"
+                      data-focus-scope="attack"
+                      data-tooltip="{{g.attack.tooltip}}"
+                      aria-label="{{#if g.attack.isAiming}}{{g.attack.tooltip}}{{else}}{{g.attack.label}}: {{g.attack.tooltip}}{{/if}}"
+                      aria-disabled="{{#if g.attack.enabled}}false{{else}}true{{/if}}"
+                      {{#if g.attack.canDrag}}draggable="true" data-drag-attack-uuid="{{g.attack.itemUuid}}"{{/if}}
+                    >
+                      <span class="sh-token-quick-hud__attack-label">
+                        {{#if g.attack.isAiming}}<i class="fa-solid fa-xmark" aria-hidden="true"></i>{{/if}}{{g.attack.label}}
+                      </span>
+                      {{#if g.attack.shotText}}
+                        <span class="sh-token-quick-hud__attack-cost">
+                          {{#if g.attack.prepText}}
+                            <span class="sh-token-quick-hud__attack-prep">{{g.attack.prepText}}</span>
+                            <span class="sh-token-quick-hud__attack-sep" aria-hidden="true">+</span>
+                          {{/if}}
+                          <span class="sh-token-quick-hud__attack-shot"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i>{{g.attack.shotText}}</span>
+                        </span>
+                      {{/if}}
+                      {{#if g.attack.isBlocked}}
+                        <i class="fa-solid fa-triangle-exclamation sh-token-quick-hud__attack-warn" aria-hidden="true"></i>
+                      {{/if}}
+                    </button>
+                  {{/if}}
+                </div>
+              {{/each}}
+            </div>
+          </div>
+        {{/if}}
+
+        {{#if hasCards}}
+          <div class="sh-token-quick-hud__held-islands" role="group" aria-label="{{heldLabel}}">
+            {{#each heldCards as |card|}}
+              {{> shHudItemCard card}}
             {{/each}}
-          {{else}}
-            <span class="sh-token-quick-hud__empty-text">{{noActionsLabel}}</span>
-          {{/if}}
-        </div>
+            {{#if hasStowedCards}}
+              {{#if heldCards.length}}<span class="sh-token-quick-hud__held-divider" aria-hidden="true"></span>{{/if}}
+              {{#each stowedCards as |card|}}
+                {{> shHudItemCard card}}
+              {{/each}}
+            {{/if}}
+          </div>
+        {{/if}}
 
         {{#if hasActions}}
-          <button
-            type="button"
-            class="icon-btn sh-token-quick-hud__drawer-toggle"
-            data-action="toggle-drawer"
-            data-focus-scope="dock"
-            data-tooltip="{{#if isExpanded}}{{collapseLabel}}{{else}}{{expandLabel}}{{/if}}"
-            aria-label="{{#if isExpanded}}{{collapseLabel}}{{else}}{{expandLabel}}{{/if}}"
-            aria-controls="spaceholder-token-quick-hud-drawer"
-            aria-expanded="{{#if isExpanded}}true{{else}}false{{/if}}"
-            hidden
+          <div
+            id="spaceholder-token-quick-hud-drawer"
+            class="sh-token-quick-hud__drawer"
+            aria-hidden="{{#if isExpanded}}false{{else}}true{{/if}}"
+            {{#unless isExpanded}}inert hidden{{/unless}}
           >
-            <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
-            <span class="sh-token-quick-hud__overflow-count" aria-hidden="true"></span>
-          </button>
+            <div class="sh-token-quick-hud__drawer-header">
+              <div class="sh-token-quick-hud__drawer-title">
+                <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+                <span>{{quickActionsLabel}}</span>
+                <span class="sh-token-quick-hud__count" aria-hidden="true">{{actionCount}}</span>
+              </div>
+            </div>
+            <div
+              class="sh-actions-grid sh-token-quick-hud__drawer-actions"
+              role="group"
+              aria-label="{{quickActionsLabel}}"
+            >
+              {{#each generalActions as |a|}}
+                {{> shHudActionChip a scope="drawer" text=a.label fullLabel=a.label}}
+              {{/each}}
+            </div>
+          </div>
         {{/if}}
+
+        <div class="sh-token-quick-hud__dock" role="toolbar" aria-label="{{ariaLabel}}">
+          <div class="sh-actions-grid sh-token-quick-hud__preview" role="group" aria-label="{{quickActionsLabel}}">
+            {{#if hasActions}}
+              {{#each generalActions as |a|}}
+                {{> shHudActionChip a scope="dock" text=a.label fullLabel=a.label}}
+              {{/each}}
+            {{else}}
+              <span class="sh-token-quick-hud__empty-text">{{noActionsLabel}}</span>
+            {{/if}}
+          </div>
+
+          {{#if hasActions}}
+            <button
+              type="button"
+              class="icon-btn sh-token-quick-hud__drawer-toggle"
+              data-action="toggle-drawer"
+              data-focus-scope="dock"
+              data-tooltip="{{#if isExpanded}}{{collapseLabel}}{{else}}{{expandLabel}}{{/if}}"
+              aria-label="{{#if isExpanded}}{{collapseLabel}}{{else}}{{expandLabel}}{{/if}}"
+              aria-controls="spaceholder-token-quick-hud-drawer"
+              aria-expanded="{{#if isExpanded}}true{{else}}false{{/if}}"
+              hidden
+            >
+              <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+              <span class="sh-token-quick-hud__overflow-count" aria-hidden="true"></span>
+            </button>
+          {{/if}}
+
+          {{#if endTurn}}
+            <button
+              type="button"
+              class="icon-btn sh-token-quick-hud__end-turn"
+              data-action="end-turn"
+              data-combat-id="{{endTurn.combatId}}"
+              data-focus-scope="dock"
+              data-tooltip="{{endTurn.label}}"
+              aria-label="{{endTurn.label}}"
+            >
+              <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
+            </button>
+          {{/if}}
+        </div>
       </div>
+
+      {{!-- Right: the quick inventory. The spine opens and closes it. --}}
+      <aside class="sh-token-quick-hud__inventory" role="group" aria-label="{{inventoryLabel}}">
+        <button
+          type="button"
+          class="sh-token-quick-hud__inventory-spine"
+          data-action="toggle-inventory"
+          data-focus-scope="inventory"
+          data-tooltip="{{inventoryLabel}}"
+          aria-label="{{inventoryLabel}}"
+          aria-controls="spaceholder-token-quick-hud-inventory"
+          aria-expanded="{{#if inventoryOpen}}true{{else}}false{{/if}}"
+        >
+          <i class="fa-solid fa-backpack" aria-hidden="true"></i>
+          <span class="sh-token-quick-hud__inventory-count">{{inventoryCount}}</span>
+          <i class="fa-solid fa-chevron-right sh-token-quick-hud__inventory-chevron" aria-hidden="true"></i>
+        </button>
+        <div id="spaceholder-token-quick-hud-inventory" class="sh-token-quick-hud__inventory-body">
+          {{> "systems/spaceholder/templates/partials/sh-inventory-kind-strip.hbs"
+              kinds=inventoryKinds action="inventory-kind" label=inventoryKindLabel scope="inventory"}}
+          <ol class="sh-token-quick-hud__inventory-list" data-inventory-list>
+            {{#each inventoryRows as |row|}}
+              <li
+                class="sh-token-quick-hud__inv-row {{#if row.isHeld}}is-held{{/if}} {{#if row.quickAccess}}is-quick{{/if}} {{#if row.isContext}}is-context{{/if}}"
+                data-inventory-row
+                data-row-key="{{row.key}}"
+                data-parent-key="{{row.parentKey}}"
+                data-kinds="{{row.kindsText}}"
+                data-name="{{row.name}}"
+                data-item-host
+                data-item-id="{{row.itemId}}"
+                data-item-uuid="{{row.itemUuid}}"
+                style="--sh-inv-depth: {{row.depth}}"
+                {{#if row.isHidden}}hidden{{/if}}
+              >
+                <button
+                  type="button"
+                  class="sh-token-quick-hud__inv-main"
+                  data-action="inventory-item"
+                  data-item-id="{{row.itemId}}"
+                  data-focus-scope="inventory"
+                  aria-label="{{row.name}}"
+                  aria-haspopup="menu"
+                >
+                  {{> "systems/spaceholder/templates/partials/sh-item-glyph.hbs" glyph=row.glyph}}
+                  <span class="sh-token-quick-hud__inv-name">{{row.name}}</span>
+                  {{#if row.qtyText}}<span class="sh-token-quick-hud__inv-qty">{{row.qtyText}}</span>{{/if}}
+                  {{#if row.isHeld}}
+                    <i class="fa-solid fa-hand sh-token-quick-hud__inv-held" data-tooltip="{{@root.heldMarkLabel}}" aria-label="{{@root.heldMarkLabel}}"></i>
+                  {{/if}}
+                </button>
+                {{#if @root.canEditItems}}
+                  <button
+                    type="button"
+                    class="sh-token-quick-hud__inv-pin {{#if row.quickAccess}}is-active{{/if}}"
+                    data-action="toggle-quick-access"
+                    data-item-id="{{row.itemId}}"
+                    data-focus-scope="inventory-pin"
+                    data-tooltip="{{@root.quickAccessLabel}}"
+                    aria-label="{{@root.quickAccessLabel}}: {{row.name}}"
+                    aria-pressed="{{#if row.quickAccess}}true{{else}}false{{/if}}"
+                  >
+                    <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
+                  </button>
+                {{/if}}
+              </li>
+            {{/each}}
+          </ol>
+          {{#if inventoryRows.length}}
+            <p class="sh-token-quick-hud__inventory-empty" data-inventory-no-match {{#unless inventoryNoMatch}}hidden{{/unless}}>{{inventoryNoMatchLabel}}</p>
+          {{else}}
+            <p class="sh-token-quick-hud__inventory-empty">{{inventoryEmptyLabel}}</p>
+          {{/if}}
+        </div>
+      </aside>
     </div>
   {{/if}}
 </section>

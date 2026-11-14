@@ -4,6 +4,10 @@
 
 import { isTokenPointerOffType } from './integration-registry.mjs';
 
+/** Faction rim of the pointer: width px, and PIXI line alignment 0 = inside the shape. */
+const POINTER_RIM_WIDTH = 2;
+const POINTER_RIM_INNER = 0;
+
 export class TokenPointer {
   constructor() {
     // Defaults (used as fallback for tokens without flags)
@@ -117,6 +121,28 @@ export class TokenPointer {
     }
   }
 
+  /**
+   * Draw one pointer into `graphics`: the shape of its type, half-transparent in the pointer colour. Marker V2
+   * also gets a thin rim in the colour of the token's faction, on the inner side so that the outline of the pointer
+   * stays what it was.
+   * @param {PIXI.Graphics} graphics
+   * @param {string} pointerType renderer key
+   * @param {number} hexColor    pointer colour, 0xRRGGBB
+   * @param {number|null} [rimColor] faction colour, 0xRRGGBB; null — no rim
+   */
+  _paintPointer(graphics, pointerType, hexColor, rimColor = null) {
+    if (pointerType === 'markerV2') {
+      // Solid fill; the rim, when there is one, is the only stroke
+      graphics.beginFill(hexColor, 0.5);
+      if (rimColor !== null) graphics.lineStyle({ width: POINTER_RIM_WIDTH, color: rimColor, alpha: 1, alignment: POINTER_RIM_INNER });
+    } else {
+      graphics.beginFill(hexColor, 0.5).lineStyle(2, hexColor, 1).moveTo(0, 0);
+    }
+    const drawer = this.renderers.get(pointerType) || this.renderers.get('markerV2');
+    drawer(graphics);
+    graphics.endFill();
+  }
+
   drawAllVisible() {
     if (!canvas?.tokens?.placeables) return;
     for (const token of canvas.tokens.placeables) this.drawForToken(token);
@@ -160,14 +186,9 @@ export class TokenPointer {
       const maxSize = Math.max(token.w, token.h);
       const distance = (maxSize / 2) * distanceFactor;
 
-      // Scale pointer proportionally with grid size to match token scaling
-      // When grid is smaller (50px) -> pointer should be smaller (scale < 1.0)
-      // When grid is larger (150px) -> pointer should be larger (scale > 1.0)
-      const gridSize = canvas.grid?.size || 100;
-      const baseGridSize = 100; // reference grid size (100px)
-      const tokenScale = Math.abs(token.document.texture.scaleX) + Math.abs(token.document.texture.scaleY);
-      // Scale proportionally with grid size to match token appearance
-      const scale = (gridSize / baseGridSize) * scaleFactor;
+      // The pointer is drawn for a token 100 px wide and scales with the token: with the grid and with its size in cells
+      const baseTokenSize = 100; // reference token size (one cell of a 100 px grid)
+      const scale = (maxSize / baseTokenSize) * scaleFactor;
 
       const width = token.w;
       const height = token.h;
@@ -181,17 +202,7 @@ export class TokenPointer {
 
         const graphics = new PIXI.Graphics();
         const hexColor = Number(`0x${(color ?? '#000000').substring(1, 7)}`);
-        if (pointerType === 'markerV2') {
-          // Solid fill without stroke for Marker V2
-          graphics.beginFill(hexColor, 0.5);
-        } else {
-          graphics.beginFill(hexColor, 0.5).lineStyle(2, hexColor, 1).moveTo(0, 0);
-        }
-
-        // Draw pointer by type
-        const drawer = this.renderers.get(pointerType) || this.renderers.get('markerV2');
-        drawer(graphics);
-        graphics.endFill();
+        this._paintPointer(graphics, pointerType, hexColor, token.factionColor ?? null);
         // No pivot needed for MarkerV2 - it's already centered at origin
 
         container.addChild(graphics);
@@ -212,15 +223,7 @@ export class TokenPointer {
         // Update color/type if changed
         const hexColor = Number(`0x${(color ?? '#000000').substring(1, 7)}`);
         container.graphics.clear();
-        if (pointerType === 'markerV2') {
-          // Solid fill without stroke for Marker V2
-          container.graphics.beginFill(hexColor, 0.5);
-        } else {
-          container.graphics.beginFill(hexColor, 0.5).lineStyle(2, hexColor, 1).moveTo(0, 0);
-        }
-        const drawer = this.renderers.get(pointerType) || this.renderers.get('markerV2');
-        drawer(container.graphics);
-        container.graphics.endFill();
+        this._paintPointer(container.graphics, pointerType, hexColor, token.factionColor ?? null);
         // No pivot needed for MarkerV2 - it's already centered at origin
       }
 
@@ -601,11 +604,8 @@ export function installTokenPointerHooks() {
               // Recompute layout
               const maxSize = Math.max(token.w, token.h);
               g.x = (maxSize / 2) * distance;
-              // Scale pointer proportionally with grid size to match token scaling
-              const gridSize = canvas.grid?.size || 100;
-              const baseGridSize = 100; // reference grid size (100px)
-              // Scale proportionally with grid size to match token appearance
-              const normalizedScale = (gridSize / baseGridSize) * scale;
+              // Same scale as drawForToken: follows the token, reference size 100 px
+              const normalizedScale = (maxSize / 100) * scale;
               g.scale.set(normalizedScale, normalizedScale);
               // Visibility by mode
               g.visible = mode === 2 ? true : mode === 1 ? !!token.hover : false;

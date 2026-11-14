@@ -7,10 +7,9 @@ console.error = (...args) => errors.push(args);
 
 const registry = await import('./integration-registry.mjs');
 const {
-  INTEGRATION_API_VERSION, hiddenActorTypes, tokenPointerOffTypes, HOTBAR_EXTENSION_ACTION_PREFIX,
+  INTEGRATION_API_VERSION, hiddenActorTypes, tokenPointerOffTypes,
   withoutHiddenTypes, isTokenPointerOffType,
   registerFactionSheetSection, renderFactionSheetSections, activateFactionSheetSections,
-  registerHotbarFactionItems, collectHotbarFactionItems,
   registerServiceJournalPredicate, isServiceJournal, registerJournalOperationMarker, isRegisteredJournalOperation,
   resetIntegrationRegistry,
 } = registry;
@@ -138,66 +137,6 @@ await test('a section whose activate throws does not stop the others', () => {
   activateFactionSheetSections({ querySelector: () => ({}) }, {});
   assert.deepEqual(calls, ['good']);
   assert.equal(errors.length, 1);
-});
-
-// ---- hotbar items ----
-await test('quick actions get a prefixed action and a handler; indicators are collected', async () => {
-  const clicked = [];
-  registerHotbarFactionItems({
-    id: 'pkg',
-    quickActions: (ctx) => [
-      { key: 'one', icon: 'fa-solid fa-a', label: 'One', onClick: (event) => clicked.push(['one', event, ctx.tag]) },
-      { key: 'two', icon: 'fa-solid fa-b', label: 'Two', disabled: 1, active: 1 },
-    ],
-    indicators: () => [{ key: 'pp', text: ' 3/10 ', tooltip: 'Points' }],
-  });
-  const out = await collectHotbarFactionItems({ tag: 't' });
-  assert.deepEqual(out.quickActions, [
-    { key: 'pkg:one', action: 'ext:pkg:one', icon: 'fa-solid fa-a', label: 'One', disabled: false, active: false },
-    { key: 'pkg:two', action: 'ext:pkg:two', icon: 'fa-solid fa-b', label: 'Two', disabled: true, active: true },
-  ]);
-  assert.deepEqual(out.indicators, [{ key: 'pkg:pp', text: '3/10', tooltip: 'Points' }]);
-  assert.deepEqual([...out.handlers.keys()], ['ext:pkg:one'], 'only a button with onClick has a handler');
-  await out.handlers.get('ext:pkg:one')('ev');
-  assert.deepEqual(clicked, [['one', 'ev', 't']]);
-  assert.ok(out.quickActions.every((a) => a.action.startsWith(HOTBAR_EXTENSION_ACTION_PREFIX)));
-});
-
-await test('malformed items and empty indicators are dropped', async () => {
-  registerHotbarFactionItems({
-    id: 'pkg',
-    quickActions: () => [null, { key: '', icon: 'i', label: 'l' }, { key: 'noicon', label: 'l' }, { key: 'nolabel', icon: 'i' }, { key: 'ok', icon: 'i', label: 'l' }],
-    indicators: () => [{ key: 'blank', text: '  ' }, { text: 'nokey' }, null],
-  });
-  const out = await collectHotbarFactionItems({});
-  assert.deepEqual(out.quickActions.map((a) => a.key), ['pkg:ok']);
-  assert.deepEqual(out.indicators, []);
-});
-
-await test('providers are asked in registration order; a failing one is skipped', async () => {
-  registerHotbarFactionItems({ id: 'a', quickActions: () => [{ key: 'x', icon: 'i', label: 'A' }] });
-  registerHotbarFactionItems({ id: 'bad', quickActions: () => { throw new Error('boom'); }, indicators: async () => { throw new Error('boom'); } });
-  registerHotbarFactionItems({ id: 'c', indicators: () => [{ key: 'y', text: 'C' }] });
-  const out = await collectHotbarFactionItems({});
-  assert.deepEqual(out.quickActions.map((a) => a.key), ['a:x']);
-  assert.deepEqual(out.indicators.map((i) => i.key), ['c:y']);
-  assert.equal(errors.length, 2);
-});
-
-await test('hotbar items are validated and can be unregistered', async () => {
-  assert.throws(() => registerHotbarFactionItems({ id: 'a' }), /neither/);
-  assert.throws(() => registerHotbarFactionItems({ quickActions: () => [] }), /id/);
-  assert.throws(() => registerHotbarFactionItems({ id: 'a', quickActions: 'x' }), /quickActions/);
-  assert.throws(() => registerHotbarFactionItems({ id: 'a', indicators: 5 }), /indicators/);
-  const off = registerHotbarFactionItems({ id: 'a', indicators: () => [{ key: 'k', text: 't' }] });
-  assert.equal((await collectHotbarFactionItems({})).indicators.length, 1);
-  off();
-  assert.equal((await collectHotbarFactionItems({})).indicators.length, 0);
-});
-
-await test('no providers: empty result', async () => {
-  const out = await collectHotbarFactionItems({});
-  assert.deepEqual([out.quickActions, out.indicators, out.handlers.size], [[], [], 0]);
 });
 
 // ---- service journals ----

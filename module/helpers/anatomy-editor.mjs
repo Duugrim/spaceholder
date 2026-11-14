@@ -1029,7 +1029,7 @@ export class AnatomyEditor {
       applyFields(updated[partId]);
     }
     this._normalizeAllBodyPartRelations(updated);
-    const updateData = { "system.health.bodyParts": updated };
+    const updateData = { "system.health.bodyParts": this._bodyPartsUpdate(updated) };
     if (newId !== partId && this.actor.system?.anatomy?.rootRef === partId) {
       updateData["system.anatomy.rootRef"] = newId;
     }
@@ -1366,6 +1366,20 @@ export class AnatomyEditor {
     });
   }
 
+  /**
+   * The value to send for `system.health.bodyParts` when parts were removed or renamed: `update` merges
+   * objects, so a key that is simply missing stays in the document and has to be deleted by name.
+   * @param {object} next the parts as they should be
+   * @returns {object}
+   */
+  _bodyPartsUpdate(next) {
+    const update = { ...next };
+    for (const key of Object.keys(this.actor.system?.health?.bodyParts ?? {})) {
+      if (!(key in next)) update[key] = new foundry.data.operators.ForcedDeletion();
+    }
+    return update;
+  }
+
   async _deletePart(partId) {
     const bodyParts = foundry.utils.deepClone(this.actor.system.health.bodyParts);
     if (!bodyParts[partId]) return false;
@@ -1391,7 +1405,7 @@ export class AnatomyEditor {
           }
           delete bodyParts[partId];
           this._scrubRelationsToDeletedPart(bodyParts, partId);
-          await this.actor.update({ "system.health.bodyParts": bodyParts });
+          await this.actor.update({ "system.health.bodyParts": this._bodyPartsUpdate(bodyParts) });
           this.selectedPartId = null;
           this.render();
           deleted = true;
@@ -1538,7 +1552,6 @@ export class AnatomyEditor {
       ...Object.keys(bodyParts),
       ...Object.values(bodyParts).map((p) => String(p?.id ?? "")).filter(Boolean),
     ]);
-    const override = String(this.actor.system?.anatomy?.hitGroupOverride ?? "").trim();
     const groupRows = groups.map((g, i) => {
       const typeOpts = ANATOMY_GROUP_TYPES.map((t) =>
         `<option value="${t}" ${g.type === t ? "selected" : ""}>${typeLabels[t] || t}</option>`
@@ -1551,9 +1564,6 @@ export class AnatomyEditor {
         <input type="text" data-g="parts" value="${partsVal}" placeholder="part ids, comma-separated"/>
       </div>`;
     }).join("");
-    const overrideOpts = [`<option value="">—</option>`]
-      .concat(groups.map((g) => `<option value="${g.id}" ${g.id === override ? "selected" : ""}>${g.name}</option>`))
-      .join("");
     const partHint = partOptions.map((p) => p.slot).join(", ");
     const L = (key) => game.i18n.localize(key);
     const rootRef = resolveRootRef(bodyParts, this.actor.system?.anatomy?.rootRef) ?? "";
@@ -1569,10 +1579,6 @@ export class AnatomyEditor {
         <p class="notes">${game.i18n?.localize?.("SPACEHOLDER.AnatomyGroups.Title") ?? "Groups"}</p>
         ${groupRows || "<p class='notes'>—</p>"}
         <button type="button" data-add-group><i class="fas fa-plus"></i></button>
-        <div class="form-group">
-          <label>${game.i18n?.localize?.("SPACEHOLDER.AnatomyGroups.Override") ?? "Override"}</label>
-          <select id="ag-override">${overrideOpts}</select>
-        </div>
         <div class="form-group">
           <label>${L("SPACEHOLDER.AnatomyGroups.Root")}</label>
           <select id="ag-root">${rootOpts}</select>
@@ -1621,13 +1627,11 @@ export class AnatomyEditor {
                   .filter(Boolean),
               });
             }
-            const hitGroupOverride = String(root.querySelector("#ag-override")?.value ?? "").trim();
             const updateData = {
               "system.anatomy.groups": sanitizeAnatomyGroups(next, [
                 ...Object.keys(bodyParts),
                 ...Object.values(bodyParts).map((p) => String(p?.id ?? "")).filter(Boolean),
               ]),
-              "system.anatomy.hitGroupOverride": hitGroupOverride,
             };
             // A new root turns the chain of parents around so the tree stays whole.
             const newRoot = String(root.querySelector("#ag-root")?.value ?? "").trim();

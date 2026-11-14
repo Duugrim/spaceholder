@@ -17,7 +17,11 @@
     "unpack:sh-test-actors": "npx --yes @foundryvtt/foundryvtt-cli package unpack -n sh-test-actors --inputDirectory ./packs --outputDirectory ./pack-src/sh-test-actors -c",
     "generate:sh-test-scenes": "node scripts/generate-sh-test-scenes.mjs",
     "pack:sh-test-scenes": "node scripts/compile-pack.mjs sh-test-scenes --in-place",
-    "pack:sh-test-scenes:next": "node scripts/compile-pack.mjs sh-test-scenes"
+    "pack:sh-test-scenes:next": "node scripts/compile-pack.mjs sh-test-scenes",
+    "generate:cargodrop-alley": "node scripts/generate-cargodrop-alley.mjs",
+    "generate:cargodrop-sawyard": "node scripts/generate-cargodrop-sawyard.mjs",
+    "generate:cargodrop-sawyard-region": "node scripts/generate-cargodrop-sawyard-region.mjs",
+    "pack:sh-scenes": "node scripts/compile-pack.mjs sh-scenes --in-place"
   },
   "browserslist": [
     "last 3 versions"

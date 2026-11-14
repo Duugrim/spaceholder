@@ -293,7 +293,7 @@
         "CritEffects": {
           "default": "По режиму огня",
           "none": "Ничего",
-          "pickPart": "Выбор части тела"
+          "pickPart": "Выбор группы"
         },
         "Rpm": "Выстр/мин",
         "FireDelayHint": "Задержка между выстрелами в ОД (10 ОД = 1 с)",
@@ -382,6 +382,12 @@
         }
       },
       "BlockActions": {
+        "Blocked": {
+          "Full": "Заряжено полностью",
+          "NoMagazine": "Других магазинов в инвентаре не найдено",
+          "NoAmmo": "Подходящих боеприпасов в инвентаре не найдено",
+          "Bolt": "Досылать нечего"
+        },
         "LoadOne": "Зарядить 1",
         "LoadX": "Зарядить {count}",
         "Reload": "Перезарядить",
@@ -704,19 +710,14 @@
       "HeaderEditDialogTitle": "Редактирование персонажа",
       "HeaderEditName": "Имя",
       "HeaderEditNameHint": "Оставьте пустым, чтобы не менять текущее имя.",
+      "HeaderEditNameToToken": "Применить имя и к токену",
       "HeaderEditDisposition": "Диспозиция",
       "HeaderEditFaction": "Фракция",
       "HeaderEditFactionNone": "Без фракции",
       "HeaderEditApply": "Применить",
       "AbilitiesEditButton": "Редактировать характеристики",
       "AbilitiesEditDialogTitle": "Редактирование характеристик",
-      "AbilitiesEditHint": "Базовые значения без модификаторов экипировки.",
-      "HitboxEditButton": "Изменить размер хитбокса",
-      "HitboxEditDialogTitle": "Размер хитбокса",
-      "HitboxEditHint": "100% — размер токена. Чем меньше, тем труднее попасть.",
-      "GravityEditButton": "Изменить гравитацию",
-      "GravityEditDialogTitle": "Гравитация",
-      "GravityEditHint": "1 — Земля, 0.38 — Марс. Рост и скорость вида задаются в анатомии: вкладка «Здоровье», режим правки, кнопка линейки."
+      "AbilitiesEditHint": "Базовые значения без модификаторов экипировки."
     },
     "Units": {
       "Kg": "кг",
@@ -764,10 +765,8 @@
       "TravelSpeedMs": "Походная скорость, м/с",
       "TravelSpeedKmh": "Походная скорость, км/ч",
       "SpeedUnitToggle": "м/с ↔ км/ч",
-      "Hitbox": "Размер хитбокса",
       "BodyHeight": "Рост, м",
       "SpeciesSpeed": "Скорость вида, м/с",
-      "Gravity": "Гравитация (γ)",
       "ApPerDistanceUnit": "ОД за 1 ед. дист.",
       "Dexterity": "Ловкость",
       "ActionSpeed": "Скорость действий",
@@ -797,10 +796,8 @@
         "CombatSpeed": "Скорость передвижения в бою.",
         "SprintSpeed": "Скорость спринта.",
         "TravelSpeed": "Скорость долгого перехода.",
-        "Hitbox": "Размер хитбокса: доля размера токена, по которой попадают снаряды (100% — размер токена).",
         "BodyHeight": "Рост из анатомии.",
         "SpeciesSpeed": "Боевая скорость вида при AGI 100.",
-        "Gravity": "Гравитация на персонажа (1 = Земля).",
         "Dexterity": "Ловкость: среднее AGI и COR.",
         "ActionSpeed": "Бонус к стоимости действий от координации. Движение не меняется.",
         "Reaction": "Реакция: среднее геометрическое AGI и PER.",
@@ -849,6 +846,7 @@
       "OrganHp": "HP органа",
       "Anatomy": {
         "ManageTitle": "Управление анатомией",
+        "TokenReadOnly": "Анатомия правится на листе актёра, а не токена",
         "Current": "Текущая анатомия",
         "Select": "Загрузить анатомию",
         "SystemGroup": "Система",
@@ -875,6 +873,11 @@
     },
     "Settings": {
       "HitQuality": {
+        "Menu": {
+          "Name": "Зоны попадания",
+          "Label": "Настроить",
+          "Hint": "Зона полного попадания, «яблочко», энергия на краю хитбокса."
+        },
         "FullZone": {
           "Name": "Зона полного попадания (% ширины токена)",
           "Hint": "Центральная часть хитбокса цели, в которую выстрел приходит с полной энергией. За её пределами энергия равномерно падает к краю."
@@ -895,6 +898,10 @@
       "ShotTrailFade": {
         "Name": "Время жизни следа выстрела (секунды)",
         "Hint": "Сколько секунд траектория выстрела остаётся на карте, постепенно затухая. Действует только на вашем клиенте."
+      },
+      "NameTagScale": {
+        "Name": "Размер плашек имён токенов (%)",
+        "Hint": "Размер плашки с именем под токеном на экране; от зума карты он не зависит. 100% — стандартный размер. Действует только на вашем клиенте."
       }
     },
     "Walls": {
@@ -961,13 +968,20 @@
       "TypeCritical": "Критическая",
       "FaceFront": "Спереди",
       "FaceBack": "Сзади",
-      "Override": "Всегда в эту группу, если можно",
+      "Names": {
+        "legs": "Ноги",
+        "arms": "Руки",
+        "senses": "Органы чувств",
+        "vitals": "Жизненно важное"
+      },
       "Root": "Корень анатомии",
       "RootNote": "Потеря корня или любой части уносит всё, что ниже неё по связям «Родитель». Смена корня разворачивает цепочку родителей до нового корня.",
       "RootDeleteBlocked": "Корень анатомии нельзя удалить: сначала назначьте корнем другую часть (кнопка «Группы»).",
       "TreeBroken": "Дерево связей «Родитель» нарушено"
     },
     "HitQuality": {
+      "CritDialog": "«Яблочко»: куда попасть — {name}",
+      "CritDialogHint": "Закрыть окно — группа выпадет случайно.",
       "Crit": "крит",
       "Full": "полное попадание",
       "Glancing": "скользящее"
@@ -976,16 +990,7 @@
       "Optional": "(опционально)"
     },
     "Azimuth": {
-      "Unsupported": "Модуль Azimuth включён, но не подходит к этой версии системы SpaceHolder и не подключён (нет зон на карте и кнопок хронологии в блоке фракции). Обновите систему и модуль вместе."
-    },
-    "HotbarFaction": {
-      "Faction": "Фракция",
-      "NoFaction": "Нет фракции",
-      "QuickActions": "Быстрые действия",
-      "Tools": {
-        "OpenJournalLog": "Лог изменений",
-        "Placeholder": "Заглушка"
-      }
+      "Unsupported": "Модуль Azimuth включён, но не подходит к этой версии системы SpaceHolder и не подключён (нет зон влияния на карте). Обновите систему и модуль вместе."
     },
     "TokenQuickHud": {
       "AriaLabel": "Быстрый доступ: {name}",
@@ -1007,8 +1012,6 @@
       "Attack": "Атаковать",
       "AttackCancel": "Отмена",
       "AttackCancelTooltip": "Отменить атаку",
-      "AttackSelectOne": "Выберите одно оружие",
-      "AttackMultiUnsupported": "Атака несколькими предметами пока не поддерживается",
       "SelectedWeaponTools": "Управление оружием: {name}",
       "FireLine": "Линия огня",
       "FireMode": "Режим огня",
@@ -1023,6 +1026,9 @@
       "PanToToken": "Центрировать на токене",
       "OpenSheet": "Открыть лист персонажа",
       "OpenTokenConfig": "Настройки токена",
+      "HitResistance": "Сопротивление попаданию",
+      "States": "Состояния",
+      "StatusTooltip": "{name} ({value})",
       "Settings": {
         "HideActionsOfHeldItems": {
           "Name": "Скрывать действия удерживаемых предметов",
@@ -1031,7 +1037,10 @@
       },
       "SourceSelected": "Выбранный токен",
       "SourceFallback": "Ваш персонаж",
-      "SourceLastSelected": "Последний выбранный"
+      "SourceLastSelected": "Последний выбранный",
+      "Inventory": "Инвентарь",
+      "CollapsePanel": "Свернуть",
+      "ExpandPanel": "Развернуть"
     },
     "ActionsSystem": {
       "UI": {
@@ -1041,8 +1050,10 @@
         "ActionPoints": "Очки Действия",
         "CurrentAP": "Текущие ОД",
         "APHeaderLabel": "ОД:",
-        "APSpentHeaderLabel": "Потрачено:",
-        "SpentAP": "ОД потрачено с последнего боя: {value} (макс. ОД {max})",
+        "APActionsLabel": "Действие:",
+        "APMovementLabel": "Движение:",
+        "SpentAP": "ОД потрачено с последнего боя",
+        "SpentAPSheet": "Персонаж не в бою, ОД считаются для справки",
         "TurnStarts": "Ходов за раунд",
         "TurnStartsTooltip": "Стартов хода за раунд (каждый пополняет пул ОД).",
         "Faction": "Фракция (UUID)",
@@ -1157,10 +1168,36 @@
       "ChatTitle": "Атака",
       "Summary": "Выстрелов: {shots} · Попаданий: {hits}",
       "NoHits": "Нет попаданий",
-      "ShowShots": "Показать выстрелы",
       "ShotTitle": "Выстрел {n}",
       "ShotHits": "попаданий: {count}",
-      "ShowPenetration": "Пробитие"
+      "MissShot": "Мимо · выстрел {n}",
+      "Missed": "Мимо",
+      "ShowMoreHits": "Показать остальные попадания",
+      "MoreHits": "ещё {count}",
+      "Hit": {
+        "Zone": {
+          "red": "Красная зона",
+          "orange": "Оранжевая зона",
+          "yellow": "Жёлтая зона",
+          "green": "Зелёная зона",
+          "purple": "Фиолетовая зона"
+        },
+        "Aim": {
+          "crit": "В яблочко",
+          "full": "Полное попадание",
+          "ramp": "Скользящее: {percent}% энергии"
+        },
+        "Result": {
+          "blocked": "Ничего не пробито",
+          "pierced": "Пробито, до тела не дошло",
+          "wound": "Ранение: потеряно {percent}% HP части",
+          "woundUnknown": "Ранение",
+          "disabled": "Часть не работает",
+          "destroyed": "Часть уничтожена",
+          "pending": "Урон ждёт ГМа",
+          "failed": "Урон не применён"
+        }
+      }
     },
     "PenetrationView": {
       "Title": "Пробитие: {projectile}",
@@ -1199,18 +1236,13 @@
       "Scale": "×{value}",
       "ScaleQuality": "{quality} ×{value}",
       "Tip": {
-        "Pass": "{projectile} пробивает {layer}, энергия {before} ({beforePct}%) → {after} ({afterPct}%)",
-        "PassPlain": "{projectile} пробивает {layer}, энергия {before} → {after}",
-        "Hold": "{layer} останавливает {projectile}, энергия {before} ({beforePct}%) → 0",
-        "HoldPlain": "{layer} останавливает {projectile}, энергия {before} → 0",
-        "TissuePass": "{projectile} проходит {layer} насквозь, энергия {before} ({beforePct}%) → {after} ({afterPct}%)",
-        "TissuePassPlain": "{projectile} проходит {layer} насквозь, энергия {before} → {after}",
-        "TissueHold": "{projectile} застревает: {layer}, энергия {before} ({beforePct}%) → 0",
-        "TissueHoldPlain": "{projectile} застревает: {layer}, энергия {before} → 0",
-        "TissueShell": "{layer}: оболочка останавливает {projectile}, энергия {before} ({beforePct}%) → 0",
-        "TissueShellPlain": "{layer}: оболочка останавливает {projectile}, энергия {before} → 0",
-        "Skip": "{projectile} не задевает {layer}: слой повреждён",
-        "Gap": "{projectile} проходит в щель покрытия: {layer} пропущен (покрытие {coverage}%)",
+        "Pass": "{layer}: пробито",
+        "Hold": "{layer}: остановлено",
+        "TissuePass": "{layer}: насквозь",
+        "TissueHold": "{layer}: застрял",
+        "TissueShell": "{layer}: оболочка остановила",
+        "Skip": "{layer}: не задет, слой повреждён",
+        "Gap": "{layer}: пропущен, щель покрытия (покрытие {coverage}%)",
         "WallOpaque": "{layer}: стена без материала останавливает выстрел",
         "WallUnbounded": "{layer}: нет дальней грани, выстрел остановлен",
         "LanesPass": "{layer}: пробивают все снаряды ({total})",
@@ -1269,7 +1301,8 @@
       }
     },
     "ActionChatJournal": {
-      "Title": "Раунд {round} — действия",
+      "Title": "Раунд {round}",
+      "SpentTotal": "Потрачено за ход",
       "GmLabel": "Журнал действий",
       "Undo": "Отменить",
       "Undone": "Отменено",
@@ -1351,7 +1384,27 @@
         "DropFailed": "Не удалось выкинуть предмет.",
         "DropNoToken": "На текущей сцене нет токена этого персонажа.",
         "DropItemPilesDisabled": "Выброс предметов на карту отключён в настройках мира (item-piles-sh)."
-      }
+      },
+      "Kinds": {
+        "All": "Все",
+        "Weapon": "Оружие",
+        "Armor": "Броня",
+        "Ammo": "Боеприпасы",
+        "Container": "Контейнеры",
+        "Other": "Прочее",
+        "Actions": "Действия",
+        "Modifiers": "Модификаторы"
+      },
+      "KindFilter": "Тип предмета",
+      "Search": "Поиск",
+      "NoMatch": "Ничего не найдено",
+      "Density": {
+        "Label": "Высота строк",
+        "Compact": "Плотные строки",
+        "Normal": "Крупные строки"
+      },
+      "Held": "В руках",
+      "QuickAccess": "Быстрый доступ"
     },
     "Injuries": {
       "Add": "Добавить травму",
@@ -1574,6 +1627,11 @@
     "TokenControls": {
       "AimingTool": {
         "Title": "Настройка прицеливания"
+      },
+      "HitPickerTool": {
+        "Title": "Выбирать, куда попали",
+        "Dialog": "Куда попали: {name}",
+        "DialogHint": "Закрыть окно — часть выпадет случайно."
       },
       "AimingArcHoverTool": {
         "Title": "Показывать углы наводки",
@@ -2031,7 +2089,6 @@
   "TYPES": {
     "Actor": {
       "character": "Персонаж",
-      "npc": "НПС",
       "loot": "Добыча",
       "faction": "Фракция"
     },

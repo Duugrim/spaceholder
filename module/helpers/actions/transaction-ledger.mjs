@@ -12,7 +12,7 @@
  */
 
 import { maxApFromScores } from "../derived-stats.mjs";
-import { AP_SHORTAGE, apReadout, planApSpend, readApPool } from "./ap-pool.mjs";
+import { AP_SHORTAGE, apReadout, planApSpend, readApPool, spentApText } from "./ap-pool.mjs";
 
 export { AP_SHORTAGE };
 
@@ -23,6 +23,7 @@ const MAX_LEDGER_ENTRIES = 200;
 
 const AP_VALUE = "system.actionPoints.value";
 const AP_MAX = "system.actionPoints.max";
+const AP_MOVED = "system.actionPoints.moved";
 
 function _num(v, fallback = 0) {
   const n = Number(v);
@@ -43,30 +44,6 @@ function _randomId() {
   } catch (_) {
     return `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   }
-}
-
-/**
- * Apply or reverse personal-time side effect stored on transaction meta.
- * @param {object} meta
- * @param {{ reverse?: boolean }} [opts]
- */
-async function _applyPersonalTimeSideEffect(meta, { reverse = false } = {}) {
-  const seconds = _num(meta?.personalTimeSeconds, 0);
-  const uuid = String(meta?.personalTimeActorUuid || "").trim();
-  if (!uuid || !Number.isFinite(seconds) || seconds === 0) return;
-  let actor = null;
-  try {
-    actor = await fromUuid(uuid);
-  } catch (_) {
-    actor = null;
-  }
-  if (!actor || actor.documentName !== "Actor") return;
-  const { advancePersonalTime } = await import("./personal-time.mjs");
-  const delta = reverse ? -seconds : seconds;
-  const source = reverse
-    ? "apLedgerUndo"
-    : String(meta?.personalTimeSource || meta?.kind || "ap");
-  await advancePersonalTime(actor, delta, { source, reverse: !!reverse });
 }
 
 /**
@@ -226,14 +203,16 @@ export async function recomputeApMaxForActor(actor) {
  * Stored AP for UI (after sync). `value` is what is left (0..max); `spent` is what was spent since the
  * pool was last full and, out of combat, may exceed `max`; `rawValue` is the stored number (may be < 0).
  * @param {Actor} actor
- * @returns {{ value: number, max: number, base: number, spent: number, rawValue: number }}
+ * @returns {{ value: number, max: number, base: number, spent: number, rawValue: number, moved: number }}
+ *   `moved` — the part of `spent` that went on movement out of combat
  */
 export function getStoredActionPoints(actor) {
   const max = getMaxApFromAbilities(actor);
   const storedMax = _num(actor?.system?.actionPoints?.max, NaN);
   const effectiveMax = Number.isFinite(storedMax) && storedMax > 0 ? Math.floor(storedMax) : max;
   const pool = readApPool({ rawValue: actor?.system?.actionPoints?.value, max: effectiveMax });
-  return { value: pool.value, max: pool.max, base: pool.max, spent: pool.spent, rawValue: pool.rawValue };
+  const moved = Math.max(0, Math.floor(_num(actor?.system?.actionPoints?.moved, 0)));
+  return { value: pool.value, max: pool.max, base: pool.max, spent: pool.spent, rawValue: pool.rawValue, moved };
 }
 
 /**
@@ -259,20 +238,21 @@ export function getApReadout(actor) {
 
 /**
  * The AP counter as the HUD and the sheet show it: AP left (`35/100`) in combat, AP spent since the last
- * combat (`340`) otherwise, with the tooltip that says which one it is.
+ * combat otherwise (`30 + 10`: actions and movement), with the tooltip that says which one it is.
  * @param {Actor} actor
- * @returns {{ mode: 'pool'|'spent', value: number, max: number, empty: boolean, isSpent: boolean, text: string, tooltip: string }}
+ * @returns {{ mode: 'pool'|'spent', value: number, max: number, empty: boolean, actions: number, moved: number,
+ *   isSpent: boolean, text: string, tooltip: string, sheetTooltip: string }}
  */
 export function describeApCounter(actor) {
   const ap = getApReadout(actor);
   const i18n = game?.i18n;
   if (ap.mode === "spent") {
-    const data = { value: String(ap.value), max: String(ap.max) };
     return {
       ...ap,
       isSpent: true,
-      text: String(ap.value),
-      tooltip: i18n?.format?.("SPACEHOLDER.ActionsSystem.UI.SpentAP", data) || `AP spent since the last combat: ${ap.value} (max ${ap.max})`,
+      text: spentApText(ap),
+      tooltip: i18n?.localize?.("SPACEHOLDER.ActionsSystem.UI.SpentAP") || "AP spent since the last combat",
+      sheetTooltip: i18n?.localize?.("SPACEHOLDER.ActionsSystem.UI.SpentAPSheet") || "Not in combat: AP are counted for reference",
     };
   }
   const label = i18n?.localize?.("SPACEHOLDER.ActionsSystem.UI.CurrentAP") || "Current AP";
@@ -281,6 +261,7 @@ export function describeApCounter(actor) {
     isSpent: false,
     text: ap.max > 0 ? `${ap.value}/${ap.max}` : String(ap.value),
     tooltip: `${label}: ${ap.value} / ${ap.max}`,
+    sheetTooltip: `${label}: ${ap.value} / ${ap.max}`,
   };
 }
 
@@ -394,9 +375,6 @@ export async function commitTransaction({ operations = [], meta = {} } = {}) {
     }
 
     const transactionId = _randomId();
-    const personalTimeSeconds = _num(meta.personalTimeSeconds, 0);
-    const personalTimeActorUuid = String(meta.personalTimeActorUuid || "").trim() || null;
-    const personalTimeSource = meta.personalTimeSource ? String(meta.personalTimeSource) : null;
     const tx = {
       id: transactionId,
       schema: 1,
@@ -408,9 +386,6 @@ export async function commitTransaction({ operations = [], meta = {} } = {}) {
       combatantId: meta.combatantId ?? null,
       source: meta.source && typeof meta.source === "object" ? meta.source : {},
       operations: fullOps,
-      personalTimeSeconds: personalTimeSeconds || undefined,
-      personalTimeActorUuid: personalTimeActorUuid || undefined,
-      personalTimeSource: personalTimeSource || undefined,
     };
 
     const primaryUuid = fullOps[0]?.documentUuid;
@@ -424,7 +399,6 @@ export async function commitTransaction({ operations = [], meta = {} } = {}) {
 
     const target = { ..._resolveLedgerTarget(meta), primaryActor };
     await _appendLedgerEntry(tx, target);
-    await _applyPersonalTimeSideEffect(tx, { reverse: false });
 
     return { ok: true, transactionId };
   } catch (e) {
@@ -480,9 +454,6 @@ export async function commitTransactionAsGMSocket(payload, requesterUserId) {
   }
 
   const transactionId = String(payload?.transactionId || "").trim() || _randomId();
-  const personalTimeSeconds = _num(meta.personalTimeSeconds, 0);
-  const personalTimeActorUuid = String(meta.personalTimeActorUuid || "").trim() || null;
-  const personalTimeSource = meta.personalTimeSource ? String(meta.personalTimeSource) : null;
   const tx = {
     id: transactionId,
     schema: 1,
@@ -494,9 +465,6 @@ export async function commitTransactionAsGMSocket(payload, requesterUserId) {
     combatantId: meta.combatantId ?? null,
     source: { ...(typeof meta.source === "object" ? meta.source : {}), byUserId: requesterUserId },
     operations: built,
-    personalTimeSeconds: personalTimeSeconds || undefined,
-    personalTimeActorUuid: personalTimeActorUuid || undefined,
-    personalTimeSource: personalTimeSource || undefined,
   };
 
   const combatId = String(meta.combatId || game.combat?.id || "").trim();
@@ -507,7 +475,6 @@ export async function commitTransactionAsGMSocket(payload, requesterUserId) {
   list.push(tx);
   _pruneLedger(list);
   await _writeLedgerToCombat(combat, list);
-  await _applyPersonalTimeSideEffect(tx, { reverse: false });
 
   return { ok: true, transactionId };
 }
@@ -558,8 +525,6 @@ export async function undoTransaction({ transactionId, combat = null, actor = nu
     await doc.update(update);
   }
 
-  await _applyPersonalTimeSideEffect(tx, { reverse: true });
-
   tx.undoneAt = Date.now();
   tx.undoneBy = game.user?.id || null;
   list[idx] = tx;
@@ -586,33 +551,28 @@ export async function spendAp(actor, cost, meta = {}) {
   if (c === 0) return { ok: true, transactionId: null };
 
   const { shortage, ...ledgerMeta } = meta;
-  const plan = planApSpend({
-    inCombat: isActorInActiveCombat(actor),
-    pool: getStoredActionPoints(actor),
-    cost: c,
-    shortage,
-  });
+  const inCombat = isActorInActiveCombat(actor);
+  const pool = getStoredActionPoints(actor);
+  const plan = planApSpend({ inCombat, pool, cost: c, shortage });
   if (!plan.ok) return { ok: false, code: plan.error, error: notEnoughApMessage(plan) };
 
-  const { apToSeconds } = await import("./personal-time.mjs");
-  const personalTimeSeconds = apToSeconds(actor, plan.spent);
   const combat = game?.combat?.started ? game.combat : null;
+  const operations = [{ documentUuid: actor.uuid, path: AP_VALUE, after: plan.next }];
+  if (!inCombat && ledgerMeta.source?.type === "move") {
+    operations.push({ documentUuid: actor.uuid, path: AP_MOVED, after: pool.moved + plan.spent });
+  }
   return commitTransaction({
-    operations: [{ documentUuid: actor.uuid, path: AP_VALUE, after: plan.next }],
+    operations,
     meta: {
       ...ledgerMeta,
       kind: "apSpend",
       combatId: ledgerMeta.combatId ?? combat?.id ?? null,
-      personalTimeSeconds,
-      personalTimeActorUuid: actor.uuid,
-      personalTimeSource: "apSpend",
     },
   });
 }
 
 /**
- * Put the pool back to full without moving personal time (the combat is over: whatever was left of the
- * last turn is not time that passes). Out of combat the counter then starts again from zero spent.
+ * Put the pool back to full (the combat is over). Out of combat the counter then starts again from zero spent.
  * @param {Actor} actor
  * @param {object} [meta]
  */
@@ -620,11 +580,13 @@ export async function resetApPool(actor, meta = {}) {
   await ensureCharacterApSynced(actor);
   if (!actor || actor.type !== "character") return { ok: false, error: "Not a character" };
   const max = getMaxApFromAbilities(actor);
-  if (getStoredActionPoints(actor).rawValue === max) return { ok: true, transactionId: null };
+  const stored = getStoredActionPoints(actor);
+  if ((stored.rawValue === max) && !stored.moved) return { ok: true, transactionId: null };
   return commitTransaction({
     operations: [
       { documentUuid: actor.uuid, path: AP_MAX, after: max },
       { documentUuid: actor.uuid, path: AP_VALUE, after: max },
+      { documentUuid: actor.uuid, path: AP_MOVED, after: 0 },
     ],
     meta: { ...meta, kind: "apReset" },
   });
@@ -632,7 +594,6 @@ export async function resetApPool(actor, meta = {}) {
 
 /**
  * Refresh AP pool to full (official turn start).
- * Remaining AP before refill counts as spent for personal time.
  * @param {Actor} actor
  * @param {object} [meta]
  */
@@ -640,22 +601,17 @@ export async function refreshApPool(actor, meta = {}) {
   await ensureCharacterApSynced(actor);
   if (!actor || actor.type !== "character") return { ok: false, error: "Not a character" };
   const max = getMaxApFromAbilities(actor);
-  const { value } = getStoredActionPoints(actor);
-  const { apToSeconds } = await import("./personal-time.mjs");
-  const personalTimeSeconds = apToSeconds(actor, value);
   const combat = game?.combat?.started ? game.combat : null;
   return commitTransaction({
     operations: [
       { documentUuid: actor.uuid, path: AP_MAX, after: max },
       { documentUuid: actor.uuid, path: AP_VALUE, after: max },
+      { documentUuid: actor.uuid, path: AP_MOVED, after: 0 },
     ],
     meta: {
       ...meta,
       kind: "apRefresh",
       combatId: meta.combatId ?? combat?.id ?? null,
-      personalTimeSeconds,
-      personalTimeActorUuid: actor.uuid,
-      personalTimeSource: "apRefreshRemainder",
     },
   });
 }

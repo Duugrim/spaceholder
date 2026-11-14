@@ -15,7 +15,7 @@ import {
 } from './weapon/damage-profile.mjs';
 import { clockToHitFace, followProjectileThroughBodies, walkProjectileCollisions } from './hit-luck.mjs';
 import { hitboxScaleFactor } from './hitbox-scale.mjs';
-import { computeHitResistance, createTokenJudge } from './shot-confidence.mjs';
+import { createTokenJudge, hitResistanceOfActor } from './shot-confidence.mjs';
 import { materialsManager } from './damage/materials-manager.mjs';
 import { applicationsEnergy } from './damage/penetration-track.mjs';
 import { planWallPasses } from './walls/wall-penetration.mjs';
@@ -379,14 +379,10 @@ export class ShotManager {
    * modifier `system.hitResistanceMod` that effects fill. A token without an actor has no resistance.
    * @private
    * @param {Token|null|undefined} token
-   * @returns {ReturnType<typeof computeHitResistance>}
+   * @returns {ReturnType<typeof hitResistanceOfActor>}
    */
   _hitResistanceFor(token) {
-    const actor = token?.actor ?? null;
-    return computeHitResistance({
-      states: actor?.statuses ?? [],
-      modifier: actor?.system?.hitResistanceMod,
-    });
+    return hitResistanceOfActor(token?.actor);
   }
 
   /**

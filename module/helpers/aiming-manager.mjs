@@ -24,10 +24,12 @@ import {
   preflightLineShotReadiness,
 } from './weapon/weapon-ammo-runtime.mjs';
 import { spendAp } from './actions/transaction-ledger.mjs';
+import { askCritGroup, askHitPart, hitGroupLabel, isHitPickerOn } from './hit-part-picker.mjs';
 import { announceCombatAction, beginCombatAction } from './actions/combat-action-log.mjs';
 import { reportAttack } from './actions/attack-report.mjs';
 import { shotApCost } from './weapon/attack-chain.mjs';
 import { addShot, createAttackLog, formatNumber } from './weapon/attack-log.mjs';
+import { classifyBodyResult, worseBodyResult } from './weapon/hit-result.mjs';
 import {
   normalizeTrajectoryKind,
   resolveWeaponLinePayload,
@@ -125,7 +127,7 @@ function _pointerDeg(token) {
 
 function _accuracyScore(actor) {
   const n = Number(actor?.system?.derivedStats?.accuracyScore);
-  // No derived stats (NPC, loot): treat as an average character (accuracy 100).
+  // No derived stats (loot): treat as an average character (accuracy 100).
   return Number.isFinite(n) && n > 0 ? n : 100;
 }
 
@@ -430,6 +432,31 @@ export class AimingManager {
     return true;
   }
   
+  /**
+   * The line or the mode of the weapon changed while aiming with it: the next shot goes with the new ones.
+   * @param {object} args
+   * @param {Item} args.weaponItem
+   * @param {string} args.lineId
+   * @param {string} args.modeId
+   * @returns {Promise<boolean>} the aim follows the change; `false`: this weapon is not being aimed
+   */
+  async syncWeaponV3Attack({ weaponItem, lineId, modeId } = {}) {
+    const cfg = this.currentOptions?.weaponV3;
+    if (!this.isAiming || !cfg || cfg.weaponItemUuid !== weaponItem?.uuid) return false;
+    const eff = resolveEffectiveAttackParams(getWeaponData(weaponItem), lineId, modeId);
+    if (!eff) return false;
+    if (lineId !== cfg.lineId) {
+      const payload = await resolveWeaponLinePayload(eff.line, this.currentToken, (id) => this.getPayloadById(id));
+      if (!payload) return false;
+      this.currentPayload = payload;
+    }
+    cfg.lineId = lineId;
+    cfg.modeId = modeId;
+    this.currentOptions.ergonomics = eff.ergonomics;
+    setForcedAimingArcOverlay(this.currentToken, true, eff.ergonomics);
+    return true;
+  }
+
   /**
    * Показать диалог настройки прицеливания
    * @param {Token} token - Токен, для которого настраивается прицеливание
@@ -1351,7 +1378,7 @@ export class AimingManager {
       this._renderShot(uid);
       this._broadcastShot(uid);
 
-      const impacts = await this._resolveHitImpacts(uid, { projectile: payload });
+      const impacts = await this._resolveHitImpacts(uid, { projectile: payload, singleShot: true });
       this._showExtensions([uid]);
       const ray = this._collectRay(uid, impacts, { autoRender });
       this._showPenetration([ray], { broadcast: autoRender });
@@ -1592,6 +1619,7 @@ export class AimingManager {
         weaponItem,
         ammoItem: firstRound,
         critEffect: resolveModeCritEffect(eff.mode),
+        singleShot: eff.mode.fireMode === FIRE_MODES.SINGLE,
       }, { coneDegrees: multishot.enabled ? multishot.coneDegrees : 0 });
       this._showExtensions(uids);
       const projectileName = String(firstRound?.name || weaponItem?.name || '');
@@ -1614,7 +1642,7 @@ export class AimingManager {
    * - Line hits (`details.centrality`): the hit quality (hit-quality.mjs) scales the projectile's
    *   energy — a glancing hit does what an angled armour plate would do, and still hurts a target
    *   without armour less. The bullseye is a crit; what a crit does is the fire mode's `critEffect`:
-   *   `pickPart` lands the hit in the group the target has marked (`hitGroupOverride`), every other
+   *   `pickPart` lets the shooter pick the group in a window (a single bullet only), every other
    *   hit lands in a random group and part.
    * - AoE hits (`details.area`): no quality. The segment's `coverageMode` already decided who is
    *   affected; the body part is random and the energy is scaled by `details.effectScale`
@@ -1646,7 +1674,8 @@ export class AimingManager {
    *
    * @private
    * @param {string[]} shotUids
-   * @param {{projectile?: object, weaponItem?: Item, ammoItem?: Item, critEffect?: string}} [shotContext]
+   * @param {{projectile?: object, weaponItem?: Item, ammoItem?: Item, critEffect?: string, singleShot?: boolean}} [shotContext]
+   *   `singleShot`: the trigger pull is a single shot, not a burst or auto fire
    * @param {{ coneDegrees?: number }} [volley] the fan of the volley (full angle)
    * @returns {Promise<object[][]>} the impacts of every ray, in the order of `shotUids`
    */
@@ -1663,6 +1692,8 @@ export class AimingManager {
         || (Array.isArray(projectile.applications) && projectile.applications.length)
         || projectile.builderId);
     const critEffect = shotContext.critEffect ?? CRIT_EFFECTS.NONE;
+    // One bullet may stop to ask where it lands (a crit, the GM's tool); a burst or a volley is left to chance.
+    const singleBullet = shotContext.singleShot === true && uids.length === 1;
 
     const shooterActor = this.currentToken?.actor ?? null;
     const injurySource = {
@@ -1721,7 +1752,7 @@ export class AimingManager {
 
     // 3. Apply. A bullet that leaves the body it wounded flies on and can hurt the next token on its line.
     for (const wound of wounds) {
-      const woundContext = { critEffect, builderContext, injurySource: { ...injurySource, shotUid: wound[0].uid } };
+      const woundContext = { critEffect, singleBullet, builderContext, injurySource: { ...injurySource, shotUid: wound[0].uid } };
       const exit = await this._applyWound(wound, woundContext);
       if (wound.length === 1 && !wound[0].isArea) {
         await this._followThrough(wound[0], exit, { ...woundContext, shotManager, hitContext, perShot });
@@ -1749,7 +1780,7 @@ export class AimingManager {
       if (!hit.details || typeof hit.details !== 'object') hit.details = {};
       hit.details.hitQuality = quality;
     }
-    const impact = this._impactOf(hit, quality, { outcome: isArea ? 'area' : 'hit', shotId: uid });
+    const impact = this._impactOf(hit, quality, { outcome: isArea ? 'area' : 'hit', shotId: uid, zone: shot?.luck?.zone });
     const note = _impactTrace(impact);
     note.walls = Array.isArray(hit.details?.wallsBefore) ? hit.details.wallsBefore : [];
     note.img = _tokenImage(hit.object);
@@ -1831,21 +1862,23 @@ export class AimingManager {
    * (its pellets in a parallel phase); a blast spreads over several parts.
    * @private
    * @param {object[]} wound entries from {@link _resolveVolleyImpacts}
-   * @param {{critEffect: string, builderContext: object, injurySource: object}} ctx
+   * @param {{critEffect: string, singleBullet?: boolean, builderContext: object, injurySource: object}} ctx
+   *   `singleBullet`: the wound may stop to ask where it lands
    * @returns {Promise<object[]|null>} what left the body (`exitApplications`) when the wound is one hit of
    *   one bullet in one part and its result is known; otherwise `null` (a blast, a joined volley wound,
    *   damage that waits for the GM or failed)
    */
-  async _applyWound(wound, { critEffect, builderContext, injurySource }) {
+  async _applyWound(wound, { critEffect, singleBullet = false, builderContext, injurySource }) {
     const [first, ...rest] = wound;
     const { targetActor, hit, quality, impact } = first;
     const blast = first.isArea && hit.details?.blast === true;
-    const partIds = this._pickHitParts(targetActor, {
-      count: blast ? BLAST_PART_COUNT : 1,
-      quality,
-      critEffect,
-      impact,
-    });
+    const asks = singleBullet && !first.isArea;
+    const chosen = asks && isHitPickerOn() ? await this._askHitPart(targetActor) : null;
+    const group = asks && !chosen && quality?.crit && critEffect === CRIT_EFFECTS.PICK_PART
+      ? await this._askCritGroup(targetActor)
+      : null;
+    if (group) impact.pickedGroup = hitGroupLabel(group);
+    const partIds = chosen ? [chosen] : this._pickHitParts(targetActor, { count: blast ? BLAST_PART_COUNT : 1, group });
     if (!partIds.length) return null;
 
     let damageSpec;
@@ -1892,6 +1925,7 @@ export class AimingManager {
     // The other pellets of a volley wound went into the same wound.
     for (const entry of rest) {
       entry.impact.partName = impact.partName;
+      entry.impact.body = impact.body;
       entry.impact.joined = true;
     }
     return wound.length === 1 && results.length === 1 ? this._exitOf(results[0].result) : null;
@@ -1911,25 +1945,42 @@ export class AimingManager {
   }
 
   /**
-   * Body parts a hit lands in — never interrupting play with a dialog: the group the target has marked when
-   * the shot crit with a part-picking mode, else a random one; the part is a random one inside the group.
-   * Several parts (a blast) are distinct while there are enough alive ones.
+   * The GM says which part a hit lands in.
    * @private
    * @param {Actor} targetActor
-   * @param {{count?: number, quality?: object|null, critEffect?: string, impact?: object}} [options]
+   * @returns {Promise<string|null>} slotRef; `null`: the window was closed, the hit goes by chance
+   */
+  async _askHitPart(targetActor) {
+    const bodyParts = targetActor.system?.health?.bodyParts ?? {};
+    const alive = Object.keys(bodyParts).filter((id) => isPartAlive(bodyParts[id]));
+    return alive.length ? askHitPart(targetActor, alive) : null;
+  }
+
+  /**
+   * The shooter's crit: which group of the target's body it lands in.
+   * @private
+   * @param {Actor} targetActor
+   * @returns {Promise<object|null>} the group; `null`: nothing to pick from, or the window was closed
+   */
+  async _askCritGroup(targetActor) {
+    const groups = availableHitGroups(targetActor);
+    return groups.length ? askCritGroup(targetActor, groups) : null;
+  }
+
+  /**
+   * Body parts a hit lands in, by chance: a random group (or the given one for the first part), a random part
+   * inside it. Several parts (a blast) are distinct while there are enough alive ones.
+   * @private
+   * @param {Actor} targetActor
+   * @param {{count?: number, group?: object|null}} [options] `group`: where the first part comes from
    * @returns {string[]} slotRefs
    */
-  _pickHitParts(targetActor, { count = 1, quality = null, critEffect = CRIT_EFFECTS.NONE, impact = null } = {}) {
+  _pickHitParts(targetActor, { count = 1, group: picked = null } = {}) {
     const bodyParts = targetActor.system?.health?.bodyParts ?? {};
     // Lost parts (and what hung below them) cannot be hit; a body with nothing left takes no damage.
     const alive = Object.keys(bodyParts).filter((id) => isPartAlive(bodyParts[id]));
     if (!alive.length) return [];
     const groups = availableHitGroups(targetActor);
-    const override = String(targetActor.system?.anatomy?.hitGroupOverride ?? '').trim();
-    const picked = quality?.crit && critEffect === CRIT_EFFECTS.PICK_PART && override
-      ? groups.find((g) => g.id === override)
-      : null;
-    if (picked && impact) impact.pickedGroup = picked.name;
 
     const out = [];
     const want = Math.max(1, Math.min(count, alive.length));
@@ -1992,10 +2043,20 @@ export class AimingManager {
     const damage = new Map();
     let queued = false;
     let known = false;
+    let body = null;
     for (const { partId, result } of results) {
       queued ||= result?.status === 'queued';
       const out = result?.status === 'done' ? result.result : result;
       const slotRef = out?.slotRef ?? partId;
+      // What the hit did to the body (the worst of the parts a blast reached); unknown while it waits for the GM.
+      if (result?.status !== 'queued' && out && typeof out === 'object') {
+        body = worseBodyResult(body, classifyBodyResult({
+          trace: out.trace,
+          damageBySlot: out.bodyDamageBySlot,
+          partsAfter: out.partsAfter,
+          slotRef,
+        }));
+      }
       const part = bodyParts[slotRef] ?? bodyParts[partId];
       names.push(String(part?.displayName ?? part?.name ?? slotRef ?? ''));
       // Organs the damage reached on its way (the entry part and whatever lay behind it).
@@ -2015,6 +2076,7 @@ export class AimingManager {
       partName: names.filter(Boolean).join(', '),
       organs: organs.length ? organs : undefined,
       damage: known ? [...damage].map(([type, amount]) => ({ type, amount })) : undefined,
+      body: queued ? undefined : (body ?? undefined),
       queued: queued || undefined,
     };
   }

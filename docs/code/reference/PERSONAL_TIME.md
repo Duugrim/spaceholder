@@ -8,11 +8,11 @@ tags:
 
 # Personal Time
 
-Per-actor clock in **seconds**, driven by AP spend (and GM absolute skip). Not a calendar; Timeline V2 is unrelated.
+Per-actor clock in **seconds**. AP do not drive it any more (the concept is dropped, see `[[B-M Общее время]]`): the clock and what hangs on it stay, to be moved by a global tick. Today only the GM's Skip Time moves it. Not a calendar; Timeline V2 is unrelated.
 
 ## Formula
 
-Full AP pool ≈ `REFERENCE_TURN_SECONDS` (10) of personal time:
+`apToSeconds` / `secondsToAp` convert: full AP pool ≈ `REFERENCE_TURN_SECONDS` (10) of personal time. Nothing in the system calls them on a spend:
 
 ```text
 seconds = spentAp * 10 / maxAp
@@ -26,9 +26,6 @@ Every turn start refills the pool and a character has three starts per round, so
 
 | Source | Delta | AP pool |
 |--------|-------|---------|
-| `spendAp` | `apToSeconds(actor, actualSpent)` — in combat what the pool covered (a refused spend moves nothing), out of combat the whole cost | decreased (out of combat it may go below zero: the counter of AP spent since the last combat) |
-| `refreshApPool` (official turn start) | remaining AP before refill → seconds (a debt counts as 0) | refilled to max |
-| `resetApPool` (combat deleted) | none | refilled to max |
 | GM Skip Time (token controls) | absolute seconds / minutes | unchanged |
 
 Only the affected actor’s clock moves.
@@ -37,7 +34,6 @@ Only the affected actor’s clock moves.
 
 - Flag: `flags.spaceholder.personalTime.totalSeconds` (cumulative)
 - Hook: `spaceholder.personalTimeAdvanced(actor, { seconds, total, previous, source })`
-- Undo of AP ledger transactions reverses the stored personal-time delta
 
 ## API
 

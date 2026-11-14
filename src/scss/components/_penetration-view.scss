@@ -172,7 +172,7 @@ $sh-pv-tissue: #b86a6a;
     }
   }
 
-  // The red dash that says a projectile stopped: at the bottom of the row that held it, in the lane of the projectile,
+  // The red dash that says a projectile stopped: in the middle of the row that held it, in the lane of the projectile,
   // the point of the stream resting on it.
   &__stopmark {
     --mark-w: min(16px, calc(var(--stream-w) / var(--lanes, 1) * 0.8));
@@ -192,23 +192,6 @@ $sh-pv-tissue: #b86a6a;
 
     &[hidden] {
       display: none;
-    }
-  }
-
-  // The line from the red dash of a stopped projectile to the row of the layer that stopped it: from the right edge of
-  // the dash to the left edge of the row's name, at the middle of the row.
-  &__stopline {
-    position: absolute;
-    z-index: 1;
-    overflow: visible;
-    pointer-events: none;
-    animation: sh-pv-line 0.35s ease-out both;
-
-    line {
-      stroke: rgba($sh-danger, 0.75);
-      stroke-width: 1px;
-      stroke-linecap: round;
-      vector-effect: non-scaling-stroke;
     }
   }
 
@@ -907,12 +890,6 @@ $sh-pv-tissue: #b86a6a;
   }
 }
 
-@keyframes sh-pv-line {
-  from {
-    opacity: 0;
-  }
-}
-
 @keyframes sh-pv-mark {
   from {
     opacity: 0;
@@ -931,8 +908,7 @@ $sh-pv-tissue: #b86a6a;
     }
 
     &.is-animating &__row.is-reached,
-    &__stopmark,
-    &__stopline {
+    &__stopmark {
       animation: none;
     }
   }

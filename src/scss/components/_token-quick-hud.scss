@@ -1,9 +1,15 @@
 // Hotbar: readable token HUD stacked above Foundry's action bar.
+//   [ identity ] [ center: loadout / tray / actions ] [ spine | quick inventory ]
+// The center column sits over the hotbar (token-quick-hud.mjs `_syncAnchorPosition`); the side panels fold.
 
 #spaceholder-token-quick-hud,
 .spaceholder.sh-token-quick-hud {
-  --sh-token-quick-hud-width: clamp(36rem, var(--sh-token-quick-hud-anchor-width, 68vw), 70rem);
-  --sh-token-quick-hud-portrait: 72px;
+  // Center column: a bit wider than the hotbar, almost all of its bottom block is actions.
+  --sh-token-quick-hud-center: clamp(34rem, calc(var(--sh-token-quick-hud-anchor-width, 36rem) + 8rem), 56rem);
+  --sh-token-quick-hud-identity: 16rem;
+  --sh-token-quick-hud-inventory: 16rem;
+  --sh-token-quick-hud-spine: 24px;
+  --sh-token-quick-hud-portrait: 64px;
   --sh-token-quick-hud-control: 36px;
   --sh-token-quick-hud-gap: 4px;
   --sh-token-quick-hud-held-card-h: 44px;
@@ -20,7 +26,8 @@
 
   position: fixed;
   z-index: 71;
-  width: var(--sh-token-quick-hud-width);
+  // Own width, not «what is left right of `left`»: the position is computed from it.
+  width: max-content;
   min-width: 0;
   max-width: calc(100vw - 24px);
   padding: 0;
@@ -48,24 +55,14 @@
     pointer-events: none;
   }
 
-  .sh-token-quick-hud__stack {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--sh-token-quick-hud-gap);
-    width: 100%;
+  // Every block of the HUD is a floating panel of the same look.
+  .sh-token-quick-hud__dock,
+  .sh-token-quick-hud__identity,
+  .sh-token-quick-hud__inventory,
+  .sh-token-quick-hud__held-islands,
+  .sh-token-quick-hud__selected,
+  .sh-token-quick-hud__drawer {
     min-width: 0;
-  }
-
-  .sh-token-quick-hud__dock {
-    display: flex;
-    align-items: stretch;
-    gap: var(--sh-token-quick-hud-gap);
-    width: 100%;
-    min-width: 0;
-    min-height: calc(var(--sh-token-quick-hud-portrait) + 12px);
-    padding: 6px;
-    overflow: hidden;
     border: 1px solid var(--sh-border);
     border-radius: 12px;
     background: color-mix(in srgb, var(--sh-surface-1) 94%, transparent);
@@ -75,18 +72,122 @@
     backdrop-filter: blur(5px);
   }
 
-  // --- Identity: portrait, name, AP/effects, tool buttons -----------------
+  .sh-token-quick-hud__layout {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--sh-token-quick-hud-gap);
+    min-width: 0;
+  }
+
+  .sh-token-quick-hud__stack {
+    display: flex;
+    flex: 0 1 var(--sh-token-quick-hud-center);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sh-token-quick-hud-gap);
+    width: var(--sh-token-quick-hud-center);
+    min-width: 22rem;
+  }
+
+  // Bottom of the center column: the actions, the drawer toggle, «end turn». Two rows of chips tall.
+  .sh-token-quick-hud__dock {
+    display: flex;
+    align-items: stretch;
+    gap: var(--sh-token-quick-hud-gap);
+    width: 100%;
+    min-height: calc(
+      var(--sh-token-quick-hud-preview-rows) * var(--sh-token-quick-hud-control) +
+      (var(--sh-token-quick-hud-preview-rows) - 1) * 4px + 12px
+    );
+    padding: 6px;
+    overflow: hidden;
+  }
+
+  // --- Identity (left): portrait, name, AP/effects, states, tools, health ----
 
   .sh-token-quick-hud__identity {
     display: flex;
-    flex: 0 0 auto;
+    flex: 0 0 var(--sh-token-quick-hud-identity);
+    flex-direction: column;
+    gap: 6px;
+    width: var(--sh-token-quick-hud-identity);
+    padding: 6px;
+    overflow: hidden;
+  }
+
+  .sh-token-quick-hud__identity-head {
+    display: flex;
     align-items: center;
     gap: 8px;
     min-width: 0;
-    max-width: 17rem;
-    padding-right: var(--sh-token-quick-hud-gap);
-    overflow: hidden;
-    border-right: 1px solid var(--sh-border);
+  }
+
+  .sh-token-quick-hud__title-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  // Fold the panel: a quiet chevron after the name.
+  .sh-token-quick-hud__fold {
+    display: inline-flex;
+    flex: 0 0 18px;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    min-width: 18px;
+    height: 18px;
+    // Foundry gives every button `min-height: var(--button-size)` (2em).
+    min-height: 0;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--sh-text-dim);
+
+    i {
+      font-size: 10px;
+      transition: transform 140ms ease;
+    }
+
+    &:hover {
+      background: var(--sh-surface-3);
+      color: var(--sh-text);
+    }
+
+    &:focus-visible {
+      @include sh-focus-ring;
+    }
+  }
+
+  // Folded: the portrait (small) and the name, nothing else.
+  &[data-identity='collapsed'] {
+    .sh-token-quick-hud__identity {
+      flex-basis: auto;
+      width: auto;
+      max-width: 12rem;
+    }
+
+    .sh-token-quick-hud__status,
+    .sh-token-quick-hud__identity-tools,
+    .sh-token-quick-hud__health {
+      display: none;
+    }
+
+    .sh-token-quick-hud__portrait {
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: 8px;
+    }
+
+    .sh-token-quick-hud__fold i {
+      transform: rotate(180deg);
+    }
   }
 
   .sh-token-quick-hud__portrait-wrap {
@@ -152,6 +253,7 @@
 
   .sh-token-quick-hud__title {
     display: block;
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
     color: var(--sh-text);
@@ -231,8 +333,10 @@
     font-weight: 700;
   }
 
-  .sh-token-quick-hud__identity-tools {
+  .sh-token-quick-hud__identity-tools,
+  .sh-token-quick-hud__tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 3px;
   }
@@ -245,6 +349,7 @@
     width: var(--sh-token-quick-hud-tool);
     min-width: var(--sh-token-quick-hud-tool);
     height: var(--sh-token-quick-hud-tool);
+    min-height: 0;
     margin: 0;
     padding: 0;
     border: 1px solid var(--sh-border);
@@ -267,19 +372,119 @@
     }
   }
 
+  // Hit resistance: the number a shot has to beat (shot-confidence.mjs).
+  .sh-token-quick-hud__resist {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 7px;
+    border: 1px solid var(--sh-border);
+    border-radius: 999px;
+    background: var(--sh-surface-2);
+    color: var(--sh-text);
+    font-size: 11px;
+    line-height: 1;
+
+    i {
+      color: var(--sh-text-dim);
+      font-size: 10px;
+    }
+
+    &.is-zero {
+      color: var(--sh-text-muted);
+    }
+  }
+
+  .sh-token-quick-hud__resist-value {
+    font-family: $font-mono;
+    font-weight: 700;
+  }
+
+  // State switches: the statuses the rules read, one segmented strip. Green only for «on».
+  .sh-token-quick-hud__states {
+    display: inline-flex;
+    flex: 0 0 auto;
+    overflow: hidden;
+    border: 1px solid var(--sh-border);
+    border-radius: 6px;
+    background: var(--sh-surface-2);
+  }
+
+  .sh-token-quick-hud__state {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--sh-token-quick-hud-tool);
+    min-width: var(--sh-token-quick-hud-tool);
+    height: calc(var(--sh-token-quick-hud-tool) - 2px);
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    cursor: var(--cursor-pointer, pointer);
+
+    + .sh-token-quick-hud__state {
+      border-left: 1px solid var(--sh-border);
+    }
+
+    img {
+      width: 14px;
+      height: 14px;
+      border: 0;
+      object-fit: contain;
+      opacity: 0.45;
+      transition: opacity 140ms ease;
+    }
+
+    &:hover {
+      background: var(--sh-surface-3);
+
+      img {
+        opacity: 0.85;
+      }
+    }
+
+    &.is-active {
+      background: var(--sh-token-quick-hud-active-bg);
+      box-shadow: inset 0 -2px 0 var(--sh-token-quick-hud-active-border);
+
+      img {
+        opacity: 1;
+      }
+    }
+
+    &.is-disabled {
+      background: transparent;
+      cursor: not-allowed;
+
+      img {
+        opacity: 0.2;
+      }
+    }
+
+    &:focus-visible {
+      @include sh-focus-ring;
+      position: relative;
+      z-index: 1;
+    }
+  }
+
   // --- Health summary placeholder (injury summary is not implemented yet) ----
+  // One row under the identity head: label · track · value.
 
   .sh-token-quick-hud__health {
     display: flex;
     flex: 0 0 auto;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    width: 8.5rem;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
-    padding: 6px 10px;
+    padding: 5px 8px;
     border: 1px dashed var(--sh-border-strong);
-    border-radius: 9px;
+    border-radius: 8px;
     background: color-mix(in srgb, var(--sh-surface-2) 60%, transparent);
     color: var(--sh-text-dim);
     cursor: var(--cursor-default, default);
@@ -311,6 +516,8 @@
 
   .sh-token-quick-hud__health-track {
     display: block;
+    flex: 1 1 auto;
+    min-width: 2rem;
     height: 6px;
     border: 1px solid var(--sh-border);
     border-radius: 3px;
@@ -324,7 +531,7 @@
     line-height: 1;
   }
 
-  // --- Attack button (vertical, right side of the selected-items block) -----
+  // --- Attack button (vertical, on the right of a row of the selected-items block) -----
   // The label on top, large; under it the price: preparation (dim, what it takes to start shooting:
   // take in hands, reload, readying…) + the first shot (red, with the sight).
 
@@ -481,14 +688,6 @@
     font-size: 11px;
   }
 
-  .sh-token-quick-hud__attack-hint {
-    max-width: 100%;
-    color: var(--sh-text-muted);
-    font-size: 9px;
-    line-height: 1.15;
-    overflow-wrap: anywhere;
-  }
-
   // --- General actions: flowing chips, fixed number of visible rows ---------
 
   .sh-token-quick-hud__preview.sh-actions-grid {
@@ -523,15 +722,7 @@
   .sh-token-quick-hud__held-islands,
   .sh-token-quick-hud__selected,
   .sh-token-quick-hud__drawer {
-    min-width: 0;
     padding: 6px;
-    border: 1px solid var(--sh-border);
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--sh-surface-1) 94%, transparent);
-    box-shadow:
-      0 6px 22px rgba(0, 0, 0, 0.42),
-      inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    backdrop-filter: blur(5px);
   }
 
   .sh-token-quick-hud__held-islands {
@@ -773,6 +964,7 @@
   .sh-token-quick-hud__held-select,
   .sh-token-quick-hud__deselect,
   .sh-token-quick-hud__drawer-toggle,
+  .sh-token-quick-hud__end-turn,
   .sh-token-quick-hud__mode-btn {
     margin: 0;
 
@@ -802,12 +994,21 @@
     min-width: 0;
   }
 
+  // A selected item and, if it can attack, its attack button.
+  .sh-token-quick-hud__selected-row {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    gap: var(--sh-token-quick-hud-gap);
+    min-width: 0;
+  }
+
   .sh-token-quick-hud__selected-card {
     // Dark inset for the plate / pill on the gray card.
     --sh-token-quick-hud-plate: var(--sh-surface-1);
 
     display: flex;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     align-items: stretch;
     gap: 8px;
     height: calc(
@@ -1171,7 +1372,8 @@
 
   // --- Drawer with all general actions ---------------------------------------
 
-  .sh-token-quick-hud__drawer-toggle {
+  .sh-token-quick-hud__drawer-toggle,
+  .sh-token-quick-hud__end-turn {
     position: relative;
     display: inline-flex;
     flex: 0 0 42px;
@@ -1201,6 +1403,10 @@
       font-size: 11px;
       transition: transform 140ms ease;
     }
+  }
+
+  .sh-token-quick-hud__end-turn > i {
+    font-size: 15px;
   }
 
   .sh-token-quick-hud__overflow-count {
@@ -1284,6 +1490,242 @@
     scrollbar-width: thin;
   }
 
+  // --- Quick inventory (right): spine + kind strip + short rows -------------
+
+  .sh-token-quick-hud__inventory {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    max-height: min(46vh, 26rem);
+    overflow: hidden;
+  }
+
+  // The spine opens and closes the panel; closed, it is all there is (as tall as the dock).
+  .sh-token-quick-hud__inventory-spine {
+    display: flex;
+    flex: 0 0 var(--sh-token-quick-hud-spine);
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+    width: var(--sh-token-quick-hud-spine);
+    min-width: var(--sh-token-quick-hud-spine);
+    height: auto;
+    min-height: calc(
+      var(--sh-token-quick-hud-preview-rows) * var(--sh-token-quick-hud-control) +
+      (var(--sh-token-quick-hud-preview-rows) - 1) * 4px + 12px
+    );
+    margin: 0;
+    padding: 8px 0 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--sh-text-muted);
+    cursor: var(--cursor-pointer, pointer);
+
+    > .fa-backpack {
+      font-size: 12px;
+    }
+
+    &:hover {
+      background: var(--sh-surface-3);
+      color: var(--sh-text);
+    }
+
+    &:focus-visible {
+      box-shadow: inset 0 0 0 2px var(--sh-border-focus);
+    }
+  }
+
+  .sh-token-quick-hud__inventory-count {
+    color: var(--sh-text-dim);
+    font-family: $font-mono;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .sh-token-quick-hud__inventory-chevron {
+    margin-top: auto;
+    font-size: 10px;
+    transition: transform 140ms ease;
+  }
+
+  .sh-token-quick-hud__inventory-body {
+    display: none;
+    flex-direction: column;
+    width: var(--sh-token-quick-hud-inventory);
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--sh-border);
+
+    > .sh-kind-strip {
+      margin: 5px;
+    }
+  }
+
+  &[data-inventory='open'] {
+    .sh-token-quick-hud__inventory-body {
+      display: flex;
+    }
+
+    .sh-token-quick-hud__inventory-spine {
+      color: var(--sh-text);
+    }
+
+    .sh-token-quick-hud__inventory-chevron {
+      transform: rotate(180deg);
+    }
+  }
+
+  .sh-token-quick-hud__inventory-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0 0 4px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-color: var(--sh-border-strong) transparent;
+    scrollbar-width: thin;
+  }
+
+  // Foundry gives every `ol li` a bottom margin: rows must touch.
+  .sh-token-quick-hud__inv-row {
+    display: flex;
+    align-items: stretch;
+    height: 22px;
+    margin: 0;
+    padding: 0;
+
+    &[hidden] {
+      display: none;
+    }
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    // A container shown only because something inside it matches the filter.
+    &.is-context {
+      opacity: 0.5;
+    }
+  }
+
+  .sh-token-quick-hud__inv-main {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0 4px 0 calc(6px + var(--sh-inv-depth, 0) * 10px);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--sh-text);
+    cursor: var(--cursor-pointer, pointer);
+    font: inherit;
+    font-size: 11px;
+    line-height: 1;
+    text-align: left;
+
+    &:hover,
+    &:focus {
+      background: transparent;
+      box-shadow: none;
+    }
+
+    &:focus-visible {
+      box-shadow: inset 0 0 0 2px var(--sh-border-focus);
+    }
+
+    .sh-item-glyph {
+      --sh-glyph-size: 16px;
+    }
+  }
+
+  .sh-token-quick-hud__inv-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sh-token-quick-hud__inv-qty {
+    flex: 0 0 auto;
+    color: var(--sh-text-dim);
+    font-family: $font-mono;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .sh-token-quick-hud__inv-held {
+    flex: 0 0 auto;
+    color: var(--sh-token-quick-hud-active-text);
+    font-size: 10px;
+  }
+
+  // Quick access pin: shown on the row under the pointer, always when on.
+  .sh-token-quick-hud__inv-pin {
+    display: inline-flex;
+    flex: 0 0 22px;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    min-width: 22px;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--sh-text-dim);
+    opacity: 0;
+
+    i {
+      font-size: 9px;
+    }
+
+    &:hover {
+      color: var(--sh-text);
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      box-shadow: inset 0 0 0 2px var(--sh-border-focus);
+      opacity: 1;
+    }
+
+    &.is-active {
+      color: var(--sh-token-quick-hud-active-text);
+      opacity: 1;
+    }
+  }
+
+  .sh-token-quick-hud__inv-row:hover .sh-token-quick-hud__inv-pin:not(.is-active) {
+    opacity: 0.7;
+  }
+
+  .sh-token-quick-hud__inventory-empty {
+    margin: 0;
+    padding: 8px;
+    color: var(--sh-text-muted);
+    font-size: 11px;
+    text-align: center;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
   .sh-token-quick-hud__empty-pill {
     display: inline-flex;
     align-items: center;
@@ -1305,16 +1747,20 @@
   }
 }
 
+// Narrower side panels; the tool buttons drop under the state switches (they wrap).
+@media (max-width: 1280px) {
+  #spaceholder-token-quick-hud,
+  .spaceholder.sh-token-quick-hud {
+    --sh-token-quick-hud-identity: 14rem;
+    --sh-token-quick-hud-inventory: 14rem;
+    --sh-token-quick-hud-portrait: 52px;
+  }
+}
+
 @media (max-width: 900px) {
   #spaceholder-token-quick-hud,
   .spaceholder.sh-token-quick-hud {
-    --sh-token-quick-hud-portrait: 64px;
-
     max-width: calc(100vw - 16px);
-
-    .sh-token-quick-hud__identity {
-      max-width: 13rem;
-    }
 
     .sh-token-quick-hud__attack {
       width: 6rem;
@@ -1322,10 +1768,6 @@
 
     .sh-token-quick-hud__attack-label {
       font-size: 11px;
-    }
-
-    .sh-token-quick-hud__health {
-      width: 7rem;
     }
 
     .sh-token-quick-hud__held-item {
@@ -1337,17 +1779,11 @@
 @media (max-width: 680px) {
   #spaceholder-token-quick-hud,
   .spaceholder.sh-token-quick-hud {
-    --sh-token-quick-hud-portrait: 56px;
+    --sh-token-quick-hud-identity: 11rem;
 
     .sh-token-quick-hud__dock {
       gap: 4px;
       padding: 5px;
-    }
-
-    .sh-token-quick-hud__identity {
-      max-width: 10.5rem;
-      gap: 6px;
-      padding-right: 4px;
     }
 
     .sh-token-quick-hud__title {
@@ -1356,11 +1792,6 @@
 
     .sh-token-quick-hud__attack {
       width: 5.5rem;
-    }
-
-    .sh-token-quick-hud__health {
-      width: 5.5rem;
-      padding: 6px;
     }
 
     .sh-token-quick-hud__health-track {
@@ -1402,6 +1833,8 @@
   #spaceholder-token-quick-hud,
   .spaceholder.sh-token-quick-hud {
     .sh-token-quick-hud__drawer-toggle > i,
+    .sh-token-quick-hud__fold i,
+    .sh-token-quick-hud__inventory-chevron,
     .sh-token-quick-hud__held-item,
     .sh-token-quick-hud__portrait,
     .sh-token-quick-hud__attack {

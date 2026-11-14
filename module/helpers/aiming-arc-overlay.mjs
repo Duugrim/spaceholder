@@ -1,7 +1,11 @@
 import { applyErgonomicsToArcs } from './weapon/weapon-model.mjs';
+import { ARC_STYLE, arcSegments, fadeSlices } from './aiming-arc-style.mjs';
+import { screenUnit } from '../canvas/tag-plate.mjs';
 
 const MODULE_NS = 'spaceholder';
 const OVERLAY_KEY = 'aimingArcOverlay';
+/** Under the effect strip and the name of the token (zIndex 0), above its frame while it is not hovered (−1). */
+const OVERLAY_Z_INDEX = -0.6;
 let _installed = false;
 const _forcedTokenKeys = new Set();
 /** tokenKey → normalized weapon ergonomics applied while force-shown. */
@@ -97,6 +101,7 @@ function _ensureOverlay(token) {
     const graphics = new PIXI.Graphics();
     container.addChild(graphics);
     container.graphics = graphics;
+    container.zIndex = OVERLAY_Z_INDEX;
     token.addChild(container);
     token[OVERLAY_KEY] = container;
   }
@@ -109,31 +114,17 @@ function _destroyOverlay(token) {
   if (token) token[OVERLAY_KEY] = null;
 }
 
-function _drawSide(graphics, startDeg, zones, radiusInner, radiusOuter, colors, alpha, sideLimitDeg, sign = 1) {
-  let cursor = startDeg;
-  const anticlockwise = sign < 0;
-  let remainingLimit = Math.max(0, Number(sideLimitDeg) || 0);
-  if (remainingLimit <= 0) return;
-  for (let i = 0; i < zones.length; i += 1) {
-    const zoneHalf = Number(zones[i] ?? 0);
-    if (!zoneHalf || zoneHalf <= 0) continue;
-    const visibleZone = Math.min(zoneHalf, remainingLimit);
-    if (visibleZone <= 0) break;
-    const next = cursor + (visibleZone * sign);
-    const color = Number(colors[i] ?? 0xffffff);
-    const innerStart = _degToRad(cursor);
-    const innerEnd = _degToRad(next);
-    graphics.beginFill(color, alpha);
-    graphics.moveTo(Math.cos(innerStart) * radiusInner, Math.sin(innerStart) * radiusInner);
-    graphics.arc(0, 0, radiusInner, innerStart, innerEnd, anticlockwise);
-    graphics.lineTo(Math.cos(innerEnd) * radiusOuter, Math.sin(innerEnd) * radiusOuter);
-    graphics.arc(0, 0, radiusOuter, innerEnd, innerStart, !anticlockwise);
-    graphics.closePath();
-    graphics.endFill();
-    cursor = next;
-    remainingLimit -= visibleZone;
-    if (remainingLimit <= 0) break;
-  }
+/** One annular sector, filled. Sectors that share an edge share its points exactly, so they leave no seam. */
+function _fillSector(graphics, fromDeg, toDeg, radiusInner, radiusOuter, color, alpha) {
+  const a0 = _degToRad(fromDeg);
+  const a1 = _degToRad(toDeg);
+  graphics.beginFill(color, alpha);
+  graphics.moveTo(Math.cos(a0) * radiusInner, Math.sin(a0) * radiusInner);
+  graphics.arc(0, 0, radiusInner, a0, a1, false);
+  graphics.lineTo(Math.cos(a1) * radiusOuter, Math.sin(a1) * radiusOuter);
+  graphics.arc(0, 0, radiusOuter, a1, a0, true);
+  graphics.closePath();
+  graphics.endFill();
 }
 
 function _renderOverlay(token) {
@@ -144,23 +135,32 @@ function _renderOverlay(token) {
 
   const cfg = CONFIG?.SPACEHOLDER?.aimingArc ?? {};
   const colors = Array.isArray(cfg.overlayColors) ? cfg.overlayColors : [0x9b59ff, 0x46d36a, 0xf0d04a, 0xf39c3d, 0xe05252];
-  const alpha = Math.min(1, Math.max(0, Number(cfg.overlayAlpha) || 0.36));
-  const thickness = Math.max(8, Number(cfg.overlayThicknessPx) || 44);
   const direction = Number(token.document?.getFlag(MODULE_NS, 'tokenpointerDirection') ?? 90);
   const forcedErgo = _forcedErgonomics.get(_tokenKey(token)) ?? null;
   const { zones, visiblePerSideDeg } = _normalizeHalfZones(token.actor, forcedErgo);
 
-  const radiusInner = Math.max(token.w, token.h);
-  const radiusOuter = radiusInner + thickness;
+  // The size is the size on screen: a band of the same width at the same distance from the token at any zoom
+  const unit = screenUnit();
+  const radiusInner = (Math.max(token.w, token.h) / 2) + (ARC_STYLE.GAP * unit);
+  const radiusOuter = radiusInner + (ARC_STYLE.THICKNESS * unit);
 
   container.x = token.w / 2;
   container.y = token.h / 2;
   container.angle = direction;
   container.visible = true;
 
-  // Local forward axis is +X. Draw both shoulders up/down around it.
-  _drawSide(g, 0, zones, radiusInner, radiusOuter, colors, alpha, visiblePerSideDeg, 1);
-  _drawSide(g, 0, zones, radiusInner, radiusOuter, colors, alpha, visiblePerSideDeg, -1);
+  // Local forward axis is +X. Both shoulders up/down around it, the zones edge to edge; the outermost zone of each
+  // shoulder (the red one) fades out into transparency.
+  for (const segment of arcSegments({ zones, visiblePerSideDeg })) {
+    const color = Number(colors[segment.zone] ?? 0xffffff);
+    if (segment.outer) {
+      for (const slice of fadeSlices(segment)) {
+        _fillSector(g, slice.from, slice.to, radiusInner, radiusOuter, color, ARC_STYLE.ALPHA * slice.alpha);
+      }
+    } else {
+      _fillSector(g, segment.from, segment.to, radiusInner, radiusOuter, color, ARC_STYLE.ALPHA);
+    }
+  }
 }
 
 export function clearAimingArcOverlays() {
@@ -171,7 +171,7 @@ export function clearAimingArcOverlays() {
 export function drawAimingArcOverlayForToken(token, hovered = token?.hover) {
   if (!token) return;
   const isCharacter = !!token.actor
-    && (token.actor.type === 'character' || token.actor.type === 'npc');
+    && token.actor.type === 'character';
   if (!isCharacter) {
     _destroyOverlay(token);
     return;
@@ -228,6 +228,15 @@ export function installAimingArcOverlayHooks() {
   _installed = true;
 
   Hooks.on('canvasReady', () => {
+    refreshAimingArcOverlays();
+  });
+
+  // The arcs are the size of the screen, not of the map: on a zoom they are drawn again
+  let lastZoom;
+  Hooks.on('canvasPan', (_canvas, position) => {
+    const zoom = position?.scale ?? canvas.stage.scale.x;
+    if (zoom === lastZoom) return;
+    lastZoom = zoom;
     refreshAimingArcOverlays();
   });
 

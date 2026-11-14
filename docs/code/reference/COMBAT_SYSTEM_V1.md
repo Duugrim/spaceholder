@@ -80,7 +80,7 @@ Spending AP on actions or movement **does not** start an official turn anymore. 
 
 - After `endTurn` (or round flush), if the new `currentSide` has **at least one** combatant with remaining starts, `combatState.turnPick` is set to `{ active: true, sideId, eligibleCombatantIds }` — including when there is only one eligible combatant (player still confirms via pick / overlay).
 - **GM** may pick any eligible combatant on the active side. **Players** may pick only a combatant whose token they **own** (`OWNER`). Requests go through the existing combat socket (`pickTurn`); the GM applies the result.
-- **Token overlay** (`module/helpers/combat/turn-pick-overlay.mjs`): on the **viewed scene only**, eligible tokens get a rotating segmented ring (segment count = remaining starts for that combatant; color from side). Click triggers `pickTurn` when allowed.
+- **Token overlay** (`module/helpers/combat/turn-pick-overlay.mjs`): on the **viewed scene only**, eligible tokens get a thin rotating segmented ring with a black rim and round ends: one segment per start of the round (`maxStarts`), the ones left in the colour of the side and the spent ones grey and nearly transparent (`turn-pick-ring.mjs` has the look, see `TOKEN_LOOK.md`); the ring lies under the token's effect strip and name. Hovering the ring (when the user may pick) brightens it; click triggers `pickTurn` when allowed.
 
 Off-turn actions are still logged into the action table under `turnStartIndex: 0` for that round (`data.offTurn: true` on the stored row payload) until an official pick increments `startedTurns` for that combatant.
 
@@ -89,8 +89,8 @@ Off-turn actions are still logged into the action table under `turnStartIndex: 0
 - `maxAP = floor(√(AGI × INT))` (100 for an average character; `getMaxApFromAbilities`)
 - the pool is the stored `system.actionPoints.value`; every spend goes through the transaction ledger (`spendAp`, rules in `helpers/actions/ap-pool.mjs`)
 - **in combat the pool is a hard limit**: an action that costs more AP than is left is refused with a warning (`SPACEHOLDER.ActionsSystem.Errors.NotEnoughAP`), nothing is charged and nothing happens. A weapon attack is checked as a whole before the first step (preparation + first shot); a burst / auto series stops at the first shot the pool cannot pay. The only exception is movement: the token has already moved, so it takes what is left (`AP_SHORTAGE.CLAMP`). «In combat» means the actor is a combatant of the started combat (`isActorInActiveCombat`)
-- **out of combat nothing is limited** and the same number is a counter of AP **spent since the last combat**: the stored value runs below zero, the HUD / sheet show `max − value` (`describeApCounter`). Max AP then only says how often personal-time effects apply (`spent × 10 / max` seconds)
-- the pool is refilled at every official turn start (`refreshApPool`, the remainder passes as personal time) and when the combat is deleted (`resetApPool`, no time passes: the counter starts again from zero spent)
+- **out of combat nothing is limited** and the same number is a counter of AP **spent since the last combat**: the stored value runs below zero, the HUD / sheet show `max − value` (`describeApCounter`) split into actions and movement: a completed move out of combat goes through `spendAp` like an action and its part is kept in `system.actionPoints.moved` (HUD `30 + 10`, sheet «Действие: 30 Движение: 10»). AP do not move personal time
+- the pool is refilled at every official turn start (`refreshApPool`) and when the combat is deleted (`resetApPool`: the counter starts again from zero spent)
 - going below zero in combat with a GM's consent or by a character trait is not done yet (card «Механика овердрафта»)
 - coordination adjustment (action speed):
   - for positive base cost: `max(1, round(baseCost / m))`, `m = 2·COR / (COR + 100)`

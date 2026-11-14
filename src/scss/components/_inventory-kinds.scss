@@ -1,0 +1,142 @@
+// Item kinds in inventory lists (sheet inventory tab, quick HUD inventory): the composed item glyph and the
+// kind filter strip. Markup: templates/partials/sh-item-glyph.hbs, sh-inventory-kind-strip.hbs;
+// logic: module/helpers/inventory-kinds.mjs.
+
+.spaceholder {
+  // One colour per kind (the row tints of the sheet inventory, lifted for text on a dark plate).
+  .sh-item-glyph--weapon {
+    --sh-kind-color: #e39a90;
+  }
+
+  .sh-item-glyph--armor {
+    --sh-kind-color: #8fc3d8;
+  }
+
+  .sh-item-glyph--ammo {
+    --sh-kind-color: #d6bb73;
+  }
+
+  .sh-item-glyph--container {
+    --sh-kind-color: #b4a8e8;
+  }
+
+  .sh-item-glyph--other,
+  .sh-item-glyph--actions,
+  .sh-item-glyph--modifiers,
+  .sh-item-glyph--all {
+    --sh-kind-color: var(--sh-text-muted);
+  }
+
+  // Main icon on a plate tinted by the kind; badges of the other functions sit on its corners.
+  .sh-item-glyph {
+    --sh-glyph-size: 18px;
+
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: var(--sh-glyph-size);
+    height: var(--sh-glyph-size);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--sh-kind-color) 16%, transparent);
+    color: var(--sh-kind-color);
+    font-size: calc(var(--sh-glyph-size) * 0.56);
+    line-height: 1;
+  }
+
+  .sh-item-glyph__badge {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--sh-glyph-size) * 0.56);
+    height: calc(var(--sh-glyph-size) * 0.56);
+    border-radius: 50%;
+    background: var(--sh-surface-1);
+    box-shadow: 0 0 0 1px var(--sh-surface-1);
+    color: var(--sh-kind-color);
+    font-size: calc(var(--sh-glyph-size) * 0.32);
+    line-height: 1;
+  }
+
+  .sh-item-glyph__badge--1 {
+    top: -3px;
+    bottom: auto;
+  }
+
+  // Kind filter: one segmented strip of icon buttons, the icon in its kind's colour; green only for «picked».
+  .sh-kind-strip {
+    display: flex;
+    flex: 0 0 auto;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--sh-border);
+    border-radius: 6px;
+    background: var(--sh-surface-2);
+  }
+
+  .sh-kind-strip__btn {
+    display: inline-flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    // Sheet forms give buttons a min-height of their own.
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--sh-kind-color);
+    cursor: var(--cursor-pointer, pointer);
+
+    + .sh-kind-strip__btn {
+      border-left: 1px solid var(--sh-border);
+    }
+
+    i {
+      font-size: 11px;
+      opacity: 0.6;
+      transition: opacity 140ms ease;
+    }
+
+    &:hover {
+      background: var(--sh-surface-3);
+
+      i {
+        opacity: 1;
+      }
+    }
+
+    &.is-active {
+      background: rgba(74, 110, 74, 0.35);
+      box-shadow: inset 0 -2px 0 rgba(74, 110, 74, 0.9);
+
+      i {
+        opacity: 1;
+      }
+    }
+
+    &.is-empty,
+    &:disabled {
+      background: transparent;
+      cursor: var(--cursor-default, default);
+
+      i {
+        opacity: 0.2;
+      }
+    }
+
+    &:focus-visible {
+      @include sh-focus-ring;
+      position: relative;
+      z-index: 1;
+    }
+  }
+}

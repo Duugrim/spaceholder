@@ -293,7 +293,7 @@
         "CritEffects": {
           "default": "By fire mode",
           "none": "Nothing",
-          "pickPart": "Pick the body part"
+          "pickPart": "Pick the group"
         },
         "Rpm": "RPM",
         "FireDelayHint": "Delay between shots in AP (10 AP = 1 s)",
@@ -382,6 +382,12 @@
         }
       },
       "BlockActions": {
+        "Blocked": {
+          "Full": "Fully loaded",
+          "NoMagazine": "No other magazines found in the inventory",
+          "NoAmmo": "No matching ammo found in the inventory",
+          "Bolt": "Nothing to chamber"
+        },
         "LoadOne": "Load 1",
         "LoadX": "Load {count}",
         "Reload": "Reload",
@@ -704,19 +710,14 @@
       "HeaderEditDialogTitle": "Edit character",
       "HeaderEditName": "Name",
       "HeaderEditNameHint": "Leave empty to keep the current name.",
+      "HeaderEditNameToToken": "Apply the name to the token too",
       "HeaderEditDisposition": "Disposition",
       "HeaderEditFaction": "Faction",
       "HeaderEditFactionNone": "No faction",
       "HeaderEditApply": "Apply",
       "AbilitiesEditButton": "Edit abilities",
       "AbilitiesEditDialogTitle": "Edit abilities",
-      "AbilitiesEditHint": "Base values before equipment modifiers.",
-      "HitboxEditButton": "Edit hitbox size",
-      "HitboxEditDialogTitle": "Hitbox size",
-      "HitboxEditHint": "100% is the token's size. Lower is harder to hit.",
-      "GravityEditButton": "Edit gravity",
-      "GravityEditDialogTitle": "Gravity",
-      "GravityEditHint": "1 = Earth, 0.38 = Mars. Height and species speed are set in the anatomy: Health tab, edit mode, the ruler button."
+      "AbilitiesEditHint": "Base values before equipment modifiers."
     },
     "Units": {
       "Kg": "kg",
@@ -764,10 +765,8 @@
       "TravelSpeedMs": "March speed, m/s",
       "TravelSpeedKmh": "March speed, km/h",
       "SpeedUnitToggle": "m/s ↔ km/h",
-      "Hitbox": "Hitbox size",
       "BodyHeight": "Height, m",
       "SpeciesSpeed": "Species speed, m/s",
-      "Gravity": "Gravity (γ)",
       "ApPerDistanceUnit": "AP per 1 distance",
       "Dexterity": "Dexterity",
       "ActionSpeed": "Action speed",
@@ -797,10 +796,8 @@
         "CombatSpeed": "Movement speed in combat.",
         "SprintSpeed": "Sprint speed.",
         "TravelSpeed": "Sustained march speed.",
-        "Hitbox": "Hitbox size: share of the token's size that projectiles can hit (100% = token size).",
         "BodyHeight": "Body height from the anatomy.",
         "SpeciesSpeed": "Combat speed of the species at AGI 100.",
-        "Gravity": "Gravity acting on the character (1 = Earth).",
         "Dexterity": "Dexterity: mean of AGI and COR.",
         "ActionSpeed": "Action cost bonus from coordination. Movement is not affected.",
         "Reaction": "Reaction: geometric mean of AGI and PER.",
@@ -849,6 +846,7 @@
       "OrganHp": "Organ HP",
       "Anatomy": {
         "ManageTitle": "Manage anatomy",
+        "TokenReadOnly": "Anatomy is edited on the actor's sheet, not the token's",
         "Current": "Current anatomy",
         "Select": "Load anatomy",
         "SystemGroup": "System",
@@ -875,6 +873,11 @@
     },
     "Settings": {
       "HitQuality": {
+        "Menu": {
+          "Name": "Hit zones",
+          "Label": "Configure",
+          "Hint": "Full hit zone, bullseye, energy at the edge of the hitbox."
+        },
         "FullZone": {
           "Name": "Full-hit zone (% of token width)",
           "Hint": "The central part of the target's hitbox that takes the shot at full energy. Outside it the energy falls evenly towards the edge."
@@ -895,6 +898,10 @@
       "ShotTrailFade": {
         "Name": "Shot trail lifetime (seconds)",
         "Hint": "How long a shot's trajectory stays on the canvas while it fades out. Applies only to your client."
+      },
+      "NameTagScale": {
+        "Name": "Token name tag size (%)",
+        "Hint": "Size of the name tag under a token on screen; it does not depend on the zoom of the map. 100% is the standard size. Applies only to your client."
       }
     },
     "Walls": {
@@ -961,13 +968,20 @@
       "TypeCritical": "Critical",
       "FaceFront": "Front",
       "FaceBack": "Back",
-      "Override": "Always this group when possible",
+      "Names": {
+        "legs": "Legs",
+        "arms": "Arms",
+        "senses": "Senses",
+        "vitals": "Vitals"
+      },
       "Root": "Anatomy root",
       "RootNote": "Losing the root, or any part, takes everything below it along the \"Parent\" links. Changing the root turns the chain of parents around up to the new root.",
       "RootDeleteBlocked": "The anatomy root cannot be deleted: make another part the root first (the Groups button).",
       "TreeBroken": "The \"Parent\" link tree is broken"
     },
     "HitQuality": {
+      "CritDialog": "Bullseye: where to land — {name}",
+      "CritDialogHint": "Close the window and the group is rolled.",
       "Crit": "crit",
       "Full": "full hit",
       "Glancing": "glancing"
@@ -976,16 +990,7 @@
       "Optional": "(optional)"
     },
     "Azimuth": {
-      "Unsupported": "The Azimuth module is active but does not match this version of the SpaceHolder system, so it is not connected (no map zones, no timeline buttons in the faction block). Update the system and the module together."
-    },
-    "HotbarFaction": {
-      "Faction": "Faction",
-      "NoFaction": "No faction",
-      "QuickActions": "Quick actions",
-      "Tools": {
-        "OpenJournalLog": "Journal update log",
-        "Placeholder": "Placeholder"
-      }
+      "Unsupported": "The Azimuth module is active but does not match this version of the SpaceHolder system, so it is not connected (no influence zones on the map). Update the system and the module together."
     },
     "TokenQuickHud": {
       "AriaLabel": "Quick access: {name}",
@@ -1007,8 +1012,6 @@
       "Attack": "Attack",
       "AttackCancel": "Cancel",
       "AttackCancelTooltip": "Cancel attack",
-      "AttackSelectOne": "Select one weapon",
-      "AttackMultiUnsupported": "Attacking with several items is not supported yet",
       "SelectedWeaponTools": "Weapon controls: {name}",
       "FireLine": "Fire line",
       "FireMode": "Fire mode",
@@ -1023,6 +1026,9 @@
       "PanToToken": "Center on token",
       "OpenSheet": "Open character sheet",
       "OpenTokenConfig": "Token settings",
+      "HitResistance": "Hit resistance",
+      "States": "States",
+      "StatusTooltip": "{name} ({value})",
       "Settings": {
         "HideActionsOfHeldItems": {
           "Name": "Hide actions of held items",
@@ -1031,7 +1037,10 @@
       },
       "SourceSelected": "Selected token",
       "SourceFallback": "Your character",
-      "SourceLastSelected": "Last selected"
+      "SourceLastSelected": "Last selected",
+      "Inventory": "Inventory",
+      "CollapsePanel": "Collapse",
+      "ExpandPanel": "Expand"
     },
     "ActionsSystem": {
       "UI": {
@@ -1041,8 +1050,10 @@
         "ActionPoints": "Action Points",
         "CurrentAP": "Current AP",
         "APHeaderLabel": "AP:",
-        "APSpentHeaderLabel": "Spent:",
-        "SpentAP": "AP spent since the last combat: {value} (max AP {max})",
+        "APActionsLabel": "Action:",
+        "APMovementLabel": "Movement:",
+        "SpentAP": "AP spent since the last combat",
+        "SpentAPSheet": "Not in combat: AP are counted for reference",
         "TurnStarts": "Turns per round",
         "TurnStartsTooltip": "Turn starts per round (each refills the AP pool).",
         "Faction": "Faction (UUID)",
@@ -1157,10 +1168,36 @@
       "ChatTitle": "Attack",
       "Summary": "Shots: {shots} · Hits: {hits}",
       "NoHits": "No hits",
-      "ShowShots": "Show shots",
       "ShotTitle": "Shot {n}",
       "ShotHits": "hits: {count}",
-      "ShowPenetration": "Penetration"
+      "MissShot": "Miss · shot {n}",
+      "Missed": "Missed",
+      "ShowMoreHits": "Show the rest of the hits",
+      "MoreHits": "{count} more",
+      "Hit": {
+        "Zone": {
+          "red": "Red zone",
+          "orange": "Orange zone",
+          "yellow": "Yellow zone",
+          "green": "Green zone",
+          "purple": "Purple zone"
+        },
+        "Aim": {
+          "crit": "Bullseye",
+          "full": "Full hit",
+          "ramp": "Glancing: {percent}% of the energy"
+        },
+        "Result": {
+          "blocked": "Nothing pierced",
+          "pierced": "Pierced, did not reach the body",
+          "wound": "Wound: {percent}% of the part's HP lost",
+          "woundUnknown": "Wound",
+          "disabled": "Part is out of action",
+          "destroyed": "Part destroyed",
+          "pending": "Damage awaits the GM",
+          "failed": "Damage was not applied"
+        }
+      }
     },
     "PenetrationView": {
       "Title": "Penetration: {projectile}",
@@ -1199,18 +1236,13 @@
       "Scale": "×{value}",
       "ScaleQuality": "{quality} ×{value}",
       "Tip": {
-        "Pass": "{projectile} pierces {layer}, energy {before} ({beforePct}%) → {after} ({afterPct}%)",
-        "PassPlain": "{projectile} pierces {layer}, energy {before} → {after}",
-        "Hold": "{layer} stops {projectile}, energy {before} ({beforePct}%) → 0",
-        "HoldPlain": "{layer} stops {projectile}, energy {before} → 0",
-        "TissuePass": "{projectile} goes through {layer}, energy {before} ({beforePct}%) → {after} ({afterPct}%)",
-        "TissuePassPlain": "{projectile} goes through {layer}, energy {before} → {after}",
-        "TissueHold": "{projectile} lodges in {layer}, energy {before} ({beforePct}%) → 0",
-        "TissueHoldPlain": "{projectile} lodges in {layer}, energy {before} → 0",
-        "TissueShell": "{layer}: the shell stops {projectile}, energy {before} ({beforePct}%) → 0",
-        "TissueShellPlain": "{layer}: the shell stops {projectile}, energy {before} → 0",
-        "Skip": "{projectile} does not touch {layer}: the layer is damaged",
-        "Gap": "{projectile} goes through a gap in the coverage: {layer} is missed (coverage {coverage}%)",
+        "Pass": "{layer}: pierced",
+        "Hold": "{layer}: stopped",
+        "TissuePass": "{layer}: through",
+        "TissueHold": "{layer}: lodged",
+        "TissueShell": "{layer}: the shell stopped it",
+        "Skip": "{layer}: not touched, the layer is damaged",
+        "Gap": "{layer}: missed, a gap in the cover (cover {coverage}%)",
         "WallOpaque": "{layer}: a wall without material stops the shot",
         "WallUnbounded": "{layer}: no far face, the shot is stopped",
         "LanesPass": "{layer}: all {total} projectiles pierce it",
@@ -1269,7 +1301,8 @@
       }
     },
     "ActionChatJournal": {
-      "Title": "Round {round} — Actions",
+      "Title": "Round {round}",
+      "SpentTotal": "Spent this turn",
       "GmLabel": "Action journal",
       "Undo": "Undo",
       "Undone": "Undone",
@@ -1351,7 +1384,27 @@
         "DropFailed": "Could not discard item.",
         "DropNoToken": "No token for this actor on the current scene.",
         "DropItemPilesDisabled": "Canvas item piles are disabled in world settings (item-piles-sh)."
-      }
+      },
+      "Kinds": {
+        "All": "All",
+        "Weapon": "Weapons",
+        "Armor": "Armor",
+        "Ammo": "Ammo",
+        "Container": "Containers",
+        "Other": "Other",
+        "Actions": "Actions",
+        "Modifiers": "Modifiers"
+      },
+      "KindFilter": "Item type",
+      "Search": "Search",
+      "NoMatch": "Nothing found",
+      "Density": {
+        "Label": "Row height",
+        "Compact": "Compact rows",
+        "Normal": "Large rows"
+      },
+      "Held": "In hands",
+      "QuickAccess": "Quick access"
     },
     "Injuries": {
       "Add": "Add injury",
@@ -1574,6 +1627,11 @@
     "TokenControls": {
       "AimingTool": {
         "Title": "Aiming Setup"
+      },
+      "HitPickerTool": {
+        "Title": "Choose where shots land",
+        "Dialog": "Where did it land: {name}",
+        "DialogHint": "Close the window and the part is rolled."
       },
       "AimingArcHoverTool": {
         "Title": "Show aiming arc",
@@ -2031,7 +2089,6 @@
   "TYPES": {
     "Actor": {
       "character": "Character",
-      "npc": "NPC",
       "loot": "Loot",
       "faction": "Faction"
     },

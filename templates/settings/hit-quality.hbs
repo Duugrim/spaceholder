@@ -1,0 +1,15 @@
+{{!-- The GM's zones of a hit. The root element of the application is the form. --}}
+<div class="standard-form">
+  {{#each fields as |f|}}
+    <div class="form-group">
+      <label for="sh-hit-quality-{{f.field}}">{{localize f.name}}</label>
+      <div class="form-fields">
+        <input id="sh-hit-quality-{{f.field}}" type="number" name="{{f.field}}" value="{{f.value}}" min="{{f.min}}" max="{{f.max}}" step="1" />
+      </div>
+      <p class="hint">{{localize f.hint}}</p>
+    </div>
+  {{/each}}
+  <footer class="form-footer">
+    <button type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> {{localize "SPACEHOLDER.Actions.Save"}}</button>
+  </footer>
+</div>

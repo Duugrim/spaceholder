@@ -1,14 +1,13 @@
 {
   "Actor": {
-    "types": ["character", "npc", "loot", "faction"],
+    "types": ["character", "loot", "faction"],
     "templates": {
       "base": {
         "anatomy": {
           "type": null,
           "bodyParts": {},
           "groups": [],
-          "rootRef": "",
-          "hitGroupOverride": ""
+          "rootRef": ""
         },
         "health": {
           "injuries": []
@@ -24,7 +23,8 @@
         }
       },
       "actionPoints": {
-        "value": 100
+        "value": 100,
+        "moved": 0
       },
       "speed": 1,
       "heightM": 1.75,
@@ -59,19 +59,6 @@
         "levels": {},
         "extras": []
       }
-    },
-    "npc": {
-      "templates": ["base"],
-      "abilities": {
-        "end": { "value": 100 },
-        "str": { "value": 100 },
-        "agi": { "value": 100 },
-        "cor": { "value": 100 },
-        "per": { "value": 100 },
-        "int": { "value": 100 },
-        "luc": { "value": 100 }
-      },
-      "cr": 0
     },
     "loot": {
       "templates": ["base"],

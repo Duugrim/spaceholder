@@ -69,6 +69,13 @@
       "path": "packs/sh-test-scenes",
       "type": "Adventure",
       "system": "spaceholder"
+    },
+    {
+      "name": "sh-scenes",
+      "label": "SpaceHolder Scenes",
+      "path": "packs/sh-scenes",
+      "type": "Adventure",
+      "system": "spaceholder"
     }
   ],
   "packFolders": [
@@ -80,6 +87,14 @@
         "sh-test-items",
         "sh-test-actors",
         "sh-test-scenes"
+      ]
+    },
+    {
+      "name": "Campaign",
+      "sorting": "m",
+      "color": "#b3703a",
+      "packs": [
+        "sh-scenes"
       ]
     }
   ],

@@ -309,7 +309,7 @@ export function makeCharacterSystem({
   gFaction = '', abilities = {},
 }) {
   return {
-    anatomy: { type: anatomyId, id: anatomyId, name: anatomyName, bodyParts: {}, groups, rootRef, hitGroupOverride: '' },
+    anatomy: { type: anatomyId, id: anatomyId, name: anatomyName, bodyParts: {}, groups, rootRef },
     ...(heightM ? { heightM } : {}),
     ...(speedMps ? { speedMps } : {}),
     health: { injuries: [], bodyParts, anatomyGrid },

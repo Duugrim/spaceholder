@@ -76,6 +76,7 @@ export async function beginCombatAction(actor, tokenDoc = null) {
  * @param {'action'|'attack'} [p.kind] journal row kind; `attack` carries the `attack` log of the aiming session
  * @param {object|null} [p.attack] attack log (see weapon/attack-log.mjs), for `kind: 'attack'`
  * @param {boolean} [p.undoable] whether the journal row offers undo
+ * @param {string|null} [p.icon] FontAwesome classes of the journal row (the action's own icon)
  */
 export async function logCombatAction({
   actor,
@@ -90,6 +91,7 @@ export async function logCombatAction({
   kind = 'action',
   attack = null,
   undoable = true,
+  icon = null,
 }) {
   const combat = activeCombat();
   const combatant = combatantHint || combatantForActor(actor, tokenDoc, combat);
@@ -139,6 +141,7 @@ export async function logCombatAction({
       kind,
       attack,
       undoable,
+      icon,
       isReaction,
       actorName: actor?.name || '',
       transactionId,

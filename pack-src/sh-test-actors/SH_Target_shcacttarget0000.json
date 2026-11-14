@@ -10,8 +10,7 @@
       "name": "Target Dummy",
       "bodyParts": {},
       "groups": [],
-      "rootRef": "chest#1",
-      "hitGroupOverride": ""
+      "rootRef": "chest#1"
     },
     "health": {
       "injuries": [],

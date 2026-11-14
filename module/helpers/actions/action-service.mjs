@@ -93,6 +93,7 @@ import {
   canLoadOne,
   canLoadX,
   canReloadBlock,
+  blockedAmmoActionReason,
   canBoltBlock,
   canEmptyBlock,
   canDetachMagazine,
@@ -111,7 +112,7 @@ import {
   getOrderedDirectChildItemIds,
   removeActorItemFromContainer,
 } from '../item-container.mjs';
-import { canAttackWithItem, switchWeaponMode, previewModeSwitchAp } from '../weapon/attack-chain.mjs';
+import { switchWeaponMode, previewModeSwitchAp } from '../weapon/attack-chain.mjs';
 import { findNearestPileDropPointWithinCells } from '../item-piles-sh/held-drop-resolve.mjs';
 
 async function _ensureAimingManager() {
@@ -260,7 +261,7 @@ async function _showItemInChat(item) {
   const escape = foundry.utils.escapeHTML;
   const qty = Math.max(1, Number(item.system?.quantity) || 1);
   const desc = String(item.system?.description ?? '').trim();
-  const safeDesc = desc ? await TextEditor.enrichHTML(desc, { async: true }) : '';
+  const safeDesc = desc ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(desc, { async: true }) : '';
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor: item.parent ?? null }),
     content: `
@@ -411,6 +412,7 @@ function _buildSystemFreeAction(ctx) {
           tokenDoc: runCtx.tokenDoc ?? null,
           actionId: SYSTEM_FREE_ACTION_ID,
           label: name,
+          icon: SYSTEM_FREE_ACTION_ICON,
           description,
           baseCost,
           cost,
@@ -1517,12 +1519,12 @@ function _buildWeaponModeActions(actor, item) {
 }
 
 /**
- * «Quick access» toggle: attack-capable items not in hands still get a HUD card.
+ * «Quick access» toggle: an item not in hands still gets a HUD card. The inventory lists (sheet, quick HUD)
+ * toggle the same flag with a pin button.
  * @param {Item} item
  * @returns {ActionDescriptor[]}
  */
 function _buildQuickAccessAction(item) {
-  if (!canAttackWithItem(item)) return [];
   const on = !!item.system?.quickAccess;
   return [{
     id: `item.${item.uuid}.quickAccess`,
@@ -1531,7 +1533,7 @@ function _buildQuickAccessAction(item) {
     label: _t(on ? 'SPACEHOLDER.ActionsSystem.QuickAccess.Remove' : 'SPACEHOLDER.ActionsSystem.QuickAccess.Add', { item: item.name }),
     menuGroup: _t(ITEM_STANDARD_GROUP_KEY),
     menuLabel: _t(on ? 'SPACEHOLDER.ActionsSystem.QuickAccess.RemoveShort' : 'SPACEHOLDER.ActionsSystem.QuickAccess.AddShort'),
-    icon: 'fa-solid fa-bolt',
+    icon: 'fa-solid fa-thumbtack',
     apCost: 0,
     showInQuickbar: false,
     interactMenuOnly: true,
@@ -1588,8 +1590,9 @@ function _collectWeaponAmmoActions(actor, item) {
 
 /**
  * Weapon actions worth a one-click HUD button: atomic ammo actions of the
- * active line (reload, load N) and a single-chamber bolt, only while they are
- * actionable. Submenu actions (load…, detach…, empty) stay in the item menu.
+ * active line (reload, load N) and a single-chamber bolt. They are there as long
+ * as the weapon has them; one that cannot be used now is disabled and says why.
+ * Submenu actions (load…, detach…, empty) stay in the item menu.
  * @param {Actor} actor
  * @param {Item} item
  * @param {ActionContext} ctx
@@ -1601,8 +1604,7 @@ export function collectWeaponQuickActions(actor, item, ctx) {
   return _collectWeaponAmmoActions(actor, item).filter((a) => {
     if (!a.hudQuick || a.submenuKind) return false;
     if (a.lineId && activeLineId && a.lineId !== activeLineId) return false;
-    if (typeof a.visible === 'function' && !a.visible(ctx)) return false;
-    return typeof a.enabled === 'function' ? !!a.enabled(ctx) : true;
+    return a.hudApplies !== false;
   });
 }
 
@@ -1956,6 +1958,7 @@ function _buildWeaponBoltActions(actor, item) {
         getAmmoBlock(getWeaponData(item), only.lineId, only.blockId) ?? only.block,
         actor,
       ),
+      disabledReason: () => _t('SPACEHOLDER.WeaponV3.BlockActions.Blocked.Bolt'),
       run: async () => {
         const w = getWeaponData(item);
         const b = getAmmoBlock(w, only.lineId, only.blockId);
@@ -2110,8 +2113,11 @@ function _buildWeaponBlockActions(actor, item, line, block, opts = {}) {
       hudQuick: true,
       lineId: line.id,
       blockPrefix: prefix,
+      // An external magazine is only ever swapped: rounds do not go into the weapon itself.
+      hudApplies: block.type !== AMMO_BLOCK_TYPES.EXTERNAL_MAGAZINE || apKey === 'reload',
       visible: () => canFn(),
       enabled: () => canFn(),
+      disabledReason: () => _t(`SPACEHOLDER.WeaponV3.BlockActions.Blocked.${blockedAmmoActionReason(actor, block)}`),
       run: runFn,
     });
   };
@@ -2374,6 +2380,7 @@ export async function executeActorAction(actor, action, partialCtx = {}) {
     tokenDoc: ctx.tokenDoc ?? null,
     actionId: action.id,
     label: action.label,
+    icon: action.icon ?? null,
     description: String(action.description || "").trim(),
     baseCost,
     cost,

@@ -21,15 +21,14 @@ import path from 'node:path';
 import {
   ROOT, SCENE_CORE_VERSION, buildCharacter, makePrototypeToken, makeStats, stableId, writeJson,
 } from './lib/sh-actor-builder.mjs';
+import {
+  GRID, LEVEL_ID, SENSE, folderDoc, levelDoc, sceneDoc, wallDoc, wipe, writeAdventure,
+} from './lib/sh-scene-builder.mjs';
 
 const OUT_DIR = path.join(ROOT, 'pack-src', 'sh-test-scenes');
 const ASSET_DIR = path.join(ROOT, 'assets', 'scenes');
 const CREATED_TIME = 1782902000000;
 
-const GRID = 100; // px per cell; the system grid is 1 m
-const LEVEL_ID = 'defaultLevel0000'; // BaseScene.metadata.defaultLevelId
-const SENSE = { NONE: 0, LIMITED: 10, NORMAL: 20 };
-const DOOR = { NONE: 0, DOOR: 1 };
 const DISPOSITION = { HOSTILE: -1, NEUTRAL: 0, FRIENDLY: 1 };
 
 const sceneStats = (extra = 0) => makeStats(CREATED_TIME, extra, SCENE_CORE_VERSION);
@@ -80,24 +79,15 @@ const BAR_WALLS = [
   [4, 5, 13, 5, 'counter'], [13, 3, 13, 5, 'counter'],
 ];
 
-function wallDoc([x1, y1, x2, y2, kind], index) {
-  const see = kind === 'window' || kind === 'counter';
-  const isDoor = kind === 'door' || kind === 'heavyDoor';
-  const flag = { window: WALL.glass, counter: WALL.counter }[kind] ?? WALL[kind];
-  return {
-    _id: stableId(`${BAR.slug}:wall:${index}`),
+function barWall([x1, y1, x2, y2, kind], index) {
+  return wallDoc({
+    id: stableId(`${BAR.slug}:wall:${index}`),
     c: [x1 * GRID, y1 * GRID, x2 * GRID, y2 * GRID],
-    levels: [],
-    light: see ? SENSE.NONE : SENSE.NORMAL,
-    move: SENSE.NORMAL,
-    sight: see ? SENSE.NONE : SENSE.NORMAL,
-    sound: kind === 'counter' ? SENSE.NONE : (see ? SENSE.LIMITED : SENSE.NORMAL),
-    dir: 0,
-    door: isDoor ? DOOR.DOOR : DOOR.NONE,
-    ds: 0,
-    threshold: { light: null, sight: null, sound: null, attenuation: false },
-    flags: { spaceholder: { wall: { ...flag } } },
-  };
+    see: kind === 'window' || kind === 'counter',
+    sound: kind === 'counter' ? SENSE.NONE : undefined,
+    door: kind === 'door' || kind === 'heavyDoor',
+    shot: { window: WALL.glass, counter: WALL.counter }[kind] ?? WALL[kind],
+  });
 }
 
 /* ---- sides ------------------------------------------------------- */
@@ -345,11 +335,8 @@ function barBackdropSvg() {
 
 /* ---- documents --------------------------------------------------- */
 
-function folderDoc(key, name, type, parent = null, color = null, sort = 0) {
-  return {
-    _id: stableId(`${BAR.slug}:folder:${key}`),
-    name, type, folder: parent, description: '', sorting: 'm', sort, color, flags: {}, _stats: sceneStats(),
-  };
+function barFolder(key, name, type, parent = null, color = null, sort = 0) {
+  return folderDoc(stableId(`${BAR.slug}:folder:${key}`), name, type, { parent, color, sort, stats: sceneStats() });
 }
 
 function factionDoc(sideKey, folder, sort) {
@@ -394,11 +381,11 @@ const CHECKLIST_HTML = [
 ].join('');
 
 function buildBarAdventure() {
-  const actorRoot = folderDoc('actors', BAR.name, 'Actor', null, '#6e8fb3', 0);
-  const sideFolders = Object.fromEntries(Object.entries(SIDES).map(([key, side], i) => [key, folderDoc(`actors:${key}`, side.name, 'Actor', actorRoot._id, side.color, (i + 1) * 1000)]));
-  const factionFolder = folderDoc('actors:factions', 'Фракции', 'Actor', actorRoot._id, null, 9000);
-  const sceneFolder = folderDoc('scenes', 'Тестовые сцены', 'Scene', null, '#6e8fb3', 0);
-  const journalFolder = folderDoc('journal', 'Тестовые сцены', 'JournalEntry', null, '#6e8fb3', 0);
+  const actorRoot = barFolder('actors', BAR.name, 'Actor', null, '#6e8fb3', 0);
+  const sideFolders = Object.fromEntries(Object.entries(SIDES).map(([key, side], i) => [key, barFolder(`actors:${key}`, side.name, 'Actor', actorRoot._id, side.color, (i + 1) * 1000)]));
+  const factionFolder = barFolder('actors:factions', 'Фракции', 'Actor', actorRoot._id, null, 9000);
+  const sceneFolder = barFolder('scenes', 'Тестовые сцены', 'Scene', null, '#6e8fb3', 0);
+  const journalFolder = barFolder('journal', 'Тестовые сцены', 'JournalEntry', null, '#6e8fb3', 0);
 
   const factions = Object.keys(SIDES).map((key, i) => factionDoc(key, factionFolder._id, (i + 1) * 1000));
   const factionUuid = Object.fromEntries(Object.keys(SIDES).map((key, i) => [key, `Actor.${factions[i]._id}`]));
@@ -470,37 +457,13 @@ function buildBarAdventure() {
     flags: { spaceholder: { tokenpointerDirection: facingTowards(spec.cell, spec.look) } },
   }));
 
-  const scene = {
-    _id: stableId(`${BAR.slug}:scene`),
+  const scene = sceneDoc({
+    id: stableId(`${BAR.slug}:scene`),
     name: BAR.name,
-    active: false,
-    navigation: true,
-    navOrder: 0,
-    navName: '',
-    thumb: null,
-    width: BAR.width * GRID,
-    height: BAR.height * GRID,
-    padding: 0,
-    shiftX: 0,
-    shiftY: 0,
-    initialLevel: LEVEL_ID,
-    grid: { type: 1, size: GRID, style: 'solidLines', thickness: 1, color: '#000000', alpha: 0.12, distance: 1, units: 'm' },
-    tokenVision: false,
-    fog: { mode: 0 },
-    environment: { darknessLevel: 0, globalLight: { enabled: true } },
-    levels: [{
-      _id: LEVEL_ID,
-      name: 'Первый этаж',
-      elevation: { bottom: null, top: null },
-      background: { color: '#55524c', src: BAR.background, tint: '#ffffff', alphaThreshold: 0.75 },
-      foreground: { src: null, tint: '#ffffff', alphaThreshold: 0.75 },
-      fog: { src: null, tint: '#ffffff' },
-      textures: { anchorX: 0.5, anchorY: 0.5, offsetX: 0, offsetY: 0, fit: 'fill', scaleX: 1, scaleY: 1, rotation: 0 },
-      visibility: { levels: [] },
-      sort: 0,
-      flags: {},
-    }],
-    walls: BAR_WALLS.map(wallDoc),
+    width: BAR.width,
+    height: BAR.height,
+    levels: [levelDoc({ name: 'Первый этаж', background: BAR.background })],
+    walls: BAR_WALLS.map(barWall),
     tokens,
     notes: [{
       _id: stableId(`${BAR.slug}:note:checklist`),
@@ -517,16 +480,11 @@ function buildBarAdventure() {
       textColor: '#ffffff',
       flags: {},
     }],
-    drawings: [], lights: [], sounds: [], regions: [], tiles: [],
     journal: journalId,
     journalEntryPage: pageId,
-    weather: '',
     folder: sceneFolder._id,
-    sort: 0,
-    ownership: { default: 0 },
-    flags: {},
-    _stats: sceneStats(),
-  };
+    stats: sceneStats(),
+  });
 
   const adventureId = stableId(`${BAR.slug}:adventure`);
   const adventure = {
@@ -550,36 +508,13 @@ function buildBarAdventure() {
   return { adventure, docs };
 }
 
-/* ---- write -------------------------------------------------------- */
-
-function safeName(s) {
-  return String(s).replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '');
-}
-
-function wipe(dir) {
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
-}
-
-function writeAdventure({ adventure, docs }, slug) {
-  const ADVENTURE_COLLECTIONS = ['actors', 'cards', 'combats', 'folders', 'items', 'journal', 'playlists', 'scenes', 'tables', 'macros'];
-  for (const collection of ADVENTURE_COLLECTIONS) {
-    adventure[collection] = (docs[collection] ?? []).map((doc) => {
-      const rel = `${slug}/${collection}/${safeName(doc.name)}_${doc._id}.json`;
-      writeJson(path.join(OUT_DIR, rel), doc);
-      return rel;
-    });
-  }
-  writeJson(path.join(OUT_DIR, `SH_Adventure_${slug}_${adventure._id}.json`), adventure);
-}
-
 function main() {
   console.log('generating test scenes…');
   wipe(OUT_DIR);
   fs.mkdirSync(ASSET_DIR, { recursive: true });
   fs.writeFileSync(path.join(ASSET_DIR, `${BAR.slug}.svg`), barBackdropSvg(), 'utf8');
   const bar = buildBarAdventure();
-  writeAdventure(bar, BAR.slug);
+  writeAdventure(OUT_DIR, bar, BAR.slug);
   console.log(`done: ${BAR.name} — actors ${bar.docs.actors.length}, walls ${bar.docs.scenes[0].walls.length}, tokens ${bar.docs.scenes[0].tokens.length}`);
 }
 

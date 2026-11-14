@@ -1,0 +1,19 @@
+{{!-- Kind filter of an inventory list: one segmented strip of icon buttons («all» + every kind).
+  Context: kinds — `buildKindFilterStrip()` from inventory-kinds.mjs; action — data-action of the buttons;
+  label — aria label of the group; scope — optional data-focus-scope. --}}
+<div class="sh-kind-strip" role="group" aria-label="{{label}}">
+  {{#each kinds as |k|}}
+    <button
+      type="button"
+      class="sh-kind-strip__btn sh-item-glyph--{{k.id}} {{#if k.active}}is-active{{/if}} {{#if k.empty}}is-empty{{/if}}"
+      data-action="{{../action}}"
+      data-kind="{{k.id}}"
+      data-count="{{k.count}}"
+      {{#if ../scope}}data-focus-scope="{{../scope}}"{{/if}}
+      data-tooltip="{{k.label}}"
+      aria-label="{{k.label}}"
+      aria-pressed="{{#if k.active}}true{{else}}false{{/if}}"
+      {{#if k.empty}}disabled{{/if}}
+    ><i class="{{k.icon}}" aria-hidden="true"></i></button>
+  {{/each}}
+</div>

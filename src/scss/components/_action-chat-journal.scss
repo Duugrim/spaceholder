@@ -1,201 +1,233 @@
-/* Chat: compact per-turn action journal */
+/* Chat: the action journal of a combat round.
+ *
+ * One dense block: a head (whose turn, which round, what it cost) and rows fused by hairlines. Every row is
+ * `[icon + text] [tools] [AP]`; the AP column is one plate down the right edge, nested rows included, so the
+ * numbers read as a column. The icon and the left edge carry the type of the row (`--tone`).
+ */
+
+$sh-journal-cost-width: 38px;
+$sh-journal-line: rgba(255, 255, 255, 0.07);
+$sh-journal-icon: 18px;
+// Where the text of a row starts: the left padding, the icon and the gap after it.
+$sh-journal-text-inset: 35px;
+
+@keyframes sh-journal-pearl {
+  from { background-position: 0% 50%; }
+  to { background-position: 300% 50%; }
+}
+
+@keyframes sh-journal-shimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* The journal stands in for the message's own header (the speaker and the time): hide that one. */
+body.game :is(#chat, #chat-notifications, #chat-popout) .chat-message:has(.spaceholder-action-journal--round) .message-header {
+  display: none;
+}
+
 .message-content .spaceholder-action-journal {
   margin: 0 0 0 -28px;
   width: calc(100% + 28px);
   max-width: none;
   padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  overflow: visible;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: $sh-radius-md;
+  background: rgba(255, 255, 255, 0.025);
+  overflow: hidden;
   box-sizing: border-box;
 }
 
-.spaceholder-action-journal__title {
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  margin: 0 0 3px;
-  padding: 0 1px;
-  opacity: 0.9;
+/* ---- Head --------------------------------------------------------------------------------------- */
+
+.spaceholder-action-journal__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  background: rgba(0, 0, 0, 0.3);
+  border-bottom: 1px solid $sh-journal-line;
 }
 
-.spaceholder-action-journal__list {
+.spaceholder-action-journal__head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+  padding: 4px 10px;
+}
+
+.spaceholder-action-journal__head-who {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: $sh-text;
+  overflow-wrap: break-word;
+}
+
+.spaceholder-action-journal__head-round {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: $sh-text-dim;
+}
+
+.spaceholder-action-journal__head-total {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: $sh-journal-cost-width;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-left: 1px solid $sh-journal-line;
+  background: rgba(0, 0, 0, 0.22);
+  font-family: #{$font-secondary};
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+/* ---- Rows --------------------------------------------------------------------------------------- */
+
+.spaceholder-action-journal__list,
+.spaceholder-action-journal__movegroup-segments,
+.spaceholder-action-journal__movegroup-react-flat,
+.spaceholder-action-journal__sublist {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  overflow: visible;
 }
 
-/* One line per entry; description opens on second row only when toggled */
+/* A row: main (icon + text), tools, AP; a description or a body opens under them. */
 .spaceholder-action-journal__row {
+  --tone: rgb(230, 200, 120);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 40px;
+  grid-template-columns: minmax(0, 1fr) auto $sh-journal-cost-width;
   grid-template-areas:
     "main tools cost"
     "desc desc desc";
-  gap: 0 6px;
-  align-items: center;
+  align-items: stretch;
+  position: relative;
   min-height: 0;
-  padding: 2px 7px 2px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: $sh-radius-md;
-  background: rgba(255, 255, 255, 0.035);
-  box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.07);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid $sh-journal-line;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--tone);
   box-sizing: border-box;
   overflow: hidden;
-  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  transition: background 0.12s ease;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.065);
-    border-color: rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.035);
   }
 }
 
-/* Type-tinted icons + matching coloured left edge */
-.spaceholder-action-journal__row--action .spaceholder-action-journal__kind {
-  color: rgba(230, 200, 120, 0.92);
-}
-.spaceholder-action-journal__row--action {
-  box-shadow: inset 3px 0 0 rgba(230, 200, 120, 0.6);
-}
-.spaceholder-action-journal__row--move .spaceholder-action-journal__kind {
-  color: rgba(150, 200, 230, 0.95);
-}
-.spaceholder-action-journal__row--move {
-  box-shadow: inset 3px 0 0 rgba(150, 200, 230, 0.6);
-}
-.spaceholder-action-journal__row--system .spaceholder-action-journal__kind {
-  color: rgba(150, 210, 160, 0.95);
-}
-.spaceholder-action-journal__row--system {
-  box-shadow: inset 3px 0 0 rgba(150, 210, 160, 0.55);
+.spaceholder-action-journal__list > .spaceholder-action-journal__row:first-child {
+  border-top: 0;
 }
 
-.spaceholder-action-journal__row--reaction {
-  position: relative;
-  border-color: rgba(196, 153, 231, 0.28);
-  box-shadow: inset 3px 0 0 rgba(196, 153, 231, 0.55);
+/* The type of a row: its colour tints the icon and the left edge. */
+.spaceholder-action-journal__row--action { --tone: rgb(230, 200, 120); }
+.spaceholder-action-journal__row--move { --tone: rgb(150, 200, 230); }
+.spaceholder-action-journal__row--system { --tone: rgb(150, 210, 160); }
+.spaceholder-action-journal__row--attack { --tone: rgb(235, 120, 100); }
+.spaceholder-action-journal__row--reaction { --tone: rgb(196, 153, 231); }
 
-  .spaceholder-action-journal__main {
-    padding-left: 26px;
-    box-sizing: border-box;
-  }
-
-  .spaceholder-action-journal__desc {
-    padding-left: 26px;
-    box-sizing: border-box;
-  }
-
-  .spaceholder-action-journal__tools {
-    position: relative;
-    z-index: 2;
-  }
-}
-.spaceholder-action-journal__row--cascade-preview { outline: 1px dashed rgba(210, 180, 245, 0.75); outline-offset: 1px; }
-
-.spaceholder-action-journal__reaction-gutter {
-  position: absolute;
-  left: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 1;
+.spaceholder-action-journal__main {
+  grid-area: main;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  pointer-events: none;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  padding: 4px 4px 4px 10px;
 }
 
-.spaceholder-action-journal__reaction-token {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
-  flex-shrink: 0;
-}
-
-.spaceholder-action-journal__reaction-token-fallback {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.88);
-  background: rgba(130, 95, 165, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
-}
-
-.spaceholder-action-journal__main { grid-area: main; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .spaceholder-action-journal__kind {
-  width: 16px;
-  text-align: center;
-  font-size: 13px;
-  opacity: 0.88;
-  flex-shrink: 0;
+  flex: 0 0 $sh-journal-icon;
+  width: $sh-journal-icon;
+  height: $sh-journal-icon;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  font-size: 10px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
 }
+
+/* Names wrap instead of being cut: what was done is the point of the line. */
 .spaceholder-action-journal__text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
+  padding-top: 1px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
+  overflow-wrap: break-word;
 }
+
+/* Whose action a reaction is. */
+.spaceholder-action-journal__who {
+  font-weight: 500;
+  color: $sh-text-dim;
+
+  &::after {
+    content: "·";
+    margin: 0 5px;
+    opacity: 0.6;
+  }
+}
+
+/* The AP column: one plate down the right edge, empty for a free row so the column stays whole. */
 .spaceholder-action-journal__cost {
   grid-area: cost;
   align-self: stretch;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  margin-right: -7px;
-  padding: 0 6px;
-  text-align: center;
+  padding: 0 4px;
   box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.22);
+  border-left: 1px solid $sh-journal-line;
+  text-align: center;
 }
-.spaceholder-action-journal__cost:not(:empty) {
-  background: rgba(0, 0, 0, 0.28);
-  border-left: 1px solid rgba(255, 255, 255, 0.07);
-}
+
 .spaceholder-action-journal__ap-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  padding: 0;
-  border-radius: 0;
-  font-size: 14px;
+  font-family: #{$font-secondary};
+  font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  font-family: #{$font-secondary};
   color: rgba(255, 255, 255, 0.92);
-  background: transparent;
-  border: 0;
-  box-shadow: none;
 }
-.spaceholder-action-journal__tools { grid-area: tools; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; flex-shrink: 0; }
 
+.spaceholder-action-journal__tools {
+  grid-area: tools;
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 3px 5px 3px 0;
+  flex-shrink: 0;
+}
+
+/* Description: opens under the row when toggled. */
 .spaceholder-action-journal__desc {
   grid-area: desc;
-  margin: 2px 0 0 0;
-  padding: 3px 6px;
+  margin: 0;
+  padding: 4px 8px 6px $sh-journal-text-inset;
   border: 0;
-  border-radius: 2px;
-  background: rgba(0, 0, 0, 0.22);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.2);
   font-size: 12px;
   line-height: 1.35;
+  color: $sh-text-muted;
   white-space: pre-wrap;
 }
 .spaceholder-action-journal__desc:not([data-collapsed="0"]) {
@@ -205,131 +237,190 @@
   display: block !important;
 }
 
-.spaceholder-action-journal__row--undone { opacity: 0.72; }
-.spaceholder-action-journal__row--undone .spaceholder-action-journal__text { text-decoration: line-through; }
-
-body.game #chat .chat-message .message-content .spaceholder-action-journal__undo,
-body.game #chat-notifications .chat-message .message-content .spaceholder-action-journal__undo,
-body.game #chat-popout .chat-message .message-content .spaceholder-action-journal__undo,
-body.game #chat .chat-message .message-content .spaceholder-action-journal__toggle,
-body.game #chat-notifications .chat-message .message-content .spaceholder-action-journal__toggle,
-body.game #chat-popout .chat-message .message-content .spaceholder-action-journal__toggle {
-  color: #f2f2f2;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 50%;
-  box-sizing: border-box;
-  flex-shrink: 0;
-  aspect-ratio: 1 / 1;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  width: 20px;
-  height: 20px;
-  min-height: 20px;
-  min-width: 20px;
-  padding: 0;
-  margin: 0;
+/* Undone: the row is dimmed and marked with a glyph; the text is still readable. */
+.spaceholder-action-journal__row--undone {
+  > .spaceholder-action-journal__main,
+  > .spaceholder-action-journal__cost {
+    opacity: 0.45;
+  }
+}
+.spaceholder-action-journal__undone {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-}
-
-body.game #chat .chat-message .message-content .spaceholder-action-journal__undo:hover,
-body.game #chat-notifications .chat-message .message-content .spaceholder-action-journal__undo:hover,
-body.game #chat-popout .chat-message .message-content .spaceholder-action-journal__undo:hover,
-body.game #chat .chat-message .message-content .spaceholder-action-journal__toggle:hover,
-body.game #chat-notifications .chat-message .message-content .spaceholder-action-journal__toggle:hover,
-body.game #chat-popout .chat-message .message-content .spaceholder-action-journal__toggle:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.36);
-}
-
-.spaceholder-action-journal__toggle[aria-expanded="true"] {
-  background: rgba(145, 168, 215, 0.34);
-  border-color: rgba(180, 205, 245, 0.45);
-}
-
-.spaceholder-action-journal__toggle i,
-.spaceholder-action-journal__undo i {
+  width: 20px;
+  height: 20px;
   font-size: 11px;
-  line-height: 1;
+  color: rgba(255, 255, 255, 0.5);
 }
 
-.spaceholder-action-journal__undone { font-size: 11px; opacity: 0.78; white-space: nowrap; }
+/* ---- Reactions ---------------------------------------------------------------------------------- */
 
-/* Move group: several main-turn moves in one chat row */
+.spaceholder-action-journal__row--reaction {
+  background: rgba(196, 153, 231, 0.06);
+
+  > .spaceholder-action-journal__main,
+  > .spaceholder-action-journal__desc {
+    padding-left: $sh-journal-text-inset;
+  }
+
+  > .spaceholder-action-journal__main {
+    padding-left: 36px;
+  }
+}
+
+.spaceholder-action-journal__reaction-gutter {
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+
+.spaceholder-action-journal__reaction-token,
+.spaceholder-action-journal__reaction-token-fallback {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.spaceholder-action-journal__reaction-token {
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+}
+
+.spaceholder-action-journal__reaction-token-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(130, 95, 165, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+}
+
+.spaceholder-action-journal__row--cascade-preview {
+  outline: 1px dashed rgba(210, 180, 245, 0.8);
+  outline-offset: -2px;
+}
+
+/* ---- Tool buttons: quiet at rest, clear on hover ------------------------------------------------ */
+
+body.game :is(#chat, #chat-notifications, #chat-popout) .chat-message .message-content {
+  .spaceholder-action-journal__undo,
+  .spaceholder-action-journal__toggle {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+    min-height: 20px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+
+    &:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.16);
+    }
+  }
+
+  .spaceholder-action-journal__toggle[aria-expanded="true"] {
+    color: #dbe7ff;
+    background: rgba(145, 168, 215, 0.3);
+  }
+
+  .spaceholder-action-journal__toggle i,
+  .spaceholder-action-journal__undo i {
+    font-size: 11px;
+    line-height: 1;
+  }
+
+  /* "N more": the rest of a long list of hits; it goes away once they are open. */
+  .spaceholder-action-journal__more {
+    align-self: flex-start;
+    margin: 2px 0 0;
+    padding: 1px 8px;
+    min-height: 0;
+    height: auto;
+    border: 0;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.07);
+    color: $sh-text-muted;
+    font-size: 11px;
+    line-height: 1.4;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    &[aria-expanded="true"] {
+      display: none;
+    }
+  }
+}
+
+/* ---- Move group --------------------------------------------------------------------------------- */
+
 .spaceholder-action-journal__row--movegroup,
 .spaceholder-action-journal__movegroup {
-  grid-template-columns: minmax(0, 1fr) auto 40px;
   grid-template-areas:
     "main tools cost"
     "body body body";
 }
 
-.spaceholder-action-journal__movegroup .spaceholder-action-journal__main {
-  grid-area: main;
-}
-
-.spaceholder-action-journal__movegroup .spaceholder-action-journal__cost {
-  grid-area: cost;
-}
-
-.spaceholder-action-journal__movegroup .spaceholder-action-journal__tools {
-  grid-area: tools;
-}
-
 .spaceholder-action-journal__movegroup-body {
   grid-area: body;
-  margin: 2px 0 0 0;
-  padding: 0;
   min-width: 0;
-  overflow: visible;
-}
-
-.spaceholder-action-journal__movegroup-segments {
-  list-style: none;
   margin: 0;
-  padding: 0 0 0 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: visible;
-}
-
-.spaceholder-action-journal__movegroup-react-flat {
-  list-style: none;
-  margin: 2px 0 0 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: visible;
+  background: rgba(0, 0, 0, 0.14);
 }
 
+.spaceholder-action-journal__movegroup-body:empty {
+  display: none;
+}
+
+/* Rows inside another row: same columns (the AP column keeps its place), the text steps in. */
 .spaceholder-action-journal__row--nested {
-  padding: 1px 7px 1px 9px;
+  > .spaceholder-action-journal__main {
+    padding-left: $sh-journal-text-inset;
+  }
+
+  > .spaceholder-action-journal__main .spaceholder-action-journal__text {
+    font-size: 12.5px;
+  }
 }
 
-.spaceholder-action-journal__row--nested .spaceholder-action-journal__cost {
-  margin-right: -7px;
+.spaceholder-action-journal__row--nested.spaceholder-action-journal__row--reaction > .spaceholder-action-journal__main {
+  padding-left: 46px;
 }
 
-.spaceholder-action-journal__row--nested .spaceholder-action-journal__text {
-  font-size: 13px;
-  font-weight: 600;
+.spaceholder-action-journal__row--nested .spaceholder-action-journal__reaction-gutter {
+  left: 18px;
 }
 
-.spaceholder-action-journal__row--nested .spaceholder-action-journal__kind {
-  width: 16px;
-  font-size: 13px;
-}
-
-/* One leg inside an expanded move group (no meta row) */
+/* One leg inside an expanded move group */
 .spaceholder-action-journal__row--move-segment {
-  grid-template-columns: minmax(0, 1fr) auto 40px;
   grid-template-areas:
     "main tools cost"
     "desc desc desc"
@@ -337,55 +428,43 @@ body.game #chat-popout .chat-message .message-content .spaceholder-action-journa
 }
 
 .spaceholder-action-journal__sublist {
-  list-style: none;
-  margin: 1px 0 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   grid-area: sub;
-  overflow: visible;
 }
 
-body.game #chat .chat-message .message-content .spaceholder-action-journal__toggle--chevron,
-body.game #chat-notifications .chat-message .message-content .spaceholder-action-journal__toggle--chevron,
-body.game #chat-popout .chat-message .message-content .spaceholder-action-journal__toggle--chevron {
-  width: 20px;
-  min-width: 20px;
-}
+/* ---- Attack ------------------------------------------------------------------------------------- */
 
-/* Attack: everything shot until aiming was left, as one row. Collapsed it shows the summary (the targets
-   hit); the shots and the exact hits open in panels (DOM only, `sh-journal-toggle-panel`). */
+/* Everything shot until aiming was left, as one row. Nothing unfolds: under the summary stand the rows of the
+   hits, and a row opens the penetration view of its shot. */
 .spaceholder-action-journal__row--attack {
-  grid-template-columns: minmax(0, 1fr) auto 40px;
   grid-template-areas:
     "main tools cost"
     "body body body";
-  box-shadow: inset 3px 0 0 rgba(235, 120, 100, 0.65);
-
-  > .spaceholder-action-journal__main .spaceholder-action-journal__kind {
-    color: rgba(235, 130, 110, 0.95);
-  }
 }
 
+/* The AP column goes on through the body of the attack (its plate and line are the background of the body),
+   so the AP written in a hit row stands under the total, like a ledger. */
 .spaceholder-action-journal__attack-body {
   grid-area: body;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
-  margin: 2px 0 0;
+  margin: 0;
+  padding: 0 0 7px $sh-journal-text-inset;
+  background-image:
+    linear-gradient($sh-journal-line, $sh-journal-line),
+    linear-gradient(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.22));
+  background-position: right $sh-journal-cost-width top, right top;
+  background-size: 1px 100%, $sh-journal-cost-width 100%;
+  background-repeat: no-repeat;
 }
 
-.spaceholder-action-journal__attack-meta {
+.spaceholder-action-journal__attack-meta,
+.spaceholder-action-journal__attack-nohits {
+  padding-right: $sh-journal-cost-width + 8px;
   font-size: 11px;
   line-height: 1.3;
-  opacity: 0.72;
-}
-
-.spaceholder-action-journal__attack-nohits {
-  font-size: 12px;
-  opacity: 0.72;
+  color: $sh-text-dim;
 }
 
 .spaceholder-action-journal__attack-targets {
@@ -394,30 +473,32 @@ body.game #chat-popout .chat-message .message-content .spaceholder-action-journa
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
 .spaceholder-action-journal__attack-target {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   margin: 0;
   padding: 0;
 }
 
 .spaceholder-action-journal__attack-target-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   min-width: 0;
-  font-size: 13px;
+  padding-right: $sh-journal-cost-width + 8px;
+  font-size: 12.5px;
   line-height: 1.25;
 }
 
 .spaceholder-action-journal__attack-target-name {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
+  font-weight: 700;
+  overflow-wrap: break-word;
 }
 
 .spaceholder-action-journal__attack-target-hits {
@@ -425,51 +506,231 @@ body.game #chat-popout .chat-message .message-content .spaceholder-action-journa
   font-family: #{$font-secondary};
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.spaceholder-action-journal__attack-shots {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 2px 0 0;
-  padding: 3px 6px;
-  border-radius: 2px;
-  background: rgba(0, 0, 0, 0.22);
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-.spaceholder-action-journal__attack-shots {
-  gap: 5px;
+  color: $sh-text-dim;
 }
 
 .spaceholder-action-journal__attack-panel[data-collapsed="1"] {
   display: none;
 }
 
-.spaceholder-action-journal__attack-shot {
+/* ---- Hits: where the shot landed, what it did ------------------------------------------------------
+ *
+ * One row per hit; its text is the body part, its number the AP of the shot. Three layers say the rest
+ * (`weapon/hit-result.mjs`):
+ *   frame      — the zone of the aiming arc the shot was taken in (purple is a slow pearl);
+ *   left half  — where on the token it met it: bullseye (indigo, a sheen passes over it), full zone (wine),
+ *                a glancing hit (amber → slate as less of the energy arrives: `--aim-t`);
+ *   right half — what it did: nothing pierced (slate), something pierced but the body untouched (sage), a wound
+ *                (ochre → burnt orange with the share of the part's HP lost: `--result-t`), the part out of
+ *                HP (dusty magenta), the part destroyed (near black).
+ * The colours are dusty on purpose: there are many rows, and the state is read by the hue, not by the glare.
+ */
+
+// Frame: zones of the arc, toned down from the colours of the overlay.
+$sh-hit-zone-red: #b0585a;
+$sh-hit-zone-orange: #c08850;
+$sh-hit-zone-yellow: #b9a65a;
+$sh-hit-zone-green: #5a9a70;
+$sh-hit-pearl: linear-gradient(115deg, #e9dff0, #cfe3ea 24%, #eee2d3 48%, #efdbe6 72%, #e9dff0);
+// Left half
+$sh-hit-aim-full: #7b4048;
+$sh-hit-aim-glance: #8a6a3d;
+$sh-hit-aim-edge: #4a4e56;
+$sh-hit-aim-crit: linear-gradient(100deg, #30275f, #54479b 34%, #7466b8 52%, #43397f 78%, #30275f);
+// Right half
+$sh-hit-res-blocked: #4a4e56;
+$sh-hit-res-pierced: #3d6650;
+$sh-hit-res-wound-low: #8a7a40;
+$sh-hit-res-wound-high: #985a35;
+$sh-hit-res-disabled: #8d4468;
+$sh-hit-res-destroyed: repeating-linear-gradient(135deg, #060607 0 3px, #111114 3px 6px);
+
+.spaceholder-action-journal__hits {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   margin: 0;
   padding: 0;
 }
 
-.spaceholder-action-journal__attack-shot-head {
+.spaceholder-action-journal__hit {
+  --hit-frame: rgba(255, 255, 255, 0.14);
+  --hit-aim: #3a3d44;
+  --hit-result: #3a3d44;
+  display: flex;
+  align-items: stretch;
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+  outline: none;
+
+  &[data-action] {
+    cursor: pointer;
+  }
+
+  &[data-action]:hover .spaceholder-action-journal__hit-block {
+    filter: brightness(1.16);
+  }
+
+  &[data-action]:focus-visible .spaceholder-action-journal__hit-block {
+    box-shadow: 0 0 0 2px rgba(180, 205, 245, 0.6);
+  }
+}
+
+/* The painted part of a row; its AP stands on the plate of the column beside it. */
+.spaceholder-action-journal__hit-block {
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  min-width: 0;
+  margin-right: 6px;
+  padding: 2px 9px;
+  border-radius: 5px;
+  background: #16171a;
+  overflow: hidden;
+  transition: filter 0.12s ease, box-shadow 0.12s ease;
+
+  /* The frame: a 1px ring cut out of a background, so it can be a colour or a moving gradient. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 1px;
+    border-radius: inherit;
+    background: var(--hit-frame);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  /* A soft light from above, so the row reads as a plate, not as a flat strip. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.16));
+    pointer-events: none;
+  }
+}
+
+/* The left colour runs under the whole row; the right one comes in over it from the middle. */
+.spaceholder-action-journal__hit-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.spaceholder-action-journal__hit-fill--aim {
+  background: var(--hit-aim);
+}
+
+.spaceholder-action-journal__hit-fill--result {
+  background: var(--hit-result);
+  -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 74%);
+  mask-image: linear-gradient(90deg, transparent 30%, #000 74%);
+}
+
+.spaceholder-action-journal__hit-part {
+  position: relative;
+  z-index: 3;
+  min-width: 0;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+  overflow-wrap: break-word;
 }
 
-// The penetration button of a shot.
-.spaceholder-action-journal__attack-shot-tools {
-  display: inline-flex;
-  margin-left: auto;
-}
-
-.spaceholder-action-journal__attack-shot-ap {
-  flex: 0 0 auto;
+.spaceholder-action-journal__hit-ap {
+  flex: 0 0 $sh-journal-cost-width;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: #{$font-secondary};
+  font-size: 12.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* Frame: the zone of the arc. */
+.spaceholder-action-journal__hit[data-zone="red"] { --hit-frame: #{$sh-hit-zone-red}; }
+.spaceholder-action-journal__hit[data-zone="orange"] { --hit-frame: #{$sh-hit-zone-orange}; }
+.spaceholder-action-journal__hit[data-zone="yellow"] { --hit-frame: #{$sh-hit-zone-yellow}; }
+.spaceholder-action-journal__hit[data-zone="green"] { --hit-frame: #{$sh-hit-zone-green}; }
+.spaceholder-action-journal__hit[data-zone="purple"] {
+  --hit-frame: #{$sh-hit-pearl};
+
+  .spaceholder-action-journal__hit-block::before {
+    background-size: 300% 100%;
+    animation: sh-journal-pearl 10s linear infinite;
+  }
+}
+
+/* Left half: where on the token. */
+.spaceholder-action-journal__hit[data-aim="full"] { --hit-aim: #{$sh-hit-aim-full}; }
+.spaceholder-action-journal__hit[data-aim="ramp"] {
+  --hit-aim: color-mix(in oklab, #{$sh-hit-aim-glance} calc(var(--aim-t, 1) * 100%), #{$sh-hit-aim-edge});
+}
+.spaceholder-action-journal__hit[data-aim="crit"] {
+  --hit-aim: #{$sh-hit-aim-crit};
+
+  .spaceholder-action-journal__hit-fill--aim {
+    background-size: 300% 100%;
+    animation: sh-journal-shimmer 9s ease-in-out infinite;
+  }
+}
+
+/* Right half: what it did. */
+.spaceholder-action-journal__hit[data-result="blocked"] { --hit-result: #{$sh-hit-res-blocked}; }
+.spaceholder-action-journal__hit[data-result="pierced"] { --hit-result: #{$sh-hit-res-pierced}; }
+.spaceholder-action-journal__hit[data-result="wound"] {
+  --hit-result: color-mix(in oklab, #{$sh-hit-res-wound-high} calc(var(--result-t, 0.5) * 100%), #{$sh-hit-res-wound-low});
+}
+.spaceholder-action-journal__hit[data-result="disabled"] { --hit-result: #{$sh-hit-res-disabled}; }
+.spaceholder-action-journal__hit[data-result="destroyed"] { --hit-result: #{$sh-hit-res-destroyed}; }
+/* Not known yet: waits for the GM / could not be applied. */
+.spaceholder-action-journal__hit[data-result="pending"] {
+  --hit-result: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0 4px, transparent 4px 8px);
+}
+.spaceholder-action-journal__hit[data-result="failed"] {
+  --hit-result: repeating-linear-gradient(135deg, rgba(176, 88, 90, 0.4) 0 4px, transparent 4px 8px);
+}
+
+/* A shot that hit nothing: the frame of its zone and no halves. */
+.spaceholder-action-journal__hit--miss {
+  .spaceholder-action-journal__hit-block {
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .spaceholder-action-journal__hit-fill {
+    display: none;
+  }
+
+  .spaceholder-action-journal__hit-block::before {
+    opacity: 0.65;
+  }
+
+  .spaceholder-action-journal__hit-part {
+    font-weight: 500;
+    color: $sh-text-muted;
+    text-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spaceholder-action-journal__hit[data-zone="purple"] .spaceholder-action-journal__hit-block::before,
+  .spaceholder-action-journal__hit[data-aim="crit"] .spaceholder-action-journal__hit-fill--aim {
+    animation: none;
+  }
 }

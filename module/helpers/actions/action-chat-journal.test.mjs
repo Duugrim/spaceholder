@@ -33,6 +33,7 @@ const GM = { id: 'userGM', isGM: true };
 /** @type {Array<{type: string, payload: any}>} */
 let gmRequests = [];
 let created = [];
+let updated = [];
 let deleted = [];
 let flagWrites = [];
 let nextId = 1;
@@ -43,6 +44,7 @@ function makeActor(uuid, { owned }) {
     type: 'character',
     uuid,
     id: uuid.split('.').pop(),
+    name: `Name of ${uuid}`,
     isOwner: owned,
     testUserPermission: () => owned,
     getFlag: () => undefined,
@@ -107,7 +109,9 @@ globalThis.ChatMessage = {
   create: async (data) => {
     created.push(data);
     const id = `msgNew${created.length}`;
-    return makeMessage(id, data.author, data.flags?.spaceholder?.actionJournal?.lines ?? []);
+    const message = makeMessage(id, data.author, data.flags?.spaceholder?.actionJournal?.lines ?? []);
+    message.update = async (changes) => { updated.push(changes); };
+    return message;
   },
   getSpeaker: () => ({}),
 };
@@ -118,6 +122,7 @@ const journal = await import('./action-chat-journal.mjs');
 function reset() {
   gmRequests = [];
   created = [];
+  updated = [];
   deleted = [];
   flagWrites = [];
   messages.clear();
@@ -278,11 +283,11 @@ function fakeCombat(id = 'combat1') {
   globalThis.game.combats = { get: (cid) => (cid === 'combat1' ? combat : null) };
   gmRequests = [];
   const ok = await journal.applyJournalAppendLineAsGm(p);
-  const finalMsg = created[created.length - 1];
-  const written = finalMsg?.flags?.spaceholder?.actionJournal?.lines ?? [];
-  assert('GM handler writes the line: the anchor journal is created, then re-posted with the line', ok?.ok === true && created.length === 2, { ok, created: created.length });
+  const written = updated[updated.length - 1]?.['flags.spaceholder.actionJournal']?.lines ?? [];
+  assert('GM handler writes the line: the anchor journal is created and the line goes into it, no re-post', ok?.ok === true && created.length === 1 && updated.length === 1 && deleted.length === 0, { ok, created: created.length, updated: updated.length, deleted });
   assert('…the journal is the anchor one (turn start line of the anchor, then the reaction)', written.some((l) => l.actorUuid === 'Actor.theirs' && l.kind === 'system') && JSON.stringify(written).includes('Step back'), written);
   assert('…and the GM does not hand it on again', gmRequests.length === 0);
+  assert('…the journal remembers whose it is, for its head', updated.at(-1)?.['flags.spaceholder.actionJournal']?.actorName === 'Name of Actor.theirs', updated.at(-1)?.['flags.spaceholder.actionJournal']?.actorName);
   let broken = null;
   try {
     await journal.applyJournalAppendLineAsGm({ ...p, combatId: 'gone' });
@@ -290,6 +295,47 @@ function fakeCombat(id = 'combat1') {
     broken = e;
   }
   assert('GM handler refuses a line whose combat is gone', !!broken);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// The look of the journal: head, total, who a reaction is, the undone mark
+// ---------------------------------------------------------------------------------------------------
+
+{
+  globalThis.canvas = { scene: { grid: { units: 'm' } } };
+  const base = { combatId: 'c1', actorUuid: 'Actor.a', undoable: true, undone: false, isReaction: false, kind: 'action' };
+  const lines = [
+    { ...base, id: 'sys', kind: 'system', label: 'Started turn', apCost: 0, undoable: false },
+    { id: 'mg', kind: 'moveGroup', segments: [
+      { id: 's1', label: '3 m', apCost: 2, distance: 3, undone: false, reactions: [] },
+      { id: 's2', label: '2 m', apCost: 3, distance: 2, undone: true, reactions: [
+        { ...base, id: 'rr', isReaction: true, actorName: 'Bandit', label: 'Duck', apCost: 40, actorUuid: 'Actor.b' },
+      ] },
+    ] },
+    { ...base, id: 'a1', label: 'Reload', icon: 'fa-solid fa-rotate', apCost: 8 },
+    { ...base, id: 'a2', label: 'Switch mode', apCost: 6, undone: true },
+    { ...base, id: 'r1', isReaction: true, actorName: 'Bandit', label: 'Take cover', apCost: 30, actorUuid: 'Actor.b' },
+  ];
+
+  assert('the total is what the owner spent: undone rows, reactions and the legs undone do not count', journal.journalApTotal(lines) === 10, journal.journalApTotal(lines));
+  assert('no lines, no total', journal.journalApTotal([]) === 0 && journal.journalApTotal(null) === 0);
+
+  const html = journal.buildActionJournalHtml(lines, 3, 'Round 3', { actorName: 'Rin <the> Fox' });
+  assert('the head says whose journal it is and which round', html.includes('head-who">Rin &lt;the&gt; Fox<') && html.includes('head-round">Round 3<'), html.match(/__head[^]*?<\/div>/)?.[0]);
+  assert('the total stands in the head, named by its tooltip', html.includes('head-total" title="Spent this turn">10<'), html.match(/head-total[^<]*<[^>]*>[^<]*/)?.[0]);
+  assert('a round journal says so (the message header is hidden for it)', html.includes('spaceholder-action-journal spaceholder-action-journal--round'));
+
+  const attackOnly = journal.buildActionJournalHtml(lines.slice(0, 1), 0, 'Attack');
+  assert('outside combat: no round class, no owner, no total', !attackOnly.includes('--round') && !attackOnly.includes('head-who') && !attackOnly.includes('head-total'));
+
+  const free = journal.buildActionJournalHtml([{ ...base, id: 'f', label: 'Look', apCost: 0 }], 2, 'Round 2', { actorName: 'Rin' });
+  assert('a turn that cost nothing has no total', !free.includes('head-total'));
+
+  assert('a reaction row says whose action it is', html.includes('__who">Bandit</span>Take cover') && html.includes('__who">Bandit</span>Duck'), html.match(/__who[^]{0,60}/g));
+  assert('a plain row has no name in front', !html.includes('__who">Rin') && !/__text"><span class="spaceholder-action-journal__who">[^<]*<\/span>Reload/.test(html));
+  assert('the icon of the action is the icon of the row', html.includes('<i class="fa-solid fa-rotate" aria-hidden="true"></i></span>\n        <span class="spaceholder-action-journal__text">Reload'), html.match(/kind"><i class="[^"]*"[^]{0,80}Reload/)?.[0]);
+  assert('an undone row is marked with a glyph and named, not with a word',
+    html.includes('<span class="spaceholder-action-journal__undone" title="Undone" aria-label="Undone"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>') && !html.includes('__undone">Undone'));
 }
 
 if (failed > 0) {

@@ -1,0 +1,22 @@
+{
+  "_id": "shcb4850db8091fa",
+  "name": "Каргодроп",
+  "type": "Scene",
+  "folder": null,
+  "description": "",
+  "sorting": "m",
+  "sort": 0,
+  "color": "#b3703a",
+  "flags": {},
+  "_stats": {
+    "compendiumSource": null,
+    "duplicateSource": null,
+    "exportSource": null,
+    "coreVersion": "14.360",
+    "systemId": "spaceholder",
+    "systemVersion": "0.178",
+    "createdTime": 1794000000000,
+    "modifiedTime": 1794000000000,
+    "lastModifiedBy": null
+  }
+}

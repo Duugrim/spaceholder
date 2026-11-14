@@ -48,7 +48,7 @@ export const STATUS_EVENTS = Object.freeze({
 });
 
 /** Actor types that fight and so can carry combat statuses (the token HUD hides them on other types). */
-const COMBATANT_ACTOR_TYPES = ['character', 'npc'];
+const COMBATANT_ACTOR_TYPES = ['character'];
 
 /** The token HUD sorts by `order`, then by title; negative puts the system statuses ahead of Foundry's own. */
 const SYSTEM_STATUS_ORDER = -100;
@@ -108,6 +108,36 @@ export function registerSpaceholderStatusEffects(config = CONFIG, definitions = 
     ids.push(definition.id);
   }
   return ids;
+}
+
+/**
+ * Foundry's own statuses the token HUD palette does not offer: spells and shields of a fantasy game, movement
+ * modes (the token HUD has its own movement action picker), and generic markers with no rule behind them
+ * (an effect picks any icon itself). The statuses stay registered, so effects that carry them still work.
+ */
+export const HIDDEN_CORE_STATUS_IDS = Object.freeze([
+  'silence', 'curse', 'bless', 'fireShield', 'coldShield', 'magicShield', 'holyShield',
+  'fly', 'hover', 'burrow',
+  'target', 'eye', 'upgrade', 'downgrade',
+]);
+
+/**
+ * Take the statuses of {@link HIDDEN_CORE_STATUS_IDS} off the token HUD palette (`hud: false`).
+ * Safe to call again; ids that are not registered are skipped.
+ *
+ * @param {object} [config]       `CONFIG`
+ * @param {readonly string[]} [ids]
+ * @returns {string[]} ids hidden
+ */
+export function hideCoreStatusesFromHud(config = CONFIG, ids = HIDDEN_CORE_STATUS_IDS) {
+  const hidden = [];
+  for (const id of ids) {
+    const entry = config.statusEffects?.[id];
+    if (!entry) continue;
+    entry.hud = false;
+    hidden.push(id);
+  }
+  return hidden;
 }
 
 // ---------------------------------------------------------------------------------------------

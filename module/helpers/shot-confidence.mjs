@@ -72,6 +72,19 @@ export function computeHitResistance({ states = [], modifier = 0 } = {}) {
 }
 
 /**
+ * How hard an actor is to hit right now: its statuses that count as states plus its flat modifier. One place
+ * for the shot manager and for the quick HUD, so the number the HUD shows is the number a shot is judged by.
+ * @param {{ statuses?: Iterable<string>, system?: { hitResistanceMod?: unknown } }|null|undefined} actor
+ * @returns {ReturnType<typeof computeHitResistance>} an actor-less token has no resistance
+ */
+export function hitResistanceOfActor(actor) {
+  return computeHitResistance({
+    states: actor?.statuses ?? [],
+    modifier: actor?.system?.hitResistanceMod,
+  });
+}
+
+/**
  * Does a shot of this confidence hit a target of this resistance?
  * @param {number} confidence
  * @param {number} resistance

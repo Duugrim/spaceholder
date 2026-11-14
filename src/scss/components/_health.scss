@@ -376,7 +376,10 @@
 
     &.organ-status-lost {
       color: #90a4ae;
-      text-decoration: line-through;
+
+      .organ-name {
+        text-decoration: line-through;
+      }
     }
   }
 
@@ -450,6 +453,9 @@
     .part-name,
     .health-numbers {
       color: #90a4ae;
+    }
+
+    .part-name {
       text-decoration: line-through;
     }
   }
@@ -1628,4 +1634,11 @@
       }
     }
   }
+}
+
+// The GM's window «where did the shot land»: one button per body part.
+.spaceholder-hit-picker .form-footer {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
