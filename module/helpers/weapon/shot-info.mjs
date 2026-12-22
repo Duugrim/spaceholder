@@ -27,6 +27,17 @@ function damageText(damage, t) {
     .join(', ');
 }
 
+/** What the hit went for: the part the shooter picked on a crit, or the aim target. */
+function aimText(impact, t) {
+  if (impact.picked) return t(`${I18N}.Hit.AimPicked`, 'picked by the shooter');
+  return impact.aim ? t(`SPACEHOLDER.AimTarget.${impact.aim}`, impact.aim) : '';
+}
+
+/** The centrality the ray had, and the one the hit counts as when it was a hard one: `1 → 0.5`. */
+function cutText(met, countsAs) {
+  return countsAs ? `${met} → ${countsAs}` : met;
+}
+
 /**
  * The rows of a hit: who was hit where and what came of it.
  * @param {object} impact `Impact` of the attack log (`weapon/attack-log.mjs`)
@@ -49,16 +60,18 @@ export function buildHitInfo(impact, { t, f } = foundryLocalizer()) {
   }
   if (area) {
     row('Coverage', `${Math.round((Number(impact.coverage) || 0) * 100)}%`, 'Coverage');
-    row('Mode', impact.coverageMode, 'Mode');
+    row('Mode', impact.coverageMode ? t(`${I18N}.Hit.ModeValue.${impact.coverageMode}`, impact.coverageMode) : '', 'Mode');
     row('EffectScale', Number.isFinite(Number(impact.effectScale)) ? `×${formatNumber(impact.effectScale)}` : '', 'Effect');
   } else {
     if (Number.isFinite(Number(impact.centrality))) {
-      row('Centrality', formatNumber(impact.centrality), 'Centrality');
+      row('Centrality', cutText(formatNumber(impact.centrality), impact.hard && formatNumber(impact.countsAs)), 'Centrality');
       row('Energy', `×${formatNumber(impact.energyScale)}`, 'Energy');
       row('Quality', impact.qualityLabel ?? impact.quality, 'Quality');
     }
   }
-  row('Picked', impact.pickedGroup, 'Group picked');
+  row('Hard', impact.hard, 'Penalty: confidence = resistance', 'warn');
+  row('Aim', aimText(impact, t), 'Aimed at');
+  if (Number(impact.drift) > 0) row('Drift', f(`${I18N}.Hit.DriftValue`, { m: formatNumber(impact.drift) }, `${formatNumber(impact.drift)} m`), 'Drift');
   row('Part', impact.partName, 'Body part');
 
   // `damage` is unknown (not an array) when the target's owner is not here to tell what reached the part.
@@ -125,12 +138,16 @@ export function buildHitsInfo(impacts, { t, f } = foundryLocalizer()) {
       : face, 'Side of the hit');
   }
   const centralities = list.map((impact) => impact.centrality).filter((value) => value !== undefined && Number.isFinite(Number(value)));
+  const hard = list.filter((impact) => impact.hard);
   if (centralities.length) {
-    row('Centrality', rangeText(centralities), 'Centrality');
+    row('Centrality', cutText(rangeText(centralities), rangeText(hard.map((impact) => impact.countsAs))), 'Centrality');
     row('Energy', `×${rangeText(list.map((impact) => impact.energyScale).filter((value) => value !== undefined))}`, 'Energy');
     row('Quality', countedText(list.map((impact) => String(impact.qualityLabel ?? impact.quality ?? '')), t, f), 'Quality');
   }
-  row('Picked', [...new Set(list.map((impact) => impact.pickedGroup).filter(Boolean))].join(', '), 'Group picked');
+  row('Hard', [...new Set(hard.map((impact) => impact.hard))].join(', '), 'Penalty: confidence = resistance', 'warn');
+  row('Aim', [...new Set(list.map((impact) => aimText(impact, t)).filter(Boolean))].join(', '), 'Aimed at');
+  const drifts = list.map((impact) => impact.drift).filter((value) => Number(value) > 0);
+  if (drifts.length) row('Drift', f(`${I18N}.Hit.DriftValue`, { m: rangeText(drifts) }, `${rangeText(drifts)} m`), 'Drift');
   row('Part', [...new Set(list.map((impact) => impact.partName).filter(Boolean))].join(', '), 'Body part');
 
   // The damage is the wound's: a pellet that went into the wound of another has none of its own.

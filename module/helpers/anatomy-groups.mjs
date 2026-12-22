@@ -55,6 +55,17 @@ export const DEFAULT_PART_STRUCTURE = Object.freeze({
   reserve: 0,
 });
 
+/**
+ * The part as a box of a standing body, metres (`part.silhouette`): the centre — `u` to the body's right, `v`
+ * forward, `h` above the floor — and the size — `w` across, `l` front to back, `ht` tall. Which part a hit lands in
+ * is read off it (`hit-location.mjs`).
+ */
+export const SILHOUETTE_CENTER_FIELDS = Object.freeze(['u', 'v', 'h']);
+export const SILHOUETTE_SIZE_FIELDS = Object.freeze(['w', 'l', 'ht']);
+
+/** Side of the box a part added by hand starts with, m. */
+const NEW_PART_BOX_M = 0.15;
+
 /** Bleeding of an organ (% of blood per minute for a wound as large as its HP) when the preset gives none. */
 export const DEFAULT_INNER_BLEED = 5;
 
@@ -127,6 +138,32 @@ export function partStructure(part) {
     saturation: saturation >= 1 ? saturation : 0,
     reserve: _nonNegative(src.reserve, d.reserve),
   };
+}
+
+/**
+ * The part's silhouette, or `null` when it has none (a size is missing or not positive).
+ * @param {object|null|undefined} part
+ * @returns {{u: number, v: number, h: number, w: number, l: number, ht: number}|null}
+ */
+export function partSilhouette(part) {
+  const src = part?.silhouette;
+  if (!src || typeof src !== 'object') return null;
+  const box = {};
+  for (const field of SILHOUETTE_CENTER_FIELDS) box[field] = Number(src[field]) || 0;
+  for (const field of SILHOUETTE_SIZE_FIELDS) {
+    box[field] = Number(src[field]);
+    if (!(box[field] > 0) || !Number.isFinite(box[field])) return null;
+  }
+  return box;
+}
+
+/**
+ * The silhouette a part added by hand starts with: a small box in the middle of the body.
+ * @param {number} heightM height of the body
+ */
+export function defaultSilhouette(heightM) {
+  const size = NEW_PART_BOX_M;
+  return { u: 0, v: 0, h: sanitizeHeightM(heightM) / 2, w: size, l: size, ht: size };
 }
 
 function _id(raw) {
@@ -454,15 +491,6 @@ export function groupSlotRefs(bodyParts, group, { aliveOnly = false } = {}) {
     }
   }
   return out;
-}
-
-/**
- * Groups that still have at least one part that can be hit (has HP, not lost).
- * @param {object} actor
- */
-export function availableHitGroups(actor) {
-  const bodyParts = actor?.system?.health?.bodyParts ?? {};
-  return readActorGroups(actor).filter((g) => groupSlotRefs(bodyParts, g, { aliveOnly: true }).length > 0);
 }
 
 export function remapLegacyPartId(rawId) {

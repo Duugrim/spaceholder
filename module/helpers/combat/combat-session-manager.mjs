@@ -59,6 +59,14 @@ function _clone(obj) {
   }
 }
 
+/** Entries of Foundry's combatant menu that are about initiative. */
+const CORE_INITIATIVE_ENTRIES = new Set(["COMBATANT.ACTIONS.Clear", "COMBATANT.ACTIONS.Reroll"]);
+
+/** AP left of the pool, for the badges of the tracker. */
+function _apBadge(value, max) {
+  return game.i18n.format("SPACEHOLDER.Combat.ApBadge", { value, max });
+}
+
 export class CombatSessionManager {
   constructor() {
     this._socketInstalled = false;
@@ -74,6 +82,7 @@ export class CombatSessionManager {
     this._registeredContextHooks = [];
     this._bound = {
       onCombatStart: this._onCombatStart.bind(this),
+      onCreateCombatant: this._onCreateCombatant.bind(this),
       onUpdateCombat: this._onUpdateCombat.bind(this),
       onDeleteCombat: this._onDeleteCombat.bind(this),
       onRenderCombatTracker: this._onRenderCombatTracker.bind(this),
@@ -90,6 +99,7 @@ export class CombatSessionManager {
   install() {
     if (this._hooksInstalled) return;
     Hooks.on("combatStart", this._bound.onCombatStart);
+    Hooks.on("createCombatant", this._bound.onCreateCombatant);
     Hooks.on("updateCombat", this._bound.onUpdateCombat);
     Hooks.on("deleteCombat", this._bound.onDeleteCombat);
     Hooks.on("renderCombatTracker", this._bound.onRenderCombatTracker);
@@ -107,6 +117,7 @@ export class CombatSessionManager {
   destroy() {
     if (!this._hooksInstalled) return;
     Hooks.off("combatStart", this._bound.onCombatStart);
+    Hooks.off("createCombatant", this._bound.onCreateCombatant);
     Hooks.off("updateCombat", this._bound.onUpdateCombat);
     Hooks.off("deleteCombat", this._bound.onDeleteCombat);
     Hooks.off("renderCombatTracker", this._bound.onRenderCombatTracker);
@@ -531,11 +542,19 @@ export class CombatSessionManager {
       if (!combat) return;
       if (game.user?.isGM) {
         await this._ensureCombatState(combat);
+        // The hook runs only on the client that starts the combat, so whichever GM that is does it.
+        await this._fillApPools(combat.combatants?.contents, "combatStart");
       }
       this._scheduleOutboxFlush(250);
     } catch (e) {
       console.error("SpaceHolder | Combat start handler failed", e);
     }
+  }
+
+  /** A fighter who joins a combat that is on starts like the others: with a full pool. */
+  async _onCreateCombatant(combatant) {
+    if (!combatant?.combat?.started || !this._isActiveGm()) return;
+    await this._fillApPools([combatant], "combatJoin");
   }
 
   async _onUpdateCombat(combat, changes) {
@@ -552,25 +571,32 @@ export class CombatSessionManager {
     try {
       if (!combat) return;
       this._scheduleOutboxFlush(0);
-      await this._resetApPoolsAfterCombat(combat);
+      if (this._isActiveGm()) await this._fillApPools(combat.combatants?.contents, "combatEnd");
     } catch (e) {
       console.error("SpaceHolder | Combat delete handler failed", e);
     }
   }
 
+  /** One GM does what must be done once for everyone. */
+  _isActiveGm() {
+    return !!game.user?.isGM && game.users?.activeGM?.id === game.user.id;
+  }
+
   /**
-   * The combat is over: every character's AP pool is full again. Out of combat the AP counter is AP spent
-   * since the last combat (see ap-pool.mjs), so it starts from zero. One GM does it for everyone.
+   * Every character's AP pool is full at the edges of a combat. Out of combat the stored value is a counter of AP
+   * spent since the last combat (see ap-pool.mjs): it is no debt to bring into a fight, where the pool is a hard
+   * limit, and after the fight it starts from zero.
+   * @param {Combatant[]} combatants
+   * @param {'combatStart'|'combatJoin'|'combatEnd'} type
    */
-  async _resetApPoolsAfterCombat(combat) {
-    if (!game.user?.isGM || game.users?.activeGM?.id !== game.user.id) return;
-    for (const combatant of combat.combatants?.contents ?? []) {
+  async _fillApPools(combatants, type) {
+    for (const combatant of combatants ?? []) {
       const actor = combatant.actor;
       if (actor?.type !== "character") continue;
       try {
-        await resetApPool(actor, { source: { type: "combatEnd" } });
+        await resetApPool(actor, { source: { type } });
       } catch (e) {
-        console.error("SpaceHolder | AP pool reset after combat failed", e);
+        console.error("SpaceHolder | AP pool reset failed", e);
       }
     }
   }
@@ -1522,6 +1548,9 @@ export class CombatSessionManager {
       if (!combat?.started || !host) return;
       const state = (await this._ensureCombatState(combat)) || {};
       this._hideInitiativeControls(host);
+      // The title of the core counts `Combat.round`, which stays at one: the round of the system is ours.
+      const title = host.querySelector(".encounter-title");
+      if (title) title.textContent = game.i18n.format("COMBAT.Round", { round: this._displayRound(combat, state) });
       this._injectCombatControls(host, combat.id);
       await this._groupCombatantsIntoSideFolders(host, combat, state);
       await this._decorateCombatantRows(host, combat, state);
@@ -1534,6 +1563,10 @@ export class CombatSessionManager {
 
   _onGetCombatTrackerEntryContext(_html, options) {
     if (!Array.isArray(options)) return;
+    // There is no initiative in the system: the entries of the core that roll and clear it are dropped.
+    for (let i = options.length - 1; i >= 0; i--) {
+      if (CORE_INITIATIVE_ENTRIES.has(options[i]?.label)) options.splice(i, 1);
+    }
     const readCombatantId = (li) => {
       const el = li?.jquery ? li[0] : li;
       const fromDataset = String(el?.dataset?.combatantId || "").trim();
@@ -1547,7 +1580,7 @@ export class CombatSessionManager {
       icon: '<i class="fa-solid fa-people-arrows"></i>',
       visible: (li) => {
         const cId = readCombatantId(li);
-        return !!cId;
+        return !!cId && !!game.user?.isGM;
       },
       callback: async (li) => {
         const combatantId = readCombatantId(li);
@@ -1735,8 +1768,8 @@ export class CombatSessionManager {
           <span class="spaceholder-action-table__title">${foundry.utils.escapeHTML(headerTitle)}</span>
         </div>
         <div class="spaceholder-action-table__meta">
-          <span class="spaceholder-badge">R${round}</span>
-          <span class="spaceholder-badge ap">AP ${remain}/${maxAp}</span>
+          <span class="spaceholder-badge">${game.i18n.format("SPACEHOLDER.Combat.RoundBadge", { round })}</span>
+          <span class="spaceholder-badge ap">${_apBadge(remain, maxAp)}</span>
           <button type="button" class="spaceholder-action-table__collapse" data-action="sh-table-toggle-collapse" title="${foundry.utils.escapeHTML(collapseLabel)}" aria-expanded="${isCollapsed ? "false" : "true"}"><i class="fa-solid ${collapseIcon}" aria-hidden="true"></i></button>
         </div>
       </div>
@@ -1868,6 +1901,7 @@ export class CombatSessionManager {
       '.combatant-control.roll',
       '.inline-control[data-action="rollInitiative"]',
       '.inline-control[data-action="rollAll"]',
+      '.inline-control[data-action="rollNPC"]',
       '.inline-control[data-action="resetAll"]',
       '.inline-control[data-action="nextTurn"]',
       '.inline-control[data-action="previousTurn"]',
@@ -2087,7 +2121,7 @@ export class CombatSessionManager {
       const apLine = document.createElement("div");
       apLine.className = "spaceholder-combatant-apline";
       apLine.innerHTML = `
-        <span class="spaceholder-badge ap">AP ${remain}/${maxAp}</span>
+        <span class="spaceholder-badge ap">${_apBadge(remain, maxAp)}</span>
       `;
       tokenName.appendChild(apLine);
 
@@ -2134,8 +2168,10 @@ export class CombatSessionManager {
     const sideIds = this._sortSideIds(
       new Set([...(state.sides || []).map((s) => s.id), ...fallbackSides, await this._getCombatantSide(combatant)])
     );
+    // The side the fighter is on now is the one selected: «Apply» without a choice changes nothing.
+    const currentSide = await this._getCombatantSide(combatant);
     const options = sideIds
-      .map((id) => `<option value="${id}">${foundry.utils.escapeHTML(this._formatSideLabel(id))}</option>`)
+      .map((id) => `<option value="${id}"${id === currentSide ? " selected" : ""}>${foundry.utils.escapeHTML(this._formatSideLabel(id))}</option>`)
       .join("");
     const content = `<div class="spaceholder-combat-change-side">
       <div class="form-group">
@@ -2144,7 +2180,7 @@ export class CombatSessionManager {
       </div>
       <div class="form-group">
         <label>${game.i18n?.localize?.("SPACEHOLDER.Combat.OrNewSide") || "Or new custom side id"}</label>
-        <input type="text" id="spaceholder-combat-side-new" placeholder="Actor.xxxxx or custom-side"/>
+        <input type="text" id="spaceholder-combat-side-new" placeholder="${foundry.utils.escapeHTML(game.i18n.localize("SPACEHOLDER.Combat.OrNewSidePlaceholder"))}"/>
       </div>
     </div>`;
     await foundry.applications.api.DialogV2.wait({

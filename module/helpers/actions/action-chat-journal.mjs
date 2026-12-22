@@ -724,18 +724,40 @@ function _renderApChipHtml(apCost) {
 }
 
 /**
+ * What tells a reaction from the actions of the one whose turn it is: the class of the row, its tooltip, the token
+ * in the gutter and the name in front of the label. Empty strings for a line that is no reaction.
+ * @param {object} line
+ * @param {string} reactionLabel
+ * @returns {{ rowClass: string, attrs: string, gutter: string, who: string }}
+ */
+function _reactionMarks(line, reactionLabel) {
+  if (!line.isReaction) return { rowClass: "", attrs: "", gutter: "", who: "" };
+  const thumb = _reactionTokenThumbUrl(line.tokenUuid);
+  const token = thumb
+    ? `<img class="spaceholder-action-journal__reaction-token" src="${_esc(thumb)}" alt="" />`
+    : `<span class="spaceholder-action-journal__reaction-token-fallback"><i class="fa-solid fa-user" aria-hidden="true"></i></span>`;
+  const name = String(line.actorName || "").trim();
+  return {
+    rowClass: " spaceholder-action-journal__row--reaction",
+    attrs: ` title="${_esc(_reactionRowTitle(line, reactionLabel))}"`,
+    gutter: `<span class="spaceholder-action-journal__reaction-gutter" aria-hidden="true">${token}</span>`,
+    who: name ? `<span class="spaceholder-action-journal__who">${_esc(name)}</span> ` : "",
+  };
+}
+
+/**
  * @param {object} line
  * @param {{ reactionLabel: string, detailsLabel: string, nested?: boolean }} ctx
  */
 function _renderStandardRowHtml(line, ctx) {
+  const reaction = _reactionMarks(line, ctx.reactionLabel);
   if (line.kind === "attack") {
-    return renderAttackRowHtml(line, { nested: !!ctx.nested, renderApChip: _renderApChipHtml });
+    return renderAttackRowHtml(line, { nested: !!ctx.nested, reaction, renderApChip: _renderApChipHtml });
   }
   const label = _esc(line.label || "");
   const description = String(line.description || "").trim();
   const undone = !!line.undone;
-  const isReaction = !!line.isReaction;
-  const rowClass = `${_lineToneClass(line)}${undone ? " spaceholder-action-journal__row--undone" : ""}${isReaction ? " spaceholder-action-journal__row--reaction" : ""}${ctx.nested ? " spaceholder-action-journal__row--nested" : ""}`;
+  const rowClass = `${_lineToneClass(line)}${undone ? " spaceholder-action-journal__row--undone" : ""}${reaction.rowClass}${ctx.nested ? " spaceholder-action-journal__row--nested" : ""}`;
   const descId = `sh-jline-desc-${_safeCssId(line.id || _randomId())}`;
   const detailToggle = description
     ? `<button type="button" class="spaceholder-action-journal__toggle" data-action="sh-journal-toggle" data-target="${descId}" aria-expanded="false" title="${_esc(ctx.detailsLabel)}"><i class="fa-solid fa-align-left" aria-hidden="true"></i></button>`
@@ -744,25 +766,12 @@ function _renderStandardRowHtml(line, ctx) {
     ? `<div class="spaceholder-action-journal__desc" id="${descId}" data-collapsed="1">${_esc(description)}</div>`
     : "";
   const btn = _renderUndoButton(line, { nested: !!ctx.nested });
-  const a11yTitle = _esc(_reactionRowTitle(line, ctx.reactionLabel));
-  const thumb = isReaction ? _reactionTokenThumbUrl(line.tokenUuid) : "";
-  const gutter = isReaction
-    ? `<span class="spaceholder-action-journal__reaction-gutter" aria-hidden="true">${
-        thumb
-          ? `<img class="spaceholder-action-journal__reaction-token" src="${_esc(thumb)}" alt="" />`
-          : `<span class="spaceholder-action-journal__reaction-token-fallback"><i class="fa-solid fa-user" aria-hidden="true"></i></span>`
-      }</span>`
-    : "";
-  const liAttrs = `class="spaceholder-action-journal__row ${rowClass}" data-line-id="${_esc(line.id || "")}" data-event-id="${_esc(line.combatEventId || "")}"${isReaction ? ` title="${a11yTitle}"` : ""}`;
-  // A reaction is somebody else's action on this turn: the name says whose.
-  const who = isReaction && String(line.actorName || "").trim()
-    ? `<span class="spaceholder-action-journal__who">${_esc(String(line.actorName).trim())}</span>`
-    : "";
+  const liAttrs = `class="spaceholder-action-journal__row ${rowClass}" data-line-id="${_esc(line.id || "")}" data-event-id="${_esc(line.combatEventId || "")}"${reaction.attrs}`;
   return `<li ${liAttrs}>
-      ${gutter}
+      ${reaction.gutter}
       <span class="spaceholder-action-journal__main">
         <span class="spaceholder-action-journal__kind"><i class="${_lineIconClass(line)}" aria-hidden="true"></i></span>
-        <span class="spaceholder-action-journal__text">${who}${label}</span>
+        <span class="spaceholder-action-journal__text">${reaction.who}${label}</span>
       </span>
       ${_renderApChipHtml(line.apCost)}
       <span class="spaceholder-action-journal__tools">${detailToggle}${btn}</span>
@@ -1029,15 +1038,18 @@ export function canWriteActionJournal(actor, combat, combatant) {
 }
 
 /**
- * The journal message of the actor for a round, if it is there.
+ * The journal message of the actor for a round of a combat, if it is there. Every combat counts its rounds from one:
+ * the first round of a new one must not go on in the message the last one left.
  * @param {Actor} actor
+ * @param {Combat} combat
  * @param {number} round
  * @returns {ChatMessage|null}
  */
-function _roundJournalMessage(actor, round) {
+function _roundJournalMessage(actor, combat, round) {
   const ctx = actor.getFlag?.(MODULE_NS, FLAG_ROUND_CHAT) || {};
   const messageId = ctx.round === round ? String(ctx.messageId || "").trim() : "";
-  return (messageId ? game.messages?.get?.(messageId) : null) ?? null;
+  const message = (messageId ? game.messages?.get?.(messageId) : null) ?? null;
+  return message?.flags?.[MODULE_NS]?.[FLAG_JOURNAL]?.combatId === combat.id ? message : null;
 }
 
 export async function ensureCombatActionJournalMessage({
@@ -1051,7 +1063,7 @@ export async function ensureCombatActionJournalMessage({
   const title =
     (game.i18n?.format?.("SPACEHOLDER.ActionChatJournal.Title", { round: String(round) }) ||
       `Round ${round}`);
-  const existing = _roundJournalMessage(actor, round);
+  const existing = _roundJournalMessage(actor, combat, round);
   if (existing?.id) return existing;
   const lines = withStartLine ? [_buildStartTurnLine({ actor, combat, combatant })] : [];
   const actorName = String(actor.name || "").trim();
@@ -1062,7 +1074,7 @@ export async function ensureCombatActionJournalMessage({
     content,
     flags: {
       [MODULE_NS]: {
-        [FLAG_JOURNAL]: { schema: JOURNAL_SCHEMA, round, lines, actorName },
+        [FLAG_JOURNAL]: { schema: JOURNAL_SCHEMA, combatId: combat.id, round, lines, actorName },
       },
     },
   });
@@ -1177,7 +1189,7 @@ async function _appendCombatActionJournalLineNow({
       actorUuid: String(actor.uuid),
       actorName: String(actorName || "").trim(),
     };
-    const isNewMessage = !_roundJournalMessage(anchorA, round);
+    const isNewMessage = !_roundJournalMessage(anchorA, combat, round);
     const msg = await ensureCombatActionJournalMessage({
       actor: anchorA,
       combat,

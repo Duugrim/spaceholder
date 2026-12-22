@@ -40,7 +40,7 @@
       "gFaction": "",
       "actions": [],
       "aimingArc": {
-        "purpleZoneDeg": 1,
+        "purpleZoneDeg": 0,
         "totalArcDeg": 90,
         "zoneWeights": [5, 15, 25, 30],
         "deadZoneDeg": 0,

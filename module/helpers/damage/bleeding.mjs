@@ -1,7 +1,7 @@
 /**
  * Bleeding — the static part: how fast a body loses blood right now and how long until that kills.
  * Blood actually draining over time, first aid and tourniquets are a later step (see the Kanban card
- * «A-L Кровопотеря»).
+ * «A Кровопотеря»).
  *
  * Rate, % of blood per minute:
  * - every wound: `wound / part HP × part bleed × type factor × stage factor`

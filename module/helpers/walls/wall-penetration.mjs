@@ -153,7 +153,9 @@ export function planWallPasses({
   const usable = [];
   const opaque = [];
   for (const crossing of sorted) {
-    (isUsableWallMaterial(material(crossing.material)) ? usable : opaque).push(crossing);
+    // A partition with a material but no thickness has nothing to pass through: not set up, like one without a material.
+    const depth = crossing.kind === 'solid' || Number(crossing.thickness) > 0;
+    (depth && isUsableWallMaterial(material(crossing.material)) ? usable : opaque).push(crossing);
   }
   const firstOpaque = opaque[0] ?? null;
 
@@ -192,6 +194,7 @@ export function planWallPasses({
       material: span.material,
       kind: span.kind,
       thickness: span.thickness,
+      nominal: nominalThickness(span),
       entryDistance: span.entry,
       entryPoint: pointAt(span.entry),
       exitPoint: null,
@@ -275,6 +278,12 @@ export function planWallPasses({
       return kAt(distance);
     },
   };
+}
+
+/** Thickness of a partition as it is set up: the same for every ray, whatever the angle it is crossed at. */
+function nominalThickness(span) {
+  if (span.kind !== 'thin') return undefined;
+  return span.crossings.reduce((sum, crossing) => sum + (Number(crossing.thickness) || 0), 0);
 }
 
 /** The collision record that ends a shot at the face of a span that stopped it. */

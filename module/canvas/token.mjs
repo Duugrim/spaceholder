@@ -22,6 +22,7 @@ import {
   nameTagTop,
 } from '../helpers/token-nametag.mjs';
 import { drawTagPlate, tagUnit } from './tag-plate.mjs';
+import { turnPickRingContains } from '../helpers/combat/turn-pick-overlay.mjs';
 
 const SYSTEM_ID = 'spaceholder';
 
@@ -120,6 +121,7 @@ export class SpaceHolderToken extends foundry.canvas.placeables.Token {
   /** @override */
   _refreshState() {
     super._refreshState();
+    this._muteDecorations();
     this._aimFrame(frameTarget({
       controlled: this.controlled,
       hover: this.hover || this.layer.highlightObjects,
@@ -225,6 +227,23 @@ export class SpaceHolderToken extends foundry.canvas.placeables.Token {
         for (const point of rest) border.lineTo(...point);
       }
     }
+  }
+
+  /**
+   * Everything drawn on the token (the pointer, the strip of effects, the tag, the tooltip) is a picture: a click on it
+   * is a click on the token. PIXI stops at the first child under the mouse even if that child takes no events, and the
+   * ring of the turn pick, which lies below them, would not get it.
+   * @protected
+   */
+  _muteDecorations() {
+    for (const child of this.children) if (child.eventMode === 'auto') child.eventMode = 'none';
+  }
+
+  /** @override The ring of the turn pick is outside the shape: the token answers for it too while it is there. */
+  _refreshShape() {
+    super._refreshShape();
+    const { shape } = this;
+    this.hitArea = { contains: (x, y) => shape.contains(x, y) || turnPickRingContains(this, x, y) };
   }
 
   /* -------------------------------------------- */

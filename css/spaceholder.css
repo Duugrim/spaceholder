@@ -6079,10 +6079,9 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 10px;
 }
-.window-app.spaceholder .anatomy-edit-part-dialog.anatomy-edit-part-dialog--tabbed .anatomy-edit-part-form-grid--exposure,
-.spaceholder .anatomy-edit-part-dialog.anatomy-edit-part-dialog--tabbed .anatomy-edit-part-form-grid--exposure {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 10px;
+.window-app.spaceholder .anatomy-edit-part-dialog.anatomy-edit-part-dialog--tabbed .anatomy-edit-part-form-grid--silhouette,
+.spaceholder .anatomy-edit-part-dialog.anatomy-edit-part-dialog--tabbed .anatomy-edit-part-form-grid--silhouette {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .window-app.spaceholder .anatomy-edit-part-dialog.anatomy-edit-part-dialog--tabbed .anatomy-edit-part-form,
 .spaceholder .anatomy-edit-part-dialog.anatomy-edit-part-dialog--tabbed .anatomy-edit-part-form {
@@ -7875,7 +7874,7 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   background: transparent;
   box-shadow: none;
   color: var(--sh-text);
-  pointer-events: auto;
+  pointer-events: none;
 }
 #spaceholder-token-quick-hud.is-empty,
 .spaceholder.sh-token-quick-hud.is-empty {
@@ -7919,6 +7918,10 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   align-items: flex-end;
   gap: var(--sh-token-quick-hud-gap);
   min-width: 0;
+}
+#spaceholder-token-quick-hud .sh-token-quick-hud__layout > *,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__layout > * {
+  pointer-events: auto;
 }
 #spaceholder-token-quick-hud .sh-token-quick-hud__stack,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__stack {
@@ -8786,6 +8789,58 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   align-items: stretch;
   gap: var(--sh-token-quick-hud-gap);
   overflow-x: hidden;
+}
+#spaceholder-token-quick-hud .sh-token-quick-hud__aim,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(2, 28px);
+  grid-auto-rows: 1fr;
+  gap: 1px;
+  align-self: stretch;
+  max-height: 72px;
+  overflow: hidden;
+  border: 1px solid var(--sh-border);
+  border-radius: 6px;
+  background: var(--sh-border);
+}
+#spaceholder-token-quick-hud .sh-token-quick-hud__aim-btn,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--sh-surface-2);
+  box-shadow: none;
+  color: var(--sh-text-dim);
+  font-size: 13px;
+  cursor: var(--cursor-pointer, pointer);
+}
+#spaceholder-token-quick-hud .sh-token-quick-hud__aim-btn i,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim-btn i {
+  margin: 0;
+}
+#spaceholder-token-quick-hud .sh-token-quick-hud__aim-btn:hover,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim-btn:hover {
+  background: var(--sh-surface-3);
+  color: var(--sh-text);
+}
+#spaceholder-token-quick-hud .sh-token-quick-hud__aim-btn.is-active,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim-btn.is-active {
+  background: var(--sh-token-quick-hud-active-bg);
+  box-shadow: inset 0 -2px 0 var(--sh-token-quick-hud-active-border);
+  color: var(--sh-text);
+}
+#spaceholder-token-quick-hud .sh-token-quick-hud__aim-btn:focus-visible,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim-btn:focus-visible {
+  outline: 2px solid var(--sh-token-quick-hud-active-border);
+  outline-offset: -2px;
 }
 #spaceholder-token-quick-hud .sh-token-quick-hud__selected-list,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__selected-list {
@@ -11571,7 +11626,7 @@ body.game :is(#chat, #chat-notifications, #chat-popout) .chat-message:has(.space
 }
 .spaceholder-action-journal__who::after {
   content: "·";
-  margin: 0 5px;
+  margin: 0 1px 0 5px;
   opacity: 0.6;
 }
 

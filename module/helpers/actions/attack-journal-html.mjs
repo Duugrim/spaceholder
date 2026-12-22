@@ -85,6 +85,8 @@ function _hitTitle(look, impact) {
   if (look.aim === 'crit') bits.push(_L(`${I18N}.Hit.Aim.crit`, 'Bullseye'));
   else if (look.aim === 'full') bits.push(_L(`${I18N}.Hit.Aim.full`, 'Full hit'));
   else if (look.aim === 'ramp') bits.push(_F(`${I18N}.Hit.Aim.ramp`, { percent: _percent(look.aimT) }, 'Glancing'));
+  if (impact.hard) bits.push(_F(`${I18N}.Hit.Hard`, { why: impact.hard }, `Penalty: ${impact.hard}`));
+  if (impact.aim) bits.push(_F(`${I18N}.Hit.AimedAt`, { target: _L(`SPACEHOLDER.AimTarget.${impact.aim}`, impact.aim) }, impact.aim));
   switch (look.result) {
     case 'wound':
       bits.push(impact.body?.share === undefined
@@ -213,7 +215,10 @@ function _renderTargets(log, idBase) {
 /**
  * The journal row of an attack.
  * @param {object} line journal line: `{ id, kind: 'attack', label, attack: AttackLog, ... }`
- * @param {{ nested?: boolean, renderApChip: (ap: number) => string }} ctx
+ * @param {object} ctx
+ * @param {boolean} [ctx.nested]
+ * @param {{ rowClass: string, gutter: string, who: string }} [ctx.reaction] marks of an attack made as a reaction
+ * @param {(ap: number) => string} ctx.renderApChip
  * @returns {string} an `<li>`
  */
 export function renderAttackRowHtml(line, ctx) {
@@ -227,11 +232,13 @@ export function renderAttackRowHtml(line, ctx) {
     _F(`${I18N}.Summary`, { shots: String(totals.shots), hits: String(totals.hits) }, `${totals.shots} / ${totals.hits}`),
   ].filter(Boolean).join(' · ');
   const nestedClass = ctx.nested ? ' spaceholder-action-journal__row--nested' : '';
+  const { rowClass = '', gutter = '', who = '' } = ctx.reaction ?? {};
 
-  return `<li class="spaceholder-action-journal__row spaceholder-action-journal__row--attack${nestedClass}" data-line-id="${_esc(line.id || '')}" data-event-id="${_esc(line.combatEventId || '')}">
+  return `<li class="spaceholder-action-journal__row spaceholder-action-journal__row--attack${rowClass}${nestedClass}" data-line-id="${_esc(line.id || '')}" data-event-id="${_esc(line.combatEventId || '')}">
+      ${gutter}
       <span class="spaceholder-action-journal__main">
         <span class="spaceholder-action-journal__kind"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></span>
-        <span class="spaceholder-action-journal__text">${_esc(line.label || '')}</span>
+        <span class="spaceholder-action-journal__text">${who}${_esc(line.label || '')}</span>
       </span>
       ${ctx.renderApChip(ap)}
       <div class="spaceholder-action-journal__attack-body">

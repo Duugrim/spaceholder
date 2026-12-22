@@ -33,6 +33,10 @@ import {
   sanitizeHeightM,
   sanitizeSpeedMps,
   stripDeprecatedPartFields,
+  partSilhouette,
+  defaultSilhouette,
+  SILHOUETTE_CENTER_FIELDS,
+  SILHOUETTE_SIZE_FIELDS,
   DEFAULT_ANATOMY_HEIGHT_M,
   DEFAULT_ANATOMY_SPEED_MPS,
   INNER_TAG_VITAL,
@@ -634,6 +638,8 @@ export class AnatomyEditor {
     propsCol.className = "anatomy-editor-panel-center-props";
     const materialLabel = materialDisplayName(bodyPart.material) || sanitizePartMaterial(bodyPart.material);
     const facesLabel = sanitizeFaces(bodyPart.faces).join(", ");
+    const silhouette = partSilhouette(bodyPart);
+    const silhouetteLabel = silhouette ? SILHOUETTE_SIZE_FIELDS.map((field) => silhouette[field]).join(" × ") : "—";
     const isRoot = partId === resolveRootRef(this.actor?.system?.health?.bodyParts, this.actor?.system?.anatomy?.rootRef);
     const rootRow = isRoot
       ? `<div class="anatomy-editor-panel-row"><span class="anatomy-editor-panel-label">${game.i18n.localize("SPACEHOLDER.AnatomyGroups.Root")}</span><span class="anatomy-editor-panel-value">✓</span></div>`
@@ -650,7 +656,8 @@ export class AnatomyEditor {
       <div class="anatomy-editor-panel-row"><span class="anatomy-editor-panel-label">Max HP</span><span class="anatomy-editor-panel-value">${bodyPart.maxHp ?? 0}</span></div>
       <div class="anatomy-editor-panel-row"><span class="anatomy-editor-panel-label">Материал</span><span class="anatomy-editor-panel-value">${materialLabel}</span></div>
       <div class="anatomy-editor-panel-row"><span class="anatomy-editor-panel-label">Стороны</span><span class="anatomy-editor-panel-value">${facesLabel}</span></div>
-      <div class="anatomy-editor-panel-row"><span class="anatomy-editor-panel-label">Высота</span><span class="anatomy-editor-panel-value">${sanitizeHeightFrac(bodyPart.heightFrac).toFixed(2)}</span></div>`;
+      <div class="anatomy-editor-panel-row"><span class="anatomy-editor-panel-label">Высота</span><span class="anatomy-editor-panel-value">${sanitizeHeightFrac(bodyPart.heightFrac).toFixed(2)}</span></div>
+      <div class="anatomy-editor-panel-row"><span class="anatomy-editor-panel-label">${game.i18n.localize("SPACEHOLDER.AnatomyGroups.Silhouette.Size")}</span><span class="anatomy-editor-panel-value">${silhouetteLabel}</span></div>`;
     propsCol.appendChild(propsBlock);
 
     const itemCollection = this.actor?.items;
@@ -1000,6 +1007,12 @@ export class AnatomyEditor {
     const faceChecks = ANATOMY_FACES.filter((face) => readField(basicForm, `#ep-face-${face}`)?.checked);
     const faces = sanitizeFaces(faceChecks.length ? faceChecks : part.faces);
 
+    const silhouette = { ...(part.silhouette ?? {}) };
+    for (const field of [...SILHOUETTE_CENTER_FIELDS, ...SILHOUETTE_SIZE_FIELDS]) {
+      const raw = readField(basicForm, `#ep-silhouette-${field}`)?.value;
+      if (raw !== undefined && raw !== "") silhouette[field] = Number(raw);
+    }
+
     const applyFields = (partData) => {
       partData.name = name;
       partData.maxHp = maxHp;
@@ -1008,6 +1021,8 @@ export class AnatomyEditor {
       partData.y = y;
       partData.heightFrac = heightFrac;
       partData.faces = faces;
+      // A box without a size is no silhouette: the part keeps the one it had.
+      if (partSilhouette({ silhouette })) partData.silhouette = partSilhouette({ silhouette });
       stripDeprecatedPartFields(partData);
     };
 
@@ -1053,6 +1068,11 @@ export class AnatomyEditor {
       const label = face === "front" ? "Спереди" : "Сзади";
       return `<label class="anatomy-edit-face-check"><input type="checkbox" id="ep-face-${face}" ${checked}/> ${label}</label>`;
     }).join("");
+    const silhouetteInput = (field) => {
+      const min = SILHOUETTE_SIZE_FIELDS.includes(field) ? ' min="0.01"' : "";
+      const label = game.i18n.localize(`SPACEHOLDER.AnatomyGroups.Silhouette.${field}`);
+      return `<div class="form-group"><label>${label}</label><input type="number" id="ep-silhouette-${field}" value="${part.silhouette?.[field] ?? ""}" step="0.01"${min}/></div>`;
+    };
     section.innerHTML = `
       <form data-edit-part-basic-form class="anatomy-edit-part-form">
         <div class="anatomy-edit-part-form-grid">
@@ -1070,6 +1090,10 @@ export class AnatomyEditor {
         <div class="form-group">
           <label>Стороны (слоты брони)</label>
           <div class="anatomy-edit-faces">${faceChecks}</div>
+        </div>
+        <div class="form-group"><label>${game.i18n.localize("SPACEHOLDER.AnatomyGroups.Silhouette.Title")}</label></div>
+        <div class="anatomy-edit-part-form-grid anatomy-edit-part-form-grid--silhouette">
+          ${[...SILHOUETTE_CENTER_FIELDS, ...SILHOUETTE_SIZE_FIELDS].map(silhouetteInput).join("")}
         </div>
       </form>`;
     return section;
@@ -1468,6 +1492,7 @@ export class AnatomyEditor {
               x,
               y,
               heightFrac: 0.5,
+              silhouette: defaultSilhouette(this.actor.system.heightM),
               faces: ["front"],
               tags: [],
               relations: [],

@@ -72,7 +72,7 @@ addShot(log, {
 addShot(log, {
   apCost: 6, baseApCost: 8, ids: ['shot_2a', 'shot_2b'],
   passes: ['Crate · confidence 1 (Red zone) is not above resistance 1 (in combat) — flies past'],
-  impacts: [hit('Orc <b>Boss</b>', { shotId: 'shot_2a' }), hit('Orc <b>Boss</b>', { shotId: 'shot_2a', clock: 12, crit: true, pickedGroup: 'Head' }), hit('Bandit', { shotId: 'shot_2b', kind: 'area', outcome: 'area', queued: true })],
+  impacts: [hit('Orc <b>Boss</b>', { shotId: 'shot_2a' }), hit('Orc <b>Boss</b>', { shotId: 'shot_2a', clock: 12, crit: true, picked: true }), hit('Bandit', { shotId: 'shot_2b', kind: 'area', outcome: 'area', queued: true })],
 });
 addShot(log, { apCost: 6, baseApCost: 8, ids: ['shot_3a'], luck: { zone: 'red', zoneLabel: 'Red zone', confidence: 1, clamped: false }, impacts: [] });
 

@@ -30,7 +30,7 @@ function _sanitizeAimingArcSystemData(systemData) {
   const cfg = CONFIG?.SPACEHOLDER?.aimingArc ?? {};
   const standardZoneCount = Math.max(1, Number(cfg.standardZoneCount) || 4);
   const defaults = Array.isArray(cfg.defaultZoneWeights) ? cfg.defaultZoneWeights : [5, 15, 25, 30];
-  const defaultPurpleZoneDeg = Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 1);
+  const defaultPurpleZoneDeg = Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 0);
   const defaultTotalArcDeg = Math.max(0, Number(cfg.defaultTotalArcDeg) || 90);
   const defaultDeadZoneDeg = Math.max(0, Number(cfg.defaultDeadZoneDeg) || 0);
   const defaultBaseDev = Math.max(0, Number(cfg.defaultDeviationBaseDeg) || 1);

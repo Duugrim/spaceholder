@@ -33,6 +33,11 @@ const ICONS = Object.freeze({
   skip: 'fa-ellipsis',
 });
 
+/** A number that was measured: `null` is "not known", not zero. */
+function isKnown(value) {
+  return value !== null && value !== undefined && Number.isFinite(Number(value));
+}
+
 /** A number for a line of text: hundredths at most, no trailing zeros; `?` when it is not a number. */
 export function formatValue(value) {
   const n = Number(value);
@@ -555,14 +560,18 @@ function buildStageDetail(stage, { projectile, layer, energy, withPct, typeLabel
 
   const rows = [];
   const row = (key, value, fallback) => rows.push({ label: t(`${I18N}.Row.${key}`, fallback), value: String(value) });
+  // A wall that stops the shot outright knows how much it held, not of what type.
+  const damageLabel = (type) => (type
+    ? f(`${I18N}.Row.Damage`, { type: typeLabel(type) }, `Damage (${typeLabel(type)})`)
+    : t(`${I18N}.Hit.Damage`, 'Damage'));
   if (many) {
     for (const l of lanes) {
       const lead = primaryItem({ items: itemsOfLane(stage, l) });
-      if (!lead || !Number.isFinite(Number(lead.eIn))) continue;
+      if (!lead || !isKnown(lead.eIn)) continue;
       const out = lead.verdict === 'hold' ? 0 : lead.eOut;
       rows.push({ label: f(`${I18N}.Row.Lane`, { n: String(l + 1) }, `Projectile ${l + 1}`), value: `${withPct(lead.eIn)} → ${lead.verdict === 'hold' ? '0' : withPct(out)}` });
     }
-  } else if (Number.isFinite(Number(primary.eIn))) {
+  } else if (isKnown(primary.eIn)) {
     row('Energy', `${withPct(primary.eIn)} → ${withPct(primary.eOut)}`, 'Energy');
   }
   if (stage.resist) row('Resist', formatValue(stage.resist), 'Layer resistance');
@@ -580,12 +589,12 @@ function buildStageDetail(stage, { projectile, layer, energy, withPct, typeLabel
       byType.set(item.type, total);
     }
     for (const [type, total] of byType) {
-      rows.push({ label: f(`${I18N}.Row.Damage`, { type: typeLabel(type) }, `Damage (${typeLabel(type)})`), value: `${formatValue(total.dIn)} → ${formatValue(total.dOut)}` });
+      rows.push({ label: damageLabel(type), value: `${formatValue(total.dIn)} → ${formatValue(total.dOut)}` });
     }
   } else {
     for (const item of stage.items ?? []) {
       if (item.dIn === null && item.dOut === null) continue;
-      rows.push({ label: f(`${I18N}.Row.Damage`, { type: typeLabel(item.type) }, `Damage (${typeLabel(item.type)})`), value: `${formatValue(item.dIn)} → ${formatValue(item.dOut)}` });
+      rows.push({ label: damageLabel(item.type), value: `${formatValue(item.dIn)} → ${formatValue(item.dOut)}` });
     }
     for (const item of (stage.items ?? []).filter((candidate) => candidate !== primary && candidate.eIn !== null)) {
       rows.push({ label: f(`${I18N}.Row.OtherType`, { type: typeLabel(item.type) }, typeLabel(item.type)), value: `${withPct(item.eIn)} → ${withPct(item.eOut)}` });
@@ -594,7 +603,12 @@ function buildStageDetail(stage, { projectile, layer, energy, withPct, typeLabel
   if (stage.lostBefore && laneCount === 1) row('Lost', formatValue(stage.lostBefore), 'Lost before the layer');
   const notes = stage.notes ?? {};
   if (notes.wear) row('Wear', f(`${I18N}.Row.WearValue`, { wear: formatValue(notes.wear), integrity: formatValue(notes.integrity) }, `${formatValue(notes.wear)}`), 'Layer wear');
-  if (notes.conduct?.length) row('Conduct', notes.conduct.map((c) => `${typeLabel(c.type)} ${formatValue(c.amount)}`).join(', '), 'Hands on a blow');
+  if (notes.conduct?.length) {
+    // The blow of all the projectiles together, by type.
+    const blows = new Map();
+    for (const c of notes.conduct) blows.set(c.type, (blows.get(c.type) ?? 0) + (Number(c.amount) || 0));
+    row('Conduct', [...blows].map(([type, amount]) => `${typeLabel(type)} ${formatValue(amount)}`).join(', '), 'Hands on a blow');
+  }
   if (notes.deposit) row('Deposit', formatValue(notes.deposit), 'Tissue takes damage');
   if (notes.organs?.length) row('Organs', notes.organs.join(', '), 'Organs hit');
   return { headline, source: stage.source ?? '', rows };

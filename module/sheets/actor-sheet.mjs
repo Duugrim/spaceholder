@@ -8,6 +8,7 @@ import { enrichHTMLWithFactionIcons, resolveFactionDisplay } from '../helpers/fa
 import { getWorldFactionActors } from '../helpers/user-factions.mjs';
 import { DAMAGE_TYPES } from '../helpers/damage/damage-types.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from '../helpers/hud-selection.mjs';
+import { lootErrorText, lootPartnerToken, tokenOfActor } from '../helpers/item-piles-sh/loot-partner.mjs';
 import { ACTION_DRAG_TYPE, actionApShown, collectActorActions, executeActorAction, getActorActionPoints, listableActions, openItemInteractMenu, getFavoriteActionIds, toggleFavoriteAction } from '../helpers/actions/action-service.mjs';
 import { describeApCounter, ensureCharacterApSynced } from '../helpers/actions/transaction-ledger.mjs';
 import { openSimpleContextMenu, closeSimpleContextMenu } from '../helpers/simple-context-menu.mjs';
@@ -427,7 +428,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     const legacyPurple = Number(legacyZones[0]);
     srcAimingArc.purpleZoneDeg = Number.isFinite(purpleRaw)
       ? Math.max(0, purpleRaw)
-      : (Number.isFinite(legacyPurple) ? Math.max(0, legacyPurple) : Math.max(0, Number(aimingArcCfg.defaultPurpleZoneDeg) || 1));
+      : (Number.isFinite(legacyPurple) ? Math.max(0, legacyPurple) : Math.max(0, Number(aimingArcCfg.defaultPurpleZoneDeg) || 0));
     const totalRaw = Number(srcAimingArc.totalArcDeg);
     const legacyTotal = legacyZones.slice(1).reduce((sum, v) => sum + Math.max(0, Number(v) || 0), 0);
     const defaultTotal = Math.max(0, Number(aimingArcCfg.defaultTotalArcDeg) || 90);
@@ -464,7 +465,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     const legacyPurple = Number(legacyZones[0]);
     const purpleZoneDeg = Number.isFinite(purpleRaw)
       ? Math.max(0, purpleRaw)
-      : (Number.isFinite(legacyPurple) ? Math.max(0, legacyPurple) : Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 1));
+      : (Number.isFinite(legacyPurple) ? Math.max(0, legacyPurple) : Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 0));
     const totalArcRaw = Number(this.actor?.system?.aimingArc?.totalArcDeg);
     const legacyTotalArc = legacyZones.slice(1).reduce((sum, val) => sum + Math.max(0, Number(val) || 0), 0);
     const totalArcDeg = Number.isFinite(totalArcRaw)
@@ -2106,7 +2107,10 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     // Re-apply active tab on every render to ensure section classes are correct
     const hasAnyParts = !!(this.actor.system?.health?.bodyParts && Object.keys(this.actor.system.health.bodyParts).length);
     const desiredTab = this._activeTabPrimary ?? this.tabGroups?.primary ?? (hasAnyParts ? 'overview' : 'health');
-    try { this.changeTab(desiredTab, 'primary', { updatePosition: false, force: true }); } catch (e) { /* ignore */ }
+    // A faction has no tabs. The deferred `changeTab` of Foundry throws past this try, so ask first.
+    if (el?.querySelector(`.tabs [data-group="primary"][data-tab="${desiredTab}"]`)) {
+      try { this.changeTab(desiredTab, 'primary', { updatePosition: false, force: true }); } catch (e) { /* ignore */ }
+    }
 
     if (this.actor?.type === 'character') {
       this._bindSkillsSheet(el);
@@ -2211,32 +2215,36 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         return item;
       };
 
-      const pickTargetActor = () => {
-        const controlled = canvas?.tokens?.controlled ?? [];
-        const actor = controlled?.[0]?.actor ?? null;
-        if (!actor || actor.id === this.actor.id) return null;
-        return actor;
+      const pileTokenUuid = tokenOfActor(this.actor)?.uuid ?? '';
+      const pickPartner = () => {
+        const token = lootPartnerToken();
+        if (!token) ui.notifications?.warn?.(game.i18n.localize('SPACEHOLDER.ItemPilesSh.Errors.TargetActorRequired'));
+        return token;
+      };
+      /** Run a request to the container and say why it was refused. */
+      const deal = async (request) => {
+        const api = game.spaceholder?.itemPilesSh?.api;
+        if (!api) return;
+        try {
+          await request(api);
+        } catch (error) {
+          ui.notifications?.warn?.(lootErrorText(error));
+        }
+        if (this.rendered) this.render(false);
       };
 
       const transferToTarget = async (item, quantity, mode = 'transfer') => {
-        const targetActor = pickTargetActor();
-        if (!targetActor) {
-          ui.notifications?.warn?.(game.i18n?.localize?.('SPACEHOLDER.ItemPilesSh.Errors.TargetActorRequired') ?? 'Select a target token first.');
-          return;
-        }
-        const api = game.spaceholder?.itemPilesSh?.api;
-        if (!api) return;
+        const partner = pickPartner();
+        if (!partner) return;
         const qty = Math.max(1, Number.parseInt(String(quantity ?? 1), 10) || 1);
         const payload = {
           fromItemUuid: item.uuid,
-          toActorUuid: targetActor.uuid,
+          toActorUuid: partner.actor.uuid,
           quantity: qty,
-          sourceTokenUuid: canvas?.tokens?.controlled?.[0]?.document?.uuid ?? '',
-          pileTokenUuid: this.actor?.getActiveTokens?.(true, true)?.[0]?.document?.uuid ?? '',
+          sourceTokenUuid: partner.uuid,
+          pileTokenUuid,
         };
-        if (mode === 'split') await api.splitItem(payload);
-        else await api.transferItem(payload);
-        this.render(false);
+        await deal((api) => (mode === 'split' ? api.splitItem(payload) : api.transferItem(payload)));
       };
 
       el.querySelectorAll('[data-action="sh-loot-take"]').forEach((btn) => {
@@ -2271,20 +2279,14 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       el.querySelectorAll('[data-action="sh-loot-take-all"]').forEach((btn) => {
         btn.addEventListener('click', async (ev) => {
           ev.preventDefault();
-          const targetActor = pickTargetActor();
-          if (!targetActor) {
-            ui.notifications?.warn?.(game.i18n?.localize?.('SPACEHOLDER.ItemPilesSh.Errors.TargetActorRequired') ?? 'Select a target token first.');
-            return;
-          }
-          const api = game.spaceholder?.itemPilesSh?.api;
-          if (!api) return;
-          await api.transferAll({
+          const partner = pickPartner();
+          if (!partner) return;
+          await deal((api) => api.transferAll({
             fromActorUuid: this.actor.uuid,
-            toActorUuid: targetActor.uuid,
-            sourceTokenUuid: this.actor?.getActiveTokens?.(true, true)?.[0]?.document?.uuid ?? '',
-            pileTokenUuid: targetActor?.getActiveTokens?.(true, true)?.[0]?.document?.uuid ?? '',
-          });
-          this.render(false);
+            toActorUuid: partner.actor.uuid,
+            sourceTokenUuid: partner.uuid,
+            pileTokenUuid,
+          }));
         });
       });
 
@@ -2292,11 +2294,9 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         btn.addEventListener('click', async (ev) => {
           ev.preventDefault();
           const targetActor = this.actor;
-          const sourceActor = pickTargetActor();
-          if (!sourceActor || sourceActor.id === targetActor.id) {
-            ui.notifications?.warn?.(game.i18n?.localize?.('SPACEHOLDER.ItemPilesSh.Errors.TargetActorRequired') ?? 'Select a source token first.');
-            return;
-          }
+          const partner = pickPartner();
+          if (!partner) return;
+          const sourceActor = partner.actor;
           const sourceItems = sourceActor.items.filter((it) => it?.type === 'item');
           if (!sourceItems.length) {
             ui.notifications?.info?.(game.i18n?.localize?.('SPACEHOLDER.ItemPilesSh.Errors.NoItemsToPut') ?? 'No items to transfer.');
@@ -2333,14 +2333,13 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
                   const qty = Math.max(1, Number.parseInt(root?.querySelector?.('#sh-loot-put-qty')?.value ?? '1', 10) || 1);
                   const item = sourceActor.items.get(itemId);
                   if (!item) return;
-                  await game.spaceholder?.itemPilesSh?.api?.transferItem({
+                  await deal((api) => api.transferItem({
                     fromItemUuid: item.uuid,
                     toActorUuid: targetActor.uuid,
                     quantity: qty,
-                    sourceTokenUuid: canvas?.tokens?.controlled?.[0]?.document?.uuid ?? '',
-                    pileTokenUuid: targetActor?.getActiveTokens?.(true, true)?.[0]?.document?.uuid ?? '',
-                  });
-                  this.render(false);
+                    sourceTokenUuid: partner.uuid,
+                    pileTokenUuid,
+                  }));
                 }
               },
               { action: 'cancel', label: game.i18n?.localize?.('SPACEHOLDER.Actions.Cancel') ?? 'Cancel', icon: 'fa-solid fa-times' }
@@ -4306,8 +4305,8 @@ export class SpaceHolderLootSheet extends SpaceHolderBaseActorSheet {
               fromItemUuid: dropped.uuid,
               toActorUuid: this.actor.uuid,
               quantity: qty,
-              sourceTokenUuid: sourceActor?.getActiveTokens?.(true, true)?.[0]?.document?.uuid ?? '',
-              pileTokenUuid: this.actor?.getActiveTokens?.(true, true)?.[0]?.document?.uuid ?? '',
+              sourceTokenUuid: tokenOfActor(sourceActor)?.uuid ?? '',
+              pileTokenUuid: tokenOfActor(this.actor)?.uuid ?? '',
             });
             this.render(false);
             return;
@@ -4327,7 +4326,8 @@ export class SpaceHolderLootSheet extends SpaceHolderBaseActorSheet {
           }
           this.render(false);
         } catch (error) {
-          console.error('SpaceHolder | loot sheet drop handler failed', error);
+          ui.notifications?.warn?.(lootErrorText(error));
+          console.warn('SpaceHolder | loot sheet drop handler failed', error);
         }
       };
       form.addEventListener('dragover', (e) => {
@@ -4345,15 +4345,8 @@ export class SpaceHolderLootSheet extends SpaceHolderBaseActorSheet {
     el.querySelectorAll('[data-action="sh-loot-open-from-token"]').forEach((btn) => {
       btn.addEventListener('click', async (ev) => {
         ev.preventDefault();
-        const controlledDocs = (canvas?.tokens?.controlled ?? []).map((t) => t?.document).filter(Boolean);
-        const pileToken =
-          controlledDocs.find((d) => String(d?.actorId || '') === String(this.actor.id || '')) ||
-          this.actor?.getActiveTokens?.(true, true)?.[0]?.document ||
-          canvas?.tokens?.placeables?.find?.((t) => String(t?.actor?.id || '') === String(this.actor.id || ''))?.document ||
-          null;
-        const sourceToken =
-          controlledDocs.find((d) => String(d?.actorId || '') !== String(this.actor.id || '')) ||
-          null;
+        const pileToken = tokenOfActor(this.actor);
+        const sourceToken = lootPartnerToken();
 
         if (!sourceToken) {
           ui.notifications?.warn?.(game.i18n?.localize?.('SPACEHOLDER.ItemPilesSh.Errors.SourceTokenRequired') ?? 'Select a non-loot token first.');
@@ -4371,7 +4364,7 @@ export class SpaceHolderLootSheet extends SpaceHolderBaseActorSheet {
           });
           ui.notifications?.info?.(game.i18n?.localize?.('SPACEHOLDER.ItemPilesSh.Container.OpenSuccess') ?? 'Container opened.');
         } catch (error) {
-          ui.notifications?.warn?.(String(error?.message || error));
+          ui.notifications?.warn?.(lootErrorText(error));
         }
       });
     });

@@ -234,6 +234,7 @@
           </div>
         </div>
 
+        {{#if isCharacter}}
         <div
           class="sh-token-quick-hud__health"
           role="group"
@@ -246,12 +247,31 @@
           <span class="sh-token-quick-hud__health-track" aria-hidden="true"></span>
           <span class="sh-token-quick-hud__health-value">—</span>
         </div>
+        {{/if}}
       </aside>
 
       {{!-- Center: the loadout, the tray of item cards and, at the bottom, the actions. --}}
       <div class="sh-token-quick-hud__stack">
         {{#if hasSelection}}
           <div class="sh-token-quick-hud__selected" role="group" aria-label="{{selectedLabel}}">
+            {{#if aimSwitch}}
+              <div class="sh-token-quick-hud__aim" role="group" aria-label="{{aimSwitchLabel}}">
+                {{#each aimSwitch as |t|}}
+                  <button
+                    type="button"
+                    class="sh-token-quick-hud__aim-btn {{#if t.active}}is-active{{/if}}"
+                    data-action="aim-target"
+                    data-aim-target="{{t.id}}"
+                    data-focus-scope="aim-{{t.id}}"
+                    data-tooltip="{{@root.aimSwitchLabel}}: {{t.label}}"
+                    aria-label="{{@root.aimSwitchLabel}}: {{t.label}}"
+                    aria-pressed="{{#if t.active}}true{{else}}false{{/if}}"
+                  >
+                    <i class="{{t.icon}}" aria-hidden="true"></i>
+                  </button>
+                {{/each}}
+              </div>
+            {{/if}}
             <div class="sh-token-quick-hud__selected-list">
               {{#each selectedGroups as |g|}}
                 <div class="sh-token-quick-hud__selected-row">

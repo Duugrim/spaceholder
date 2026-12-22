@@ -812,6 +812,7 @@
       }
     },
     "Actions": {
+      "Open": "Open",
       "Add": "Add",
       "Create": "Create",
       "New": "New",
@@ -889,11 +890,19 @@
         "EdgeEnergy": {
           "Name": "Energy at the edge of the hitbox (%)",
           "Hint": "How much of the projectile's energy is left for a hit on the very edge of the hitbox. The damage follows the energy: armour is pierced worse, and a target without armour takes less damage."
+        },
+        "Spread": {
+          "Name": "Drift at the edge of the hitbox (% of the body size)",
+          "Hint": "How far from the aim target a hit at the very edge of the hitbox drifts. There is no drift in the full-hit zone; it grows evenly towards the edge."
+        },
+        "Penalty": {
+          "Name": "Penalty of a hard hit (% of the way to the edge)",
+          "Hint": "When the confidence of the shot equals the resistance of the target, the hit counts as one closer to the edge of the hitbox: it loses this share of the way left to the edge. Less energy, more drift, no bullseye."
         }
       },
       "PenetrationOverlay": {
         "Name": "Penetration over the tokens",
-        "Hint": "Show semi-transparent cards over the tokens a shot goes through, with the layers the projectile pierces. They fade after a few seconds; the button of the shot in chat opens the details. Affects only your client."
+        "Hint": "Show semi-transparent cards over the tokens a shot goes through, with the layers the projectile pierces. They fade after a few seconds; a click on the hit row in chat opens the details. Affects only your client."
       },
       "ShotTrailFade": {
         "Name": "Shot trail lifetime (seconds)",
@@ -968,20 +977,31 @@
       "TypeCritical": "Critical",
       "FaceFront": "Front",
       "FaceBack": "Back",
-      "Names": {
-        "legs": "Legs",
-        "arms": "Arms",
-        "senses": "Senses",
-        "vitals": "Vitals"
-      },
       "Root": "Anatomy root",
       "RootNote": "Losing the root, or any part, takes everything below it along the \"Parent\" links. Changing the root turns the chain of parents around up to the new root.",
       "RootDeleteBlocked": "The anatomy root cannot be deleted: make another part the root first (the Groups button).",
-      "TreeBroken": "The \"Parent\" link tree is broken"
+      "TreeBroken": "The \"Parent\" link tree is broken",
+      "Silhouette": {
+        "Title": "Silhouette, m: centre of the part and its size",
+        "Size": "Silhouette, m",
+        "u": "To the right",
+        "v": "Forward",
+        "h": "Above floor",
+        "w": "Width",
+        "l": "Depth",
+        "ht": "Height"
+      }
+    },
+    "AimTarget": {
+      "Title": "Aim target",
+      "center": "Centre of mass",
+      "head": "Head",
+      "movement": "Legs",
+      "manipulation": "Arms"
     },
     "HitQuality": {
       "CritDialog": "Bullseye: where to land — {name}",
-      "CritDialogHint": "Close the window and the group is rolled.",
+      "CritDialogHint": "Close the window for a usual hit.",
       "Crit": "crit",
       "Full": "full hit",
       "Glancing": "glancing"
@@ -1182,6 +1202,8 @@
           "green": "Green zone",
           "purple": "Purple zone"
         },
+        "Hard": "Hard hit, confidence = resistance: {why}",
+        "AimedAt": "Aimed at: {target}",
         "Aim": {
           "crit": "Bullseye",
           "full": "Full hit",
@@ -1243,7 +1265,7 @@
         "TissueShell": "{layer}: the shell stopped it",
         "Skip": "{layer}: not touched, the layer is damaged",
         "Gap": "{layer}: missed, a gap in the cover (cover {coverage}%)",
-        "WallOpaque": "{layer}: a wall without material stops the shot",
+        "WallOpaque": "{layer}: a wall without material or thickness stops the shot",
         "WallUnbounded": "{layer}: no far face, the shot is stopped",
         "LanesPass": "{layer}: all {total} projectiles pierce it",
         "LanesHold": "{layer} stops all {total} projectiles",
@@ -1271,7 +1293,11 @@
         "Centrality": "Centrality",
         "Energy": "Energy",
         "Quality": "Hit",
-        "Picked": "Group picked",
+        "Aim": "Aimed at",
+        "AimPicked": "picked by the shooter",
+        "Hard": "Hard hit (confidence = resistance)",
+        "Drift": "Drift",
+        "DriftValue": "{m} m",
         "Part": "Body part",
         "Damage": "Damage",
         "NoWound": "no wound",
@@ -1285,6 +1311,12 @@
         "Failed": "damage not applied",
         "Coverage": "Coverage",
         "Mode": "Mode",
+        "ModeValue": {
+          "proportional": "by coverage",
+          "any": "any coverage",
+          "center": "target centre",
+          "full": "full coverage only"
+        },
         "EffectScale": "Effect",
         "Pellets": "Projectiles",
         "Count": "{label} ×{count}"
@@ -1342,7 +1374,10 @@
       "IndicatorDone": "Done",
       "IndicatorPending": "Pending",
       "NewSide": "Select side",
-      "OrNewSide": "Or enter custom side",
+      "OrNewSide": "Or a side of your own",
+      "OrNewSidePlaceholder": "For example: third party",
+      "ApBadge": "AP {value}/{max}",
+      "RoundBadge": "R{round}",
       "Side": {
         "friendly": "Friendly",
         "neutral": "Neutral",
@@ -1582,9 +1617,23 @@
       "StartAiming": "Start aiming",
       "Cancel": "Cancel"
     },
+    "FactionSheet": {
+      "Color": "Color",
+      "Link": "Link",
+      "LinkPlaceholder": "Journal UUID"
+    },
+    "AnatomyEditor": {
+      "NotSelected": "Not selected",
+      "LinkMode": "Link mode",
+      "Groups": "Anatomy groups",
+      "AddPart": "Add body part",
+      "GridSize": "Anatomy grid size",
+      "EditMode": "Edit mode"
+    },
     "TokenPointer": {
       "Settings": {
         "Title": "Token Pointer Settings",
+        "Tab": "Pointer",
         "Color": "Color",
         "Distance": "Distance",
         "Scale": "Scale",
@@ -1595,7 +1644,7 @@
         "FlipHorizontal": "Flip Token Horizontally",
         "UnderToken": "Render Under Token",
         "PointerType": "Pointer Type",
-        "DisableATR": "Disable ATR"
+        "DisableATR": "Do not rotate the token on move"
       },
       "Mode": {
         "Off": "Off",
@@ -1617,7 +1666,9 @@
     },
     "TokenRotator": {
       "Settings": {
-        "Title": "Token Rotator Settings",
+        "Title": "Token rotation",
+        "MenuLabel": "Configure",
+        "MenuHint": "Angle snapping, smoothness and update rate while a token is being rotated.",
         "SnapByDefault": "Snap by Default",
         "SmoothRotation": "Smooth Rotation",
         "FastPreview": "Fast Preview",
@@ -1631,7 +1682,7 @@
       "HitPickerTool": {
         "Title": "Choose where shots land",
         "Dialog": "Where did it land: {name}",
-        "DialogHint": "Close the window and the part is rolled."
+        "DialogHint": "Close the window for a usual hit."
       },
       "AimingArcHoverTool": {
         "Title": "Show aiming arc",
@@ -1895,7 +1946,7 @@
         "DiagnosticSpread": "{delta}",
         "DiagnosticSpreadLine": "Spread: {value}",
         "DiagnosticAreaHit": "{name} · AoE · from {clock} o'clock · coverage {coverage}% · {mode} · effect ×{scale}",
-        "DiagnosticPass": "{name} · confidence {confidence} ({zone}) is not above resistance {resistance}{reasons} — flies past",
+        "DiagnosticPass": "{name} · confidence {confidence} ({zone}) is below resistance {resistance}{reasons} — flies past",
         "ResistanceStates": {
           "combatReady": "combat ready",
           "moving": "moving",
@@ -2041,6 +2092,7 @@
       }
     },
     "ItemPilesSh": {
+      "PileName": "Item pile",
       "DropFailed": "Failed to drop item onto canvas",
       "Actions": {
         "Take": "Take",
@@ -2051,7 +2103,7 @@
       },
       "Container": {
         "LootTitle": "Loot container",
-        "LootHint": "Select your token, then transfer items from this container.",
+        "LootHint": "Your selected token takes and puts the items; with the pile itself selected, the token selected before it.",
         "Empty": "Container is empty",
         "SettingsTitle": "Container settings",
         "IsContainer": "Acts as container",
@@ -2069,6 +2121,12 @@
         "OpenSuccess": "Container access granted"
       },
       "Errors": {
+        "NoGm": "Piles and containers need a GM online.",
+        "TooFar": "Too far from the container.",
+        "Locked": "The container is locked and there is no key.",
+        "NoAccess": "You have no access to this container.",
+        "CannotSplit": "Nothing to split: the stack has one item.",
+        "CannotSplitContainer": "A container with something in it cannot be split.",
         "TargetActorRequired": "Select an actor token first.",
         "NoItemsToPut": "No items available to put into container.",
         "SourceTokenRequired": "Select a non-loot token first.",

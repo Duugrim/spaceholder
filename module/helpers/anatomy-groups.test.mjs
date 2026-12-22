@@ -9,7 +9,6 @@
 import { readFileSync } from 'node:fs';
 import {
   INNER_STATUS,
-  availableHitGroups,
   computeDeathState,
   computeInnerState,
   getGroupAbility,
@@ -99,8 +98,6 @@ function assert(label, cond, detail) {
   assert('groupSlotRefs: aliveOnly leaves lost parts out',
     groupSlotRefs(bodyParts, actor.system.anatomy.groups[0], { aliveOnly: true }).length === 0
     && groupSlotRefs(bodyParts, actor.system.anatomy.groups[1], { aliveOnly: true }).join() === 'leg#1,leg#2');
-  assert('availableHitGroups: a group whose parts are all lost cannot be hit',
-    availableHitGroups(actor).map((g) => g.id).join() === 'legs');
   assert('getGroupAbility: lost parts count as 0 HP', getGroupAbility(actor, 'arms') === 0);
   assert('getGroupAbility: current / max over the members',
     Math.abs(getGroupAbility(actor, 'legs') - 45 / 70) < 1e-9, getGroupAbility(actor, 'legs'));

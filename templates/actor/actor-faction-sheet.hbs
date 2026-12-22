@@ -10,7 +10,7 @@
 
       {{!-- Цвет фракции --}}
       <div class="form-group faction-color">
-        <label for="system.fColor">Цвет</label>
+        <label for="system.fColor">{{localize "SPACEHOLDER.FactionSheet.Color"}}</label>
         <div class="form-fields">
           <input type="color" name="system.fColor" value="{{system.fColor}}" />
         </div>
@@ -23,7 +23,7 @@
 
     {{!-- Ссылка --}}
     <div class="form-group">
-      <label for="system.fLink">Ссылка</label>
+      <label for="system.fLink">{{localize "SPACEHOLDER.FactionSheet.Link"}}</label>
       <div class="form-fields">
         {{#if system.fLink}}
           <input type="hidden" name="system.fLink" value="{{system.fLink}}"/>
@@ -38,7 +38,7 @@
             type="text"
             name="system.fLink"
             value="{{system.fLink}}"
-            placeholder="UUID журнала"
+            placeholder="{{localize 'SPACEHOLDER.FactionSheet.LinkPlaceholder'}}"
             data-action="uuid-drop"
             data-field="system.fLink"
           />

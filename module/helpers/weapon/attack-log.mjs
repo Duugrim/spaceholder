@@ -18,10 +18,14 @@
  *   through and what became of its energy in each), keyed by the same shot id as the trail record
  * - `Impact`: one token the shot reached: `{ tokenUuid, name, kind: 'line'|'area', outcome:
  *   'hit'|'area'|'pass', shotId, clock, centrality, energyScale, quality: 'crit'|'full'|'glancing', qualityLabel,
- *   crit, pickedGroup, coverage, coverageMode, effectScale, partName, organs: string[], damage: [{type, amount}],
+ *   crit, picked, aim, drift, coverage, coverageMode, effectScale, partName, organs: string[], damage: [{type, amount}],
  *   zone, body: { stage, share? }, queued, failed, through, exit }` — `zone` is the aiming-arc zone the shot was
  *   taken in, `body` what the hit did to the body (`hit-result.mjs`: blocked / pierced / wound with the share of
  *   the part's HP gone / disabled / destroyed; absent while the damage waits for the GM);
+ *   `aim` is what the hit went for (`AIM_TARGETS` of `hit-location.mjs`), `drift` how far it could drift from it, m;
+ *   `picked` — the shooter picked the part (a crit) and neither applies;
+ *   `hard` — the hit has the penalty of a shot whose confidence only just equals the resistance (the text says
+ *   why, `shot-confidence.mjs`), `countsAs` the centrality it counts as (`centrality` stays the ray's own);
  *   a line hit carries the hit quality (`hit-quality.mjs`: how centrally the hitbox was met
  *   and the share of the projectile's energy that reached the target); `pass` is a projectile that flew
  *   past the token; `exit` is the damage of the bullet that left the target's body and flew on, `through`

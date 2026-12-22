@@ -42,6 +42,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
   const wide = normalizeHitQualityConfig({ fullZone: 20, critZone: 60, edgeEnergy: 250 });
   assert('the bullseye cannot be wider than the full zone, the edge multiplier is clamped',
     near(wide.critZone, 0.2) && near(wide.edgeEnergy, 1), wide);
+  assert('the drift is a fraction too, 25% of the body by default', near(cfg.spread, 0.25) && near(normalizeHitQualityConfig({ spread: 40 }).spread, 0.4));
   const junk = normalizeHitQualityConfig({ fullZone: 'abc', critZone: null, edgeEnergy: -5 });
   assert('junk falls back to defaults, negative clamps to 0', near(junk.fullZone, 0.3) && near(junk.critZone, 0.1) && junk.edgeEnergy === 0, junk);
 }
@@ -94,6 +95,17 @@ assert('centrality is clamped to 0…1', q(5).crit === true && q(5).multiplier =
   assert('a full zone as wide as the token has no glancing hits', wholeToken.multiplier === 1 && wholeToken.tier === HIT_QUALITY_TIER.FULL, wholeToken);
   const noFloor = computeHitQuality(0, normalizeHitQualityConfig({ fullZone: 30, critZone: 10, edgeEnergy: 0 }));
   assert('edge multiplier 0: a tangent hit carries no energy', noFloor.multiplier === 0, noFloor);
+}
+
+// --- a hard hit -------------------------------------------------------------------------------------
+{
+  const hard = (c, penalty = 50) => computeHitQuality(c, normalizeHitQualityConfig({ penalty }), { hard: true });
+  assert('hard hit: half of the way left to the edge is lost, no bullseye',
+    near(hard(1).centrality, 0.5) && hard(1).crit === false && near(hard(1).multiplier, 1 - 0.9 * (0.2 / 0.7)), hard(1));
+  assert('hard hit: a better ray is still better, the edge stays the edge',
+    hard(1).multiplier > hard(0.7).multiplier && hard(0.7).multiplier > hard(0.3).multiplier && near(hard(0).multiplier, 0.1));
+  assert('hard hit without geometry counts from the centre', near(hard(undefined).centrality, 0.5));
+  assert('no penalty in the settings — an ordinary hit', hard(1, 0).crit === true && near(HIT_QUALITY_DEFAULTS.penalty, 50));
 }
 
 // --- crit effects ----------------------------------------------------------------------------------------

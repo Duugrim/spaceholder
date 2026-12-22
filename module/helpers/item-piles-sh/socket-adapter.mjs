@@ -89,7 +89,8 @@ export function installItemPilesShSocketAdapter() {
         return;
       }
       if (msg.op === ITEM_PILES_SH.SOCKET_OP_REQUEST) {
-        if (!game.user?.isGM) return;
+        // One GM does the work: with several online each would make a pile of their own.
+        if (!game.users?.activeGM?.isSelf) return;
         await _handleRequestAsGm(msg);
       }
     } catch (error) {
@@ -119,6 +120,8 @@ export async function executeItemPilesShAsGm(action, payload = {}, { timeoutMs =
       fromSocket: false,
     });
   }
+
+  if (!game.users?.activeGM) throw new Error('no active GM');
 
   const requestId = _nextRequestId();
   const message = {

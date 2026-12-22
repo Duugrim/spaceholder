@@ -103,7 +103,7 @@ const rowsOf = (view, i = 0) => Object.fromEntries(stagesOf(view)[i].detail.rows
       { kind: 'wall', verdict: 'hold', name: 'Бетон', items: [{ type: '', verdict: 'hold', eIn: null, eOut: 0, dIn: 10, dOut: 0 }], notes: { reason: 'unbounded' } },
     ] }],
   }), ru);
-  assert('preview: walls without a material or without a far face', headline(view, 0) === 'Стена: стена без материала останавливает выстрел'
+  assert('preview: walls without a material or without a far face', headline(view, 0) === 'Стена: стена без материала или толщины останавливает выстрел'
     && headline(view, 1) === 'Бетон: нет дальней грани, выстрел остановлен', [headline(view, 0), headline(view, 1)]);
 }
 {

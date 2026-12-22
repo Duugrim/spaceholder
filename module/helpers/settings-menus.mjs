@@ -26,9 +26,9 @@ class V2Base extends foundry.applications.api.HandlebarsApplicationMixin(foundry
 
 export class TokenPointerSettingsApp extends V2Base {
   static DEFAULT_OPTIONS = {
-    ...super.DEFAULT_OPTIONS,
     id: 'spaceholder-tokenpointer-settings',
-    window: { title: 'Token Pointer Settings' },
+    window: { title: 'SPACEHOLDER.TokenPointer.Settings.Title' },
+    form: { handler: TokenPointerSettingsApp.onSubmit, submitOnChange: false, closeOnSubmit: true },
   };
 
   static PARTS = {
@@ -51,14 +51,6 @@ export class TokenPointerSettingsApp extends V2Base {
     await V2Base._applySettings(map);
   }
 
-  static DEFAULT_OPTIONS_FORM = (() => {
-    const opts = foundry.utils.deepClone(this.DEFAULT_OPTIONS);
-    opts.form.handler = this.onSubmit;
-    return opts;
-  })();
-
-  static get defaultOptions() { return this.DEFAULT_OPTIONS_FORM; }
-
   async _prepareContext() {
     return {
       color: (game.settings.get(MODULE_NS, 'tokenpointer.color')?.css) ?? '#000000',
@@ -77,9 +69,9 @@ export class TokenPointerSettingsApp extends V2Base {
 
 export class TokenRotatorSettingsApp extends V2Base {
   static DEFAULT_OPTIONS = {
-    ...super.DEFAULT_OPTIONS,
     id: 'spaceholder-tokenrotator-settings',
-    window: { title: 'Token Rotator Settings' },
+    window: { title: 'SPACEHOLDER.TokenRotator.Settings.Title' },
+    form: { handler: TokenRotatorSettingsApp.onSubmit, submitOnChange: false, closeOnSubmit: true },
   };
 
   static PARTS = {
@@ -95,14 +87,6 @@ export class TokenRotatorSettingsApp extends V2Base {
     map['tokenrotator.rotationUpdateFrequency'] = Number(data['tokenrotator.rotationUpdateFrequency']);
     await V2Base._applySettings(map);
   }
-
-  static DEFAULT_OPTIONS_FORM = (() => {
-    const opts = foundry.utils.deepClone(this.DEFAULT_OPTIONS);
-    opts.form.handler = this.onSubmit;
-    return opts;
-  })();
-
-  static get defaultOptions() { return this.DEFAULT_OPTIONS_FORM; }
 
   async _prepareContext() {
     return {
@@ -159,7 +143,11 @@ export function registerSpaceholderSettingsMenus() {
     restricted: true,
   });
   game.settings.registerMenu(MODULE_NS, 'tokenrotator-menu', {
-    name: 'Token Rotator', label: 'Configure', hint: 'Configure Token Rotator settings',
-    type: TokenRotatorSettingsApp, restricted: false,
+    name: 'SPACEHOLDER.TokenRotator.Settings.Title',
+    label: 'SPACEHOLDER.TokenRotator.Settings.MenuLabel',
+    hint: 'SPACEHOLDER.TokenRotator.Settings.MenuHint',
+    icon: 'fa-solid fa-rotate',
+    type: TokenRotatorSettingsApp,
+    restricted: false,
   });
 }

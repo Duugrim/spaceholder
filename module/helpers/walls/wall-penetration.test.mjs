@@ -147,6 +147,10 @@ assert('totalApplicationsDamage sums every item', near(totalApplicationsDamage(b
   assert('plan: wall without a material is opaque', p.block?.kind === 'opaque');
 }
 {
+  const p = plan([crossing(100, { thickness: 0 })]);
+  assert('plan: a partition without thickness is opaque too, and says so', p.block?.kind === 'opaque' && p.events[0]?.reason === 'opaque', p.events);
+}
+{
   const a = crossing(100);
   const b = crossing(200, { material: 'no-such-material' });
   const p = plan([a, b]);

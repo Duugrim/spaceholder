@@ -63,6 +63,14 @@
         "back"
       ],
       "heightFrac": 0.55,
+      "silhouette": {
+        "u": 0,
+        "v": 0.16,
+        "h": 0.24,
+        "w": 0.26,
+        "l": 0.28,
+        "ht": 0.16
+      },
       "inners": [
         {
           "id": "brain",
@@ -112,6 +120,14 @@
         "back"
       ],
       "heightFrac": 0.4,
+      "silhouette": {
+        "u": 0,
+        "v": -0.2,
+        "h": 0.27,
+        "w": 0.32,
+        "l": 0.4,
+        "ht": 0.24
+      },
       "inners": [
         {
           "id": "heart",
@@ -159,6 +175,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.36,
+        "v": 0.34,
+        "h": 0.18,
+        "w": 0.46,
+        "l": 0.05,
+        "ht": 0.09
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -194,6 +218,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.36,
+        "v": 0.14,
+        "h": 0.18,
+        "w": 0.46,
+        "l": 0.05,
+        "ht": 0.09
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -229,6 +261,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.36,
+        "v": -0.08,
+        "h": 0.18,
+        "w": 0.46,
+        "l": 0.05,
+        "ht": 0.09
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -264,6 +304,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.36,
+        "v": -0.3,
+        "h": 0.18,
+        "w": 0.46,
+        "l": 0.05,
+        "ht": 0.09
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -299,6 +347,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.36,
+        "v": 0.34,
+        "h": 0.18,
+        "w": 0.46,
+        "l": 0.05,
+        "ht": 0.09
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -334,6 +390,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.36,
+        "v": 0.14,
+        "h": 0.18,
+        "w": 0.46,
+        "l": 0.05,
+        "ht": 0.09
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -369,6 +433,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.36,
+        "v": -0.08,
+        "h": 0.18,
+        "w": 0.46,
+        "l": 0.05,
+        "ht": 0.09
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -404,6 +476,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.36,
+        "v": -0.3,
+        "h": 0.18,
+        "w": 0.46,
+        "l": 0.05,
+        "ht": 0.09
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,

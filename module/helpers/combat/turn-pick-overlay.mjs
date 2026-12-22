@@ -308,10 +308,10 @@ function ensureOverlay(token, combat, combatant) {
 
   container._shTurnPickVisualKey = visualKey;
 
-  container.eventMode = "static";
+  // The ring of a fighter this user may not pick is a picture: the token under it takes the clicks.
+  container.eventMode = pickOk ? "static" : "none";
   container.cursor = pickOk ? "pointer" : "default";
-  const r = outerR;
-  container.hitArea = new PIXI.Rectangle(-r, -r, r * 2, r * 2);
+  container.hitArea = new PIXI.Circle(0, 0, outerR + PICK_RING.LINE * canvas.dimensions.uiScale);
 
   container.removeAllListeners?.("pointerdown");
   container.removeAllListeners?.("pointerover");
@@ -343,6 +343,20 @@ function ensureOverlay(token, combat, combatant) {
     };
     canvas.app.ticker.add(container._shTicker);
   }
+}
+
+/**
+ * Whether a point is on the ring that takes the turn. The ring lies outside the shape of the token, and PIXI looks for
+ * children only inside the hit area of the parent: the token asks this to let the clicks on the ring through.
+ * @param {Token} token
+ * @param {number} x in the coordinates of the token
+ * @param {number} y
+ * @returns {boolean}
+ */
+export function turnPickRingContains(token, x, y) {
+  const ring = token.spaceholderTurnPickOverlay;
+  if (!ring || ring.destroyed || ring.eventMode !== "static") return false;
+  return !!ring.hitArea?.contains(x - ring.x, y - ring.y);
 }
 
 function refreshTokenOverlay(token) {

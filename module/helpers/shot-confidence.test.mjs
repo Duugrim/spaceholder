@@ -10,8 +10,8 @@ import {
   HIT_RESISTANCE_STATES,
   computeHitResistance,
   createTokenJudge,
+  judgeShot,
   normalizeHitResistanceMod,
-  shotHits,
   zoneConfidence,
 } from './shot-confidence.mjs';
 import { walkProjectileCollisions } from './hit-luck.mjs';
@@ -52,20 +52,17 @@ assert('modifier: invalid → 0, fractions round',
   normalizeHitResistanceMod('x') === 0 && normalizeHitResistanceMod(undefined) === 0 && normalizeHitResistanceMod(1.6) === 2);
 
 // --- verdict ---------------------------------------------------------------------------------------
-assert('hit: confidence must be GREATER than resistance',
-  shotHits(2, 1) && !shotHits(1, 1) && !shotHits(1, 2) && shotHits(1, 0));
+assert('verdict: greater hits, equal hits hard, lower misses',
+  judgeShot(2, 1) === 'hit' && judgeShot(1, 1) === 'hard' && judgeShot(1, 2) === 'miss' && judgeShot(1, 0) === 'hit');
 {
-  // The card's table: the last zone that no longer hits each state.
-  const miss = (zone, states) => !shotHits(zoneConfidence(zone), computeHitResistance({ states }).value);
-  assert('table: no states (not yet in the fight, standing) — every zone hits',
-    ['red', 'orange', 'yellow', 'green'].every((z) => !miss(z, [])));
-  assert('table: combat ready — red misses, orange hits', miss('red', ['combatReady']) && !miss('orange', ['combatReady']));
-  assert('table: moving — red and orange miss, yellow hits',
-    miss('red', ['moving']) && miss('orange', ['moving']) && !miss('yellow', ['moving']));
-  assert('table: in cover — red…yellow miss, green hits',
-    miss('yellow', ['cover']) && !miss('green', ['cover']));
-  assert('table: hidden — green misses too, purple still hits',
-    miss('green', ['hidden']) && !miss('purple', ['hidden']));
+  // Every state has one zone that hits it hard; the ones below miss, the ones above hit.
+  const row = (states) => ['red', 'orange', 'yellow', 'green', 'purple']
+    .map((zone) => judgeShot(zoneConfidence(zone), computeHitResistance({ states }).value)).join(' ');
+  assert('table: no states — every zone hits', row([]) === 'hit hit hit hit hit', row([]));
+  assert('table: combat ready — red is hard', row(['combatReady']) === 'hard hit hit hit hit', row(['combatReady']));
+  assert('table: moving — orange is hard', row(['moving']) === 'miss hard hit hit hit', row(['moving']));
+  assert('table: in cover — yellow is hard', row(['cover']) === 'miss miss hard hit hit', row(['cover']));
+  assert('table: hidden — green is hard', row(['hidden']) === 'miss miss miss hard hit', row(['hidden']));
 }
 
 // --- the judge ---------------------------------------------------------------------------------------
@@ -80,26 +77,28 @@ assert('judge: no confidence → no judge (AoE, debug shots)',
 {
   const judge = createTokenJudge({ confidence: zoneConfidence('red'), resistanceFor });
   const verdict = judge(touch(tok('A', { states: ['combatReady'] })));
-  assert('judge: red (1) vs a combat-ready target (1) — flies past, details say why',
-    verdict.pass === true && verdict.details.confidence === 1 && verdict.details.resistance === 1
+  assert('judge: red (1) vs a combat-ready target (1) — a hard hit, details say why',
+    verdict.pass === false && verdict.details.hard === true && verdict.details.confidence === 1 && verdict.details.resistance === 1
     && verdict.details.resistanceStates.join() === 'combatReady' && verdict.details.resistanceMod === 0, verdict);
-  assert('judge: red (1) vs a target with no state (0) — hit', judge(touch(tok('B'))).pass === false);
+  assert('judge: red (1) vs a target with no state (0) — a clean hit',
+    judge(touch(tok('B'))).pass === false && judge(touch(tok('B'))).details.hard === false);
+  assert('judge: red (1) vs a moving target (2) — flies past', judge(touch(tok('D', { states: ['moving'] }))).pass === true);
   assert('judge: an effect modifier raises resistance',
-    judge(touch(tok('C', { mod: 1 }))).pass === true && judge(touch(tok('C', { mod: 1 }))).details.resistanceMod === 1);
+    judge(touch(tok('C', { mod: 2 }))).pass === true && judge(touch(tok('C', { mod: 2 }))).details.resistanceMod === 2);
 }
 
 // --- plugged into the collision walk ------------------------------------------------------------------
 {
   const state = () => ({ passedTokens: new Set(), passedThrough: [] });
-  const A = tok('A', { states: ['combatReady'] });
+  const A = tok('A', { states: ['moving'] });
   const B = tok('B');
   const judgeToken = createTokenJudge({ confidence: zoneConfidence('red'), resistanceFor });
   const st = state();
   const out = walkProjectileCollisions([touch(A), touch(B)], 'stop', st, null, { judgeToken });
-  assert('walk: a red shot flies past the combat-ready man and hits the one standing behind him',
+  assert('walk: a red shot flies past the moving man and hits the one standing behind him',
     out.length === 1 && out[0].object === B && st.passedThrough.length === 1 && st.passedThrough[0].object === A);
   assert('walk: the fly-past keeps the reason (centrality + confidence + resistance)',
-    st.passedThrough[0].details.confidence === 1 && st.passedThrough[0].details.resistance === 1
+    st.passedThrough[0].details.confidence === 1 && st.passedThrough[0].details.resistance === 2
     && st.passedThrough[0].details.centrality === 0.7, st.passedThrough[0]);
   assert('walk: the token that was hit carries the verdict too',
     out[0].details.confidence === 1 && out[0].details.resistance === 0, out[0].details);

@@ -430,6 +430,29 @@ export class ShotManager {
   }
 
   /**
+   * How the shooter saw the target when the ray met it (`hit-location.mjs`). `viewClock` is the side the ray came
+   * from: unlike `clock`, which is the point the hitbox was met at, it stays the same for a central and a grazing
+   * ray. `lateral` is how far from the centre the ray passed, −1…1 of the hitbox radius, positive to the
+   * shooter's left.
+   * @private
+   * @param {Token} token
+   * @param {{start: {x: number, y: number}, end: {x: number, y: number}}} ray
+   * @param {{x: number, y: number}} center
+   * @param {number} radius hitbox radius, px
+   * @returns {{viewClock: number, lateral: number}}
+   */
+  _viewOf(token, { start, end }, center, radius) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const offset = ((start.x - center.x) * dy - (start.y - center.y) * dx) / length;
+    return {
+      viewClock: this._hitClockHours(token, { x: center.x - dx, y: center.y - dy }, center),
+      lateral: Math.max(-1, Math.min(1, offset / radius)),
+    };
+  }
+
+  /**
    * Расчёт процента покрытия токена кругом (метод сэмплирования)
    * @private
    * @param {object} circleCenter - Центр круга {x, y}
@@ -1066,6 +1089,7 @@ export class ShotManager {
               distanceToCenter: distanceToCenter,
               centrality: centrality,
               clock: clock,
+              ...this._viewOf(token, segment, { x: centerX, y: centerY }, radiusSafe),
               angleDeg: angleDeg
             }
           });
@@ -1820,6 +1844,7 @@ export class ShotManager {
       coverageMode: segment.coverageMode,
       lineOfSight: segment.lineOfSight,
       coverageForFullEffect: segment.coverageForFullEffect,
+      blast: segment.blast,
       ...this._areaTokenFilters(segment, shot),
       props: segment.props,
       onHit: segment.onHit,
@@ -2096,6 +2121,8 @@ export class ShotManager {
           };
         }
         details.swingMode = hitMode;
+        // The edge first touches the hitbox at its rim: it says only which side the blow came in from.
+        details.lateral = Number.isFinite(details.centrality) ? Math.sign(details.lateral) * (1 - details.centrality) : 0;
         hits.push({ ...first, point, details });
       }
     }

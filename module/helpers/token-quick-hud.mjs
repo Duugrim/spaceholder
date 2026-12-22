@@ -20,6 +20,7 @@ import { AIMING_CHANGED_HOOK } from './aiming-manager.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from './hud-selection.mjs';
 import { HUD_STATE_STATUS_IDS, buildStatusChips, isShownAsChip } from './hud-statuses.mjs';
 import { hitResistanceOfActor } from './shot-confidence.mjs';
+import { AIM_TARGETS, getAimTarget, setAimTarget } from './hit-location.mjs';
 import { activeCombat, combatantForActor } from './actions/combat-action-log.mjs';
 import { listActorInventoryTree } from './item-container.mjs';
 import {
@@ -554,6 +555,28 @@ function _buildWeaponTools(actor, item, ctx, dragImgFor) {
   }));
 }
 
+/** Icons of the aim targets, in the order of the switch. */
+const AIM_TARGET_ICONS = Object.freeze({
+  [AIM_TARGETS.CENTER]: 'fa-solid fa-person',
+  [AIM_TARGETS.HEAD]: 'fa-solid fa-head-side',
+  [AIM_TARGETS.MANIPULATION]: 'fa-solid fa-hand',
+  [AIM_TARGETS.MOVEMENT]: 'fa-solid fa-shoe-prints',
+});
+
+/**
+ * The switch «what the shooter aims at»: one for the actor, whatever weapon it attacks with.
+ * @param {Actor} actor
+ */
+function _buildAimSwitch(actor) {
+  const current = getAimTarget(actor);
+  return Object.entries(AIM_TARGET_ICONS).map(([id, icon]) => ({
+    id,
+    icon,
+    active: id === current,
+    label: _t(`SPACEHOLDER.AimTarget.${id}`),
+  }));
+}
+
 /**
  * «Attack» button of a row of the selected-items block: every attack-capable item has its own. While the actor
  * aims with that item (or with no item at all, a debug aim) it turns into «Cancel attack» (`isAiming`).
@@ -920,7 +943,8 @@ class TokenQuickHud {
       actorId: String(actor.id ?? ''),
       actorName,
       tokenImg,
-      showAp: true,
+      isCharacter: actor.type === 'character',
+      showAp: actor.type === 'character',
       apText: ap.text,
       apEmpty: ap.empty,
       apSpent: ap.spent,
@@ -937,6 +961,8 @@ class TokenQuickHud {
       hasCards: trayHeld.length + trayStowed.length > 0,
       hasStowedCards: trayStowed.length > 0,
       selectedGroups,
+      aimSwitch: editable && selectedGroups.some((g) => g.canAttack) ? _buildAimSwitch(actor) : null,
+      aimSwitchLabel: _t('SPACEHOLDER.AimTarget.Title'),
       hasSelection: selectedGroups.length > 0,
       noActionsLabel: _t('SPACEHOLDER.ActionsSystem.UI.NoActions'),
       heldLabel: _t('SPACEHOLDER.TokenQuickHud.HeldItems'),
@@ -1656,6 +1682,14 @@ class TokenQuickHud {
           const item = actor.items.get(itemId);
           if (!item?.canAttack) return;
           await item.attack({ token: resolved.token });
+          await this._renderImmediately(_focusKeyOf(control));
+          return;
+        }
+
+        case 'aim-target': {
+          ev.preventDefault();
+          if (!editable) return;
+          await setAimTarget(actor, String(control.dataset.aimTarget ?? ''));
           await this._renderImmediately(_focusKeyOf(control));
           return;
         }

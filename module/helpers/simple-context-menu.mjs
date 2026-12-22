@@ -82,6 +82,8 @@ export function openSimpleContextMenu(event, spec) {
   const onKeyDown = (ev) => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
+    // Foundry's own Escape (closes windows, releases the token) must not see this press.
+    ev.stopPropagation();
     finish();
   };
 
