@@ -8,5 +8,6 @@
   "enabledCssSnippets": [
     "things-bold-obsidianite-gradient"
   ],
-  "showViewHeader": true
+  "showViewHeader": true,
+  "showRibbon": true
 }

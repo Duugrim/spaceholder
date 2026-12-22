@@ -212,11 +212,15 @@ export class PenetrationViewApp extends foundry.applications.api.HandlebarsAppli
       const label = folded ? button.dataset.unfold : button.dataset.fold;
       button.dataset.tooltip = label;
       button.setAttribute('aria-label', label);
+      // The tooltip on the screen is of the button just pressed: it has a new name now.
+      if (game.tooltip?.element === button) game.tooltip.activate(button);
       button.querySelector('i')?.classList.toggle('fa-angles-down', folded);
       button.querySelector('i')?.classList.toggle('fa-angles-up', !folded);
     }
-    // The dashes of the layers that held a projectile follow the layers on and off the screen.
-    if (this.#playback && !this.#playback.playing) this.#playback.settle();
+    // The dashes of the layers that held a projectile follow the layers on and off the screen. An animation that is
+    // running was laid out for the rows as they were: it ends here, on its end state.
+    if (this.#playback?.playing) this.skip();
+    else this.#playback?.settle();
   }
 
   /** Show the end state at once (stop an animation that is running). */

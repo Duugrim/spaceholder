@@ -3,8 +3,9 @@
  *
  * A shot is a miss for a reason, never for a die roll: the aiming-arc zone says how confidently the
  * shot was taken (a barrel thrown aside is not a tir), the target's state says how hard it is to hit
- * (a man under fire who is running is not an easy mark). A projectile that touches a token's hitbox hits
- * it only if the shot's confidence is **greater** than the token's resistance; otherwise it flies past
+ * (a man under fire who is running is not an easy mark). A projectile that touches a token's hitbox:
+ * confidence **greater** than the token's resistance — a hit; **equal** — a hard hit, as if the ray had
+ * passed closer to the edge of the hitbox (`penalty` in `hit-quality.mjs`); lower — it flies past
  * (`walkProjectileCollisions`, `judgeToken` in `hit-luck.mjs`).
  *
  * Pure rules, no Foundry globals: the shot manager supplies `resistanceFor(token)`.
@@ -84,20 +85,25 @@ export function hitResistanceOfActor(actor) {
   });
 }
 
+/** What comes of a projectile that touched a hitbox. */
+export const SHOT_VERDICT = Object.freeze({ MISS: 'miss', HARD: 'hard', HIT: 'hit' });
+
 /**
- * Does a shot of this confidence hit a target of this resistance?
+ * What a shot of this confidence does to a target of this resistance.
  * @param {number} confidence
  * @param {number} resistance
- * @returns {boolean}
+ * @returns {string} one of {@link SHOT_VERDICT}
  */
-export function shotHits(confidence, resistance) {
-  return Number(confidence) > Number(resistance);
+export function judgeShot(confidence, resistance) {
+  const margin = Number(confidence) - Number(resistance);
+  if (margin > 0) return SHOT_VERDICT.HIT;
+  return margin === 0 ? SHOT_VERDICT.HARD : SHOT_VERDICT.MISS;
 }
 
 /**
  * The `judgeToken` hook of `walkProjectileCollisions` for one shot: a touched token is flown past
- * when the shot's confidence does not beat its resistance. The verdict's `details` say why, for the
- * journal.
+ * when the shot's confidence is below its resistance. The verdict's `details` say why, for the
+ * journal; `details.hard` marks a hit with the penalty.
  *
  * @param {{
  *   confidence: number|null|undefined,
@@ -111,9 +117,11 @@ export function createTokenJudge({ confidence, resistanceFor }) {
   const shotConfidence = Number(confidence);
   return (collision) => {
     const resistance = resistanceFor(collision?.object);
+    const verdict = judgeShot(shotConfidence, resistance.value);
     return {
-      pass: !shotHits(shotConfidence, resistance.value),
+      pass: verdict === SHOT_VERDICT.MISS,
       details: {
+        hard: verdict === SHOT_VERDICT.HARD,
         confidence: shotConfidence,
         resistance: resistance.value,
         resistanceStates: resistance.states,

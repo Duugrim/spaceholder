@@ -27,7 +27,7 @@ function _normalizeHalfZones(actor, ergo = null) {
   const legacyZones = Array.isArray(aimingArc.zoneHalfDegrees) ? aimingArc.zoneHalfDegrees : [];
   const rawWeights = Array.isArray(aimingArc.zoneWeights) ? aimingArc.zoneWeights : [];
   const purpleRaw = Number(aimingArc.purpleZoneDeg);
-  const defaultPurple = Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 1);
+  const defaultPurple = Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 0);
   const legacyPurple = Number(legacyZones[0]);
   const purpleZoneDeg = Number.isFinite(purpleRaw)
     ? Math.max(0, purpleRaw)

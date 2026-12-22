@@ -78,13 +78,10 @@ export function registerBuiltinGmActions(manager) {
         source: payload.source,
         hitDirection: payload.hitDirection,
       });
-      // The requester's attack log shows what reached the part, and a bullet that left the body flies on
-      // with `exitApplications` (to the next target on its line).
-      return {
-        slotRef: out?.slotRef ?? null,
-        bodyDamage: out?.bodyDamage ?? [],
-        exitApplications: out?.exitApplications ?? [],
-      };
+      // The whole result goes back, as if the requester had applied the damage: the attack log reads from it what the
+      // wound did to the parts, the penetration view its layers, and a bullet that left the body flies on with
+      // `exitApplications` (to the next target on its line).
+      return out ?? null;
     },
   });
 

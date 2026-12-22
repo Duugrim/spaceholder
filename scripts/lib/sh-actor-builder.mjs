@@ -115,6 +115,7 @@ export function buildActorBodyParts(rawBodyParts, actorId) {
       ...(rawPart.structure && typeof rawPart.structure === 'object' ? { structure: { ...rawPart.structure } } : {}),
       faces: Array.isArray(rawPart.faces) && rawPart.faces.length ? [...rawPart.faces] : ['front'],
       heightFrac: Number.isFinite(Number(rawPart.heightFrac)) ? Number(rawPart.heightFrac) : 0.5,
+      ...(rawPart.silhouette && typeof rawPart.silhouette === 'object' ? { silhouette: { ...rawPart.silhouette } } : {}),
       inners: Array.isArray(rawPart.inners) ? rawPart.inners.map((o) => ({ ...o, tags: [...(o.tags ?? [])] })) : [],
       relations: Array.isArray(rawPart.relations) ? rawPart.relations.map((r) => ({ ...r })) : [],
     };
@@ -319,7 +320,7 @@ export function makeCharacterSystem({
     speed: 1,
     gFaction,
     actions: [],
-    aimingArc: { zoneHalfDegrees: [1, 5, 15, 25, 30], deviationBaseDeg: 1 },
+    aimingArc: { zoneHalfDegrees: [0, 5, 15, 25, 30], deviationBaseDeg: 1 },
     abilities: Object.fromEntries(['end', 'str', 'agi', 'cor', 'per', 'int', 'luc']
       .map((k) => [k, { value: Number(abilities[k] ?? 100) }])),
   };

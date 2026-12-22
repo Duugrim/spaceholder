@@ -114,6 +114,7 @@ import {
 } from '../item-container.mjs';
 import { switchWeaponMode, previewModeSwitchAp } from '../weapon/attack-chain.mjs';
 import { findNearestPileDropPointWithinCells } from '../item-piles-sh/held-drop-resolve.mjs';
+import { lootErrorText } from '../item-piles-sh/loot-partner.mjs';
 
 async function _ensureAimingManager() {
   let mgr = game.spaceholder?.aimingManager || null;
@@ -155,6 +156,7 @@ export function resolveActionToken(ctx, actor) {
 }
 
 const SYSTEM_FREE_ACTION_ID = 'system.freeAction';
+const SYSTEM_FREE_ACTION_ICON = 'fa-solid fa-pen-to-square';
 const ITEM_STANDARD_GROUP_KEY = 'SPACEHOLDER.ActionsSystem.ItemMenu.StandardGroup';
 const FAVORITE_ACTION_IDS_FLAG = 'favoriteActionIds';
 
@@ -251,7 +253,7 @@ async function _dropItemToScene(actor, item, ctx) {
     return true;
   } catch (e) {
     console.error('SpaceHolder | failed to drop item via item-piles-sh:', e);
-    ui.notifications?.warn?.(_t('SPACEHOLDER.Inventory.HeldActions.DropFailed'));
+    ui.notifications?.warn?.(lootErrorText(e, _t('SPACEHOLDER.Inventory.HeldActions.DropFailed')));
     return false;
   }
 }
@@ -285,7 +287,7 @@ function _buildSystemFreeAction(ctx) {
     id: SYSTEM_FREE_ACTION_ID,
     source: 'system',
     label: _t('SPACEHOLDER.ActionsSystem.FreeAction.Label'),
-    icon: 'fa-solid fa-pen-to-square',
+    icon: SYSTEM_FREE_ACTION_ICON,
     apCost: 0,
     description: '',
     showInCombat: true,
@@ -345,7 +347,7 @@ function _buildSystemFreeAction(ctx) {
         classes: ['spaceholder'],
         window: {
           title,
-          icon: 'fa-solid fa-pen-to-square',
+          icon: SYSTEM_FREE_ACTION_ICON,
         },
         position: { width: 480 },
         content,
@@ -1322,6 +1324,8 @@ async function _showWeaponInteractMenu(actor, weaponItem, interactActions, ctx) 
     const onKeyDown = (ev) => {
       if (ev.key !== 'Escape') return;
       ev.preventDefault();
+      // Foundry's own Escape (closes windows, releases the token) must not see this press.
+      ev.stopPropagation();
       _closeWeaponInteractMenu(false);
     };
 

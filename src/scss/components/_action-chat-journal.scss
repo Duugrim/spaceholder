@@ -179,7 +179,8 @@ body.game :is(#chat, #chat-notifications, #chat-popout) .chat-message:has(.space
 
   &::after {
     content: "·";
-    margin: 0 5px;
+    // The space after the name (where the line may break) is the rest of the gap.
+    margin: 0 1px 0 5px;
     opacity: 0.6;
   }
 }

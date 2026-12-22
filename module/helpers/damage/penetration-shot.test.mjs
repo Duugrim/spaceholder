@@ -61,10 +61,10 @@ function traverse(items, { slot = 'chest', layers = [], mode = 'sequential' } = 
 }
 
 let collisionSeq = 0;
-function wallEvents(t, thickness = 1) {
+function wallEvents(t, thickness = 1, { slant = 0 } = {}) {
   const crossing = {
     collision: { type: 'wall', object: { id: `w${collisionSeq += 1}` }, point: P(t, 0), distance: t, details: {} },
-    t, a: P(t, -50), b: P(t, 50), dir: WALL_SIDE.BOTH, kind: WALL_KIND.THIN, material: 'steel-plate', thickness,
+    t, a: P(t - slant, -50), b: P(t + slant, 50), dir: WALL_SIDE.BOTH, kind: WALL_KIND.THIN, material: 'steel-plate', thickness,
   };
   return planWallPasses({
     crossings: [crossing], applications: [{ mode: 'sequential', items: [pellet(40)] }], resolveMaterial,
@@ -196,6 +196,18 @@ const vest = () => [makeLayer('steel-plate', 1)];
   assert('walls: its items are told apart by lane', wall.stages[0].items.map((i) => i.lane).join() === '0,1', wall.stages[0].items);
   assert('walls: a wall has no hit', merged.impacts[0].length === 0);
   assert('walls: the walls are before the bodies, the bodies after their walls', merged.track.groups.findIndex((g) => g.title === 'Bandit') > 0);
+}
+{
+  // Pellets of a fan cross one wall at different angles: the way through it differs, the wall does not.
+  const rays = [0, 15].map((slant, i) => ({ id: `shot_${i}`, track: bodyRay(`shot_${i}`, 'Bandit', { walls: wallEvents(100, 0.2, { slant }) }) }));
+  const merged = mergeShot({ rays, impacts: rays.map((ray) => impactOf(ray.id, 'Bandit')) });
+  const depths = rays.map((ray) => ray.track.groups[0].stages[0].thickness);
+  const walls = merged.track.groups.filter((g) => g.kind === 'wall');
+  assert('walls: one wall crossed at different angles is one block with one layer',
+    depths[0] !== depths[1] && walls.length === 1 && walls[0].lanes === 2 && walls[0].stages.length === 1, { depths, walls });
+  const other = { id: 'shot_c', track: bodyRay('shot_c', 'Bandit', { walls: wallEvents(100, 0.5) }) };
+  const apart = mergeShot({ rays: [rays[0], other], impacts: [] }).track.groups.filter((g) => g.kind === 'wall');
+  assert('walls: a thicker wall of the same material is another block', apart.length === 2, apart);
 }
 {
   // The same wall met twice by one ray (two alike in a row) are two blocks.
@@ -345,6 +357,16 @@ const vest = () => [makeLayer('steel-plate', 1)];
   assert('entry: the rays and hits are read from the log entry (a ray with no track is a ray all the same)',
     merged.rays.join() === 'shot_a,shot_b,shot_c' && merged.track.groups.length === 1 && merged.track.groups[0].lanes === 2, merged);
   assert('entry: a ray of the entry is a ray of the stored shot', entryRays(entry).length === 3);
+}
+
+{
+  const shares = (...scales) => {
+    const rays = scales.map((scale, i) => ({ id: `shot_${i}`, track: bodyRay(`shot_${i}`, 'Bandit', { scale }) }));
+    return mergeShot({ rays, impacts: rays.map((r) => impactOf(r.id, 'Bandit')) }).track.groups[0];
+  };
+  assert('share: pellets that all glanced the same way show it once', shares(0.5, 0.5).scale === 0.5, shares(0.5, 0.5));
+  assert('share: one glancing pellet among full hits does not speak for all of them', shares(0.8, 1, 1).scale === undefined
+    && shares(0.8, 1, 1).quality === undefined, shares(0.8, 1, 1));
 }
 
 /* -------------------------------------------- */

@@ -24,7 +24,8 @@ import {
   preflightLineShotReadiness,
 } from './weapon/weapon-ammo-runtime.mjs';
 import { spendAp } from './actions/transaction-ledger.mjs';
-import { askCritGroup, askHitPart, hitGroupLabel, isHitPickerOn } from './hit-part-picker.mjs';
+import { askHitPart, closeHitPicker, isHitPickerOn } from './hit-part-picker.mjs';
+import { getAimTarget, pickHitParts } from './hit-location.mjs';
 import { announceCombatAction, beginCombatAction } from './actions/combat-action-log.mjs';
 import { reportAttack } from './actions/attack-report.mjs';
 import { shotApCost } from './weapon/attack-chain.mjs';
@@ -40,13 +41,13 @@ import { applyEnergyScaleToApplications, BLAST_PART_COUNT, VOLLEY_SHARED_SPREAD,
 import { totalApplicationsDamage } from './walls/wall-penetration.mjs';
 import { MIN_CARRY_DAMAGE, clockToHitFace } from './hit-luck.mjs';
 import { zoneConfidence } from './shot-confidence.mjs';
-import { CRIT_EFFECTS, computeHitQuality, localizeHitQualityTier } from './hit-quality.mjs';
-import { availableHitGroups, groupSlotRefs, isPartAlive } from './anatomy-groups.mjs';
+import { CRIT_EFFECTS, computeHitQuality, getHitQualityConfig, localizeHitQualityTier } from './hit-quality.mjs';
+import { isPartAlive } from './anatomy-groups.mjs';
 import { GM_ACTION_TYPES } from './gm-actions/gm-action-handlers.mjs';
 import { composeProjectileApplications } from '../documents/item.mjs';
 import { materialsManager } from './damage/materials-manager.mjs';
 import { MAX_LANES, assembleRayTrack } from './damage/penetration-track.mjs';
-import { mergeShot } from './damage/penetration-shot.mjs';
+import { mergeShot, sharedScale } from './damage/penetration-shot.mjs';
 
 let _payloadLibraryCache = null;
 
@@ -167,7 +168,7 @@ function _resolveAimingArcConfig(actor, ergo = null) {
   const legacyZones = Array.isArray(aimingArc.zoneHalfDegrees) ? aimingArc.zoneHalfDegrees : [];
   const rawWeights = Array.isArray(aimingArc.zoneWeights) ? aimingArc.zoneWeights : [];
   const purpleRaw = Number(aimingArc.purpleZoneDeg);
-  const defaultPurple = Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 1);
+  const defaultPurple = Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 0);
   const legacyPurple = Number(legacyZones[0]);
   const purpleZoneDeg = Number.isFinite(purpleRaw)
     ? Math.max(0, purpleRaw)
@@ -216,6 +217,7 @@ function _resolveAimingArcZoneIndex(deltaDeg, zones) {
   if (!hasAnyZone) return 0;
   let cursor = 0;
   for (let i = 0; i < safeZones.length; i += 1) {
+    if (!(safeZones[i] > 0)) continue; // a zone of no width is not there, not even dead ahead
     cursor += safeZones[i];
     if (safeDelta <= cursor) return i;
   }
@@ -255,7 +257,7 @@ function _clampDesiredToArcs(pointerDeg, desiredDeg, allowedPerSideDeg) {
 /**
  * Luck from the technical line vs the token pointer. Arcs no longer jitter
  * the shot direction. Clamped-behind shots are always red. `confidence` is the zone as a number
- * (`zoneConfidence`): the shot reaches a token only if it is greater than the token's hit resistance.
+ * (`zoneConfidence`): the shot flies past a token whose hit resistance is greater, and hits it with a penalty when equal.
  */
 function _sampleShotLuck(token, lineDeg, ergo = null, clamped = false) {
   const { zones } = _resolveAimingArcConfig(token?.actor, ergo);
@@ -1119,15 +1121,13 @@ export class AimingManager {
   }
 
   /**
-   * The «flies past» line of a token the projectile did not hit, with the reason: the shot's
-   * confidence (its zone) did not beat the token's resistance, and what the resistance is made of.
+   * What the resistance a shot was judged against is made of: ` (moving, effects +1)`, empty when nothing.
    * @private
-   * @param {{ object?: any, details?: object }} pass entry of `shot.passedThrough`
-   * @param {string} [zoneLabel] the zone the shot was taken from
+   * @param {object} details of a judged token (`createTokenJudge`)
+   * @returns {string}
    */
-  _passLine(pass, zoneLabel = '') {
+  _resistanceReasons(details) {
     const messages = 'SPACEHOLDER.AimingManager.Messages';
-    const details = pass?.details ?? {};
     const reasons = (details.resistanceStates ?? [])
       .map((id) => game.i18n?.localize?.(`${messages}.ResistanceStates.${id}`) ?? id);
     const mod = Number(details.resistanceMod) || 0;
@@ -1135,15 +1135,27 @@ export class AimingManager {
       const value = `${mod > 0 ? '+' : ''}${mod}`;
       reasons.push(game.i18n?.format?.(`${messages}.ResistanceMod`, { value }) || `effects ${value}`);
     }
+    return reasons.length ? ` (${reasons.join(', ')})` : '';
+  }
+
+  /**
+   * The «flies past» line of a token the projectile did not hit, with the reason: the shot's
+   * confidence (its zone) is below the token's resistance, and what the resistance is made of.
+   * @private
+   * @param {{ object?: any, details?: object }} pass entry of `shot.passedThrough`
+   * @param {string} [zoneLabel] the zone the shot was taken from
+   */
+  _passLine(pass, zoneLabel = '') {
+    const details = pass?.details ?? {};
     const args = {
       name: String(pass?.object?.name ?? pass?.object?.actor?.name ?? ''),
       zone: String(zoneLabel ?? ''),
       confidence: formatNumber(details.confidence),
       resistance: formatNumber(details.resistance),
-      reasons: reasons.length ? ` (${reasons.join(', ')})` : '',
+      reasons: this._resistanceReasons(details),
     };
-    return game.i18n?.format?.(`${messages}.DiagnosticPass`, args)
-      || `${args.name} · confidence ${args.confidence} (${args.zone}) is not above resistance ${args.resistance}${args.reasons} — flies past`;
+    return game.i18n?.format?.('SPACEHOLDER.AimingManager.Messages.DiagnosticPass', args)
+      || `${args.name} · confidence ${args.confidence} (${args.zone}) is below resistance ${args.resistance}${args.reasons} — flies past`;
   }
 
   /**
@@ -1278,7 +1290,7 @@ export class AimingManager {
           continue;
         }
         const out = result?.status === 'done' ? result.result : result;
-        if (Array.isArray(out?.trace) && out.trace.length) note.bodies.push({ result: out, names });
+        if (out?.slotRef) note.bodies.push({ result: out, names });
       }
     } catch (error) {
       console.warn('AimingManager: could not keep the damage trace for the penetration track', error);
@@ -1642,10 +1654,10 @@ export class AimingManager {
    * - Line hits (`details.centrality`): the hit quality (hit-quality.mjs) scales the projectile's
    *   energy — a glancing hit does what an angled armour plate would do, and still hurts a target
    *   without armour less. The bullseye is a crit; what a crit does is the fire mode's `critEffect`:
-   *   `pickPart` lets the shooter pick the group in a window (a single bullet only), every other
-   *   hit lands in a random group and part.
+   *   `pickPart` lets the shooter pick the part in a window (a single bullet only), every other
+   *   hit goes for the shooter's aim target and drifts from it as its quality falls (`hit-location.mjs`).
    * - AoE hits (`details.area`): no quality. The segment's `coverageMode` already decided who is
-   *   affected; the body part is random and the energy is scaled by `details.effectScale`
+   *   affected; the hit lands around the centre of mass and the energy is scaled by `details.effectScale`
    *   (coverage for `proportional`, 1 for the other modes); a blast reaches several parts.
    * One ray of {@link _resolveVolleyImpacts}.
    *
@@ -1674,8 +1686,9 @@ export class AimingManager {
    *
    * @private
    * @param {string[]} shotUids
-   * @param {{projectile?: object, weaponItem?: Item, ammoItem?: Item, critEffect?: string, singleShot?: boolean}} [shotContext]
-   *   `singleShot`: the trigger pull is a single shot, not a burst or auto fire
+   * @param {{projectile?: object, weaponItem?: Item, ammoItem?: Item, critEffect?: string, singleShot?: boolean, aimTarget?: string}} [shotContext]
+   *   `singleShot`: the trigger pull is a single shot, not a burst or auto fire; `aimTarget`: what the shooter
+   *   aims at (`AIM_TARGETS`), the shooter's own choice when omitted
    * @param {{ coneDegrees?: number }} [volley] the fan of the volley (full angle)
    * @returns {Promise<object[][]>} the impacts of every ray, in the order of `shotUids`
    */
@@ -1692,10 +1705,11 @@ export class AimingManager {
         || (Array.isArray(projectile.applications) && projectile.applications.length)
         || projectile.builderId);
     const critEffect = shotContext.critEffect ?? CRIT_EFFECTS.NONE;
-    // One bullet may stop to ask where it lands (a crit, the GM's tool); a burst or a volley is left to chance.
+    // One bullet may stop to ask where it lands (a crit, the GM's tool); a burst or a volley does not.
     const singleBullet = shotContext.singleShot === true && uids.length === 1;
 
     const shooterActor = this.currentToken?.actor ?? null;
+    const aimTarget = shotContext.aimTarget ?? getAimTarget(shooterActor);
     const injurySource = {
       attackerUuid: shooterActor?.uuid ?? null,
       attackerName: shooterActor?.name ?? this.currentToken?.name ?? null,
@@ -1752,7 +1766,7 @@ export class AimingManager {
 
     // 3. Apply. A bullet that leaves the body it wounded flies on and can hurt the next token on its line.
     for (const wound of wounds) {
-      const woundContext = { critEffect, singleBullet, builderContext, injurySource: { ...injurySource, shotUid: wound[0].uid } };
+      const woundContext = { critEffect, singleBullet, aimTarget, builderContext, injurySource: { ...injurySource, shotUid: wound[0].uid } };
       const exit = await this._applyWound(wound, woundContext);
       if (wound.length === 1 && !wound[0].isArea) {
         await this._followThrough(wound[0], exit, { ...woundContext, shotManager, hitContext, perShot });
@@ -1776,7 +1790,7 @@ export class AimingManager {
     const isArea = hit.details?.area === true;
     let quality = null;
     if (!isArea) {
-      quality = computeHitQuality(hit.details?.centrality);
+      quality = computeHitQuality(hit.details?.centrality, getHitQualityConfig(), { hard: hit.details?.hard === true });
       if (!hit.details || typeof hit.details !== 'object') hit.details = {};
       hit.details.hitQuality = quality;
     }
@@ -1862,23 +1876,22 @@ export class AimingManager {
    * (its pellets in a parallel phase); a blast spreads over several parts.
    * @private
    * @param {object[]} wound entries from {@link _resolveVolleyImpacts}
-   * @param {{critEffect: string, singleBullet?: boolean, builderContext: object, injurySource: object}} ctx
+   * @param {{critEffect: string, singleBullet?: boolean, aimTarget?: string, builderContext: object, injurySource: object}} ctx
    *   `singleBullet`: the wound may stop to ask where it lands
    * @returns {Promise<object[]|null>} what left the body (`exitApplications`) when the wound is one hit of
    *   one bullet in one part and its result is known; otherwise `null` (a blast, a joined volley wound,
    *   damage that waits for the GM or failed)
    */
-  async _applyWound(wound, { critEffect, singleBullet = false, builderContext, injurySource }) {
+  async _applyWound(wound, { critEffect, singleBullet = false, aimTarget, builderContext, injurySource }) {
     const [first, ...rest] = wound;
     const { targetActor, hit, quality, impact } = first;
     const blast = first.isArea && hit.details?.blast === true;
     const asks = singleBullet && !first.isArea;
-    const chosen = asks && isHitPickerOn() ? await this._askHitPart(targetActor) : null;
-    const group = asks && !chosen && quality?.crit && critEffect === CRIT_EFFECTS.PICK_PART
-      ? await this._askCritGroup(targetActor)
-      : null;
-    if (group) impact.pickedGroup = hitGroupLabel(group);
-    const partIds = chosen ? [chosen] : this._pickHitParts(targetActor, { count: blast ? BLAST_PART_COUNT : 1, group });
+    const byGm = asks && isHitPickerOn();
+    const byCrit = asks && !byGm && quality?.crit && critEffect === CRIT_EFFECTS.PICK_PART;
+    const chosen = byGm || byCrit ? await this._askHitPart(targetActor, { crit: byCrit }) : null;
+    if (chosen && byCrit) impact.picked = true;
+    const partIds = chosen ? [chosen] : this._pickHitParts(wound, { aimTarget, count: blast ? BLAST_PART_COUNT : 1 });
     if (!partIds.length) return null;
 
     let damageSpec;
@@ -1917,7 +1930,11 @@ export class AimingManager {
       Object.assign(impact, this._damageOutcome(targetActor, results));
       this._noteBodies(impact, targetActor, results);
       // The rays of the pellets of the wound, in the order their items were labelled.
-      if (wound.length > 1) _impactTrace(impact).lanes = wound.slice(0, MAX_LANES).map((e) => e.uid);
+      if (wound.length > 1) {
+        const trace = _impactTrace(impact);
+        trace.lanes = wound.slice(0, MAX_LANES).map((e) => e.uid);
+        trace.scale = sharedScale(wound.map((e) => _impactTrace(e.impact).scale));
+      }
     } catch (e) {
       console.error('AimingManager: applying damage failed', e);
       impact.failed = true;
@@ -1945,56 +1962,44 @@ export class AimingManager {
   }
 
   /**
-   * The GM says which part a hit lands in.
+   * The GM (the testing tool) or the shooter (a crit) says which part a hit lands in.
    * @private
    * @param {Actor} targetActor
-   * @returns {Promise<string|null>} slotRef; `null`: the window was closed, the hit goes by chance
+   * @param {{crit: boolean}} options
+   * @returns {Promise<string|null>} slotRef; `null`: the window was closed, the hit lands by the usual rules
    */
-  async _askHitPart(targetActor) {
+  async _askHitPart(targetActor, options) {
     const bodyParts = targetActor.system?.health?.bodyParts ?? {};
     const alive = Object.keys(bodyParts).filter((id) => isPartAlive(bodyParts[id]));
-    return alive.length ? askHitPart(targetActor, alive) : null;
+    return alive.length ? askHitPart(targetActor, alive, options) : null;
   }
 
   /**
-   * The shooter's crit: which group of the target's body it lands in.
+   * Body parts a wound lands in (`hit-location.mjs`); what was aimed at and how far the hit drifted go into its
+   * impact record. The pellets of a joined wound count as one hit in the middle of them. A blast is not aimed: it
+   * comes from its centre and lands all over the body.
    * @private
-   * @param {Actor} targetActor
-   * @returns {Promise<object|null>} the group; `null`: nothing to pick from, or the window was closed
-   */
-  async _askCritGroup(targetActor) {
-    const groups = availableHitGroups(targetActor);
-    return groups.length ? askCritGroup(targetActor, groups) : null;
-  }
-
-  /**
-   * Body parts a hit lands in, by chance: a random group (or the given one for the first part), a random part
-   * inside it. Several parts (a blast) are distinct while there are enough alive ones.
-   * @private
-   * @param {Actor} targetActor
-   * @param {{count?: number, group?: object|null}} [options] `group`: where the first part comes from
+   * @param {object[]} wound entries from {@link _resolveVolleyImpacts}
+   * @param {{aimTarget?: string, count: number}} options
    * @returns {string[]} slotRefs
    */
-  _pickHitParts(targetActor, { count = 1, group: picked = null } = {}) {
-    const bodyParts = targetActor.system?.health?.bodyParts ?? {};
-    // Lost parts (and what hung below them) cannot be hit; a body with nothing left takes no damage.
-    const alive = Object.keys(bodyParts).filter((id) => isPartAlive(bodyParts[id]));
-    if (!alive.length) return [];
-    const groups = availableHitGroups(targetActor);
-
-    const out = [];
-    const want = Math.max(1, Math.min(count, alive.length));
-    for (let attempt = 0; out.length < want && attempt < want * 6; attempt += 1) {
-      const group = out.length === 0 && picked
-        ? picked
-        : (groups.length ? groups[Math.floor(Math.random() * groups.length)] : null);
-      const slots = group ? groupSlotRefs(bodyParts, group, { aliveOnly: true }) : alive;
-      const free = slots.filter((s) => !out.includes(s));
-      const pool = free.length ? free : alive.filter((s) => !out.includes(s));
-      if (!pool.length) break;
-      out.push(pool[Math.floor(Math.random() * pool.length)]);
+  _pickHitParts(wound, { aimTarget, count }) {
+    const [{ targetActor, hit, isArea }] = wound;
+    const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+    const place = isArea
+      ? { offset: 1, clock: hit.details?.clock }
+      : {
+        aim: aimTarget,
+        // A blow with no centrality is a full hit.
+        offset: 1 - mean(wound.map((entry) => entry.quality?.centrality ?? 1)),
+        clock: hit.details?.viewClock ?? hit.details?.clock,
+        lateral: mean(wound.map((entry) => Number(entry.hit.details?.lateral) || 0)),
+      };
+    const { slots, aim, drift } = pickHitParts(targetActor, { ...place, count, config: getHitQualityConfig() });
+    if (!isArea) {
+      for (const entry of wound) Object.assign(entry.impact, { aim, drift: Math.round(drift * 100) / 100 });
     }
-    return out;
+    return slots;
   }
 
   /**
@@ -2019,7 +2024,11 @@ export class AimingManager {
       impact.coverageMode = details.coverageMode;
       impact.effectScale = details.effectScale;
     } else if (quality) {
-      impact.centrality = quality.centrality ?? undefined;
+      impact.centrality = details.centrality ?? undefined;
+      if (details.hard) {
+        impact.countsAs = quality.centrality;
+        impact.hard = `${formatNumber(details.confidence)} = ${formatNumber(details.resistance)}${this._resistanceReasons(details)}`;
+      }
       impact.energyScale = quality.multiplier;
       impact.quality = quality.tier;
       impact.qualityLabel = localizeHitQualityTier(quality.tier);
@@ -2590,6 +2599,9 @@ export class AimingManager {
     
     if (event.code === 'Escape') {
       event.preventDefault();
+      // Foundry's own Escape (closes windows, releases the token) must not see this press.
+      event.stopPropagation();
+      if (closeHitPicker()) return;
       this.stopAiming();
     }
   }

@@ -54,8 +54,8 @@ const line = (over = {}) => ({
   assert('hit: a blow from behind, a glancing hit loses energy', rows['Сторона удара'] === 'сзади · 6 ч' && rows['Энергия'] === '×0.4' && rows['Попадание'] === 'скользящее', rows);
 }
 {
-  const rows = rowsOf(buildHitInfo(line({ pickedGroup: 'Голова', organs: ['Мозг'], damage: [{ type: 'piercing', amount: 9 }] }), ru));
-  assert('hit: the group picked by a crit and the organs reached', rows['Выбрана группа'] === 'Голова' && rows['Органы'] === 'Мозг', rows);
+  const rows = rowsOf(buildHitInfo(line({ picked: true, organs: ['Мозг'], damage: [{ type: 'piercing', amount: 9 }] }), ru));
+  assert('hit: the part picked by a crit and the organs reached', rows['Цель прицела'] === 'выбрана стрелком' && rows['Органы'] === 'Мозг', rows);
 }
 {
   const rows = rowsOf(buildHitInfo(line({ damage: [] }), ru));
@@ -76,7 +76,7 @@ const line = (over = {}) => ({
 }
 {
   const rows = rowsOf(buildHitInfo({ name: 'Бандит', kind: 'area', outcome: 'area', clock: 9, coverage: 0.5, coverageMode: 'proportional', effectScale: 0.5, partName: 'Нога' }, ru));
-  assert('hit: a blast shows coverage, mode and effect, no centrality', rows['Покрытие'] === '50%' && rows['Режим'] === 'proportional' && rows['Эффект'] === '×0.5' && !('Центровость' in rows), rows);
+  assert('hit: a blast shows coverage, mode and effect, no centrality', rows['Покрытие'] === '50%' && rows['Режим'] === 'по доле покрытия' && rows['Эффект'] === '×0.5' && !('Центровость' in rows), rows);
 }
 {
   const rows = rowsOf(buildHitInfo(line(), en));

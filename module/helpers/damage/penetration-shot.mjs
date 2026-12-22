@@ -39,17 +39,32 @@ function num(value) {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * The share of the energy that several projectiles brought to one place, when it is the same for all of them.
+ * @param {Array<number|null|undefined>} scales a missing share is the whole energy (it is not written down)
+ * @returns {number|null} `null`: each came with its own, there is no one number to show
+ */
+export function sharedScale(scales) {
+  const all = scales.map((scale) => num(scale) ?? 1);
+  return all.length && all.every((v) => Math.abs(v - all[0]) <= SCALE_TOLERANCE) ? all[0] : null;
+}
+
 function round2(value) {
   return Math.round(value * 100) / 100;
 }
 
+/** What a layer is measured by: a wall by its own thickness, not by the way through it, which each angle makes longer. */
+function layerDepth(stage) {
+  return stage.kind === 'wall' ? stage.nominal ?? '' : stage.thickness ?? '';
+}
+
 function stageSignature(stage) {
-  return [stage.kind, stage.side ?? '', stage.name ?? '', stage.thickness ?? '', stage.source ?? ''].join('|');
+  return [stage.kind, stage.side ?? '', stage.name ?? '', layerDepth(stage), stage.source ?? ''].join('|');
 }
 
 function groupKey(group) {
   if (group.kind === 'wall') {
-    return `wall|${(group.stages ?? []).map((s) => `${s.name ?? ''}:${s.thickness ?? ''}`).join('+')}`;
+    return `wall|${(group.stages ?? []).map((s) => `${s.name ?? ''}:${layerDepth(s)}`).join('+')}`;
   }
   return `body|${group.tokenId || group.title || ''}|${group.subtitle ?? ''}`;
 }
@@ -273,9 +288,9 @@ export function mergeShot({ entry = null, rays = null, impacts = null, rayIds = 
     })), labelled);
 
     const seed = block.seed;
-    const scales = block.slices.map((slice) => num(slice.group?.scale)).filter((v) => v !== null);
-    const scale = scales.length && scales.every((v) => Math.abs(v - scales[0]) <= SCALE_TOLERANCE) ? scales[0] : undefined;
-    const quality = block.slices.map((slice) => slice.group?.quality).find(Boolean);
+    const share = sharedScale(block.slices.map((slice) => slice.group?.scale));
+    const scale = share !== null && Math.abs(share - 1) > EPS ? share : undefined;
+    const quality = share !== null ? block.slices.map((slice) => slice.group?.quality).find(Boolean) : undefined;
     // Lanes carry no energy from one block to the next: each starts with what its first layer took in.
     const parallel = labelled || block.slices.some((slice) => slice.parallel);
     groups.push({
@@ -285,7 +300,7 @@ export function mergeShot({ entry = null, rays = null, impacts = null, rayIds = 
       ...(seed.img ? { img: seed.img } : {}),
       ...(seed.tokenId ? { tokenId: seed.tokenId } : {}),
       ...(seed.at ? { at: seed.at } : {}),
-      ...(scale !== undefined && Math.abs(scale - 1) > EPS ? { scale } : {}),
+      ...(scale !== undefined ? { scale } : {}),
       ...(quality ? { quality } : {}),
       ...(!stages.length && block.slices.some((slice) => slice.group?.pending) ? { pending: true } : {}),
       ...(parallel ? { parallel: true } : {}),

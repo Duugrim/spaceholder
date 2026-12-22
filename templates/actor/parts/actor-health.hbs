@@ -14,28 +14,28 @@
         {{#if hasAnatomy}}
           {{anatomyDisplayName}}
         {{else}}
-          Не выбрана
+          {{localize "SPACEHOLDER.AnatomyEditor.NotSelected"}}
         {{/if}}
       </button>
       <span class="anatomy-management-spacer"></span>
       <div class="anatomy-actions">
       <span class="anatomy-actions-sep"></span>
-      <button type="button" class="anatomy-icon-btn anatomy-editor-link-mode-btn" title="Режим связей: перетащите часть на другую часть для создания связи">
+      <button type="button" class="anatomy-icon-btn anatomy-editor-link-mode-btn" title="{{localize 'SPACEHOLDER.AnatomyEditor.LinkMode'}}">
         <i class="fas fa-link"></i>
       </button>
-      <button type="button" class="anatomy-icon-btn anatomy-editor-groups-btn" title="Группы анатомии">
+      <button type="button" class="anatomy-icon-btn anatomy-editor-groups-btn" title="{{localize 'SPACEHOLDER.AnatomyEditor.Groups'}}">
         <i class="fas fa-layer-group"></i>
       </button>
-      <button type="button" class="anatomy-icon-btn anatomy-editor-add-part-btn" title="Добавить часть тела">
+      <button type="button" class="anatomy-icon-btn anatomy-editor-add-part-btn" title="{{localize 'SPACEHOLDER.AnatomyEditor.AddPart'}}">
         <i class="fas fa-plus"></i>
       </button>
-      <button type="button" class="anatomy-icon-btn anatomy-editor-grid-btn" title="Размер сетки анатомии">
+      <button type="button" class="anatomy-icon-btn anatomy-editor-grid-btn" title="{{localize 'SPACEHOLDER.AnatomyEditor.GridSize'}}">
         <i class="fas fa-th-large"></i>
       </button>
       <button type="button" class="anatomy-icon-btn anatomy-editor-species-btn" title="{{localize 'SPACEHOLDER.AnatomySpecies.Title'}}">
         <i class="fas fa-ruler-vertical"></i>
       </button>
-      <button type="button" class="anatomy-icon-btn anatomy-editor-edit-btn" title="Режим редактирования: перемещение, добавление и удаление частей">
+      <button type="button" class="anatomy-icon-btn anatomy-editor-edit-btn" title="{{localize 'SPACEHOLDER.AnatomyEditor.EditMode'}}">
         <i class="fas fa-edit"></i>
       </button>
       </div>

@@ -108,7 +108,7 @@ SPACEHOLDER.itemActionAp = {
 SPACEHOLDER.aimingArc = {
   segmentCount: 5,
   standardZoneCount: 4,
-  defaultPurpleZoneDeg: 1,
+  defaultPurpleZoneDeg: 0, // the shooter's crit zone: nobody has it until something gives it
   defaultTotalArcDeg: 90,
   defaultZoneWeights: [5, 15, 25, 30],
   defaultDeadZoneDeg: 0,

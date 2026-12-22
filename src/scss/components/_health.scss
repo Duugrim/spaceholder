@@ -1406,9 +1406,9 @@
       gap: 6px 10px;
     }
 
-    .anatomy-edit-part-form-grid--exposure {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px 10px;
+    // Three coordinates of the centre over the three sizes of the box.
+    .anatomy-edit-part-form-grid--silhouette {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .anatomy-edit-part-form {

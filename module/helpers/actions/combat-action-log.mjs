@@ -6,6 +6,7 @@
  */
 
 import { appendCombatActionJournalLine } from './action-chat-journal.mjs';
+import { findCombatant } from './combatant-lookup.mjs';
 
 const MODULE_NS = 'spaceholder';
 
@@ -33,13 +34,7 @@ export function activeCombat() {
  * @returns {Combatant|null} the combatant of the token, else of the actor
  */
 export function combatantForActor(actor, tokenDoc = null, combat = activeCombat()) {
-  if (!actor || !combat) return null;
-  const list = combat.combatants?.contents || [];
-  if (tokenDoc?.id) {
-    const byToken = list.find((c) => String(c.tokenId ?? c.token?.id ?? '') === String(tokenDoc.id));
-    if (byToken) return byToken;
-  }
-  return list.find((c) => String(c.actorId ?? c.actor?.id ?? '') === String(actor.id)) || null;
+  return findCombatant(combat, actor, tokenDoc);
 }
 
 /**

@@ -84,7 +84,7 @@ function makeTarget() {
       health: { bodyParts },
       anatomy: {
         groups: [
-          { id: 'g-head', type: 'critical', name: 'Head group', parts: ['head'] },
+          { id: 'g-head', type: 'sensory', name: 'Head group', parts: ['head'] },
           { id: 'g-body', type: 'movement', name: 'Body group', parts: ['torso', 'arm'] },
         ],
       },
@@ -104,11 +104,11 @@ globalThis.foundry.applications.api.DialogV2 = { wait: async () => { dialogAsked
 
 let shotCounter = 0;
 /** Register a shot with the given token hits and resolve it. */
-async function resolve(hits, { critEffect, projectile = PROJECTILE, singleShot } = {}) {
+async function resolve(hits, { critEffect, projectile = PROJECTILE, singleShot, aimTarget } = {}) {
   const uid = `test_shot_${shotCounter += 1}`;
   const shot = shotManager.shotSystem.registerShot(uid);
   shot.actualHits = hits;
-  const impacts = await manager._resolveHitImpacts(uid, { projectile, critEffect, singleShot });
+  const impacts = await manager._resolveHitImpacts(uid, { projectile, critEffect, singleShot, aimTarget });
   return impacts;
 }
 
@@ -133,11 +133,11 @@ const lineHit = (target, details) => ({
 }
 {
   const target = makeTarget();
-  dialogAnswer = 'g-head';
+  dialogAnswer = 'head';
   dialogAsked = 0;
   const [impact] = await resolve([lineHit(target, { centrality: 0.98 })], { critEffect: CRIT_EFFECTS.PICK_PART, singleShot: true });
-  assert('bullseye of a single shot with a part-picking mode: the shooter picks the group in a window',
-    dialogAsked === 1 && impact.crit === true && impact.quality === 'crit' && impact.pickedGroup === 'Head group' && target.calls[0].partId === 'head', { impact, partId: target.calls[0]?.partId });
+  assert('bullseye of a single shot with a part-picking mode: the shooter picks the part in a window',
+    dialogAsked === 1 && impact.crit === true && impact.quality === 'crit' && impact.picked === true && !('aim' in impact) && target.calls[0].partId === 'head', { impact, partId: target.calls[0]?.partId });
   assert('a crit keeps full energy', impact.energyScale === 1 && target.calls[0].projectile === PROJECTILE);
 }
 {
@@ -145,25 +145,48 @@ const lineHit = (target, details) => ({
   dialogAnswer = null;
   dialogAsked = 0;
   const [impact] = await resolve([lineHit(target, { centrality: 0.98 })], { critEffect: CRIT_EFFECTS.PICK_PART, singleShot: true });
-  assert('the window closed: the hit goes by chance', dialogAsked === 1 && !('pickedGroup' in impact) && target.calls.length === 1, impact);
+  assert('the window closed: the hit lands by the usual rules', dialogAsked === 1 && !('picked' in impact) && impact.aim === 'center' && target.calls.length === 1, impact);
 }
 {
   const target = makeTarget();
   dialogAsked = 0;
   const [impact] = await resolve([lineHit(target, { centrality: 0.98 })], { critEffect: CRIT_EFFECTS.NONE, singleShot: true });
-  assert('bullseye in a mode with no crit effect: still a crit, but nothing is asked', dialogAsked === 0 && impact.crit === true && !('pickedGroup' in impact), impact);
+  assert('bullseye in a mode with no crit effect: still a crit, but nothing is asked', dialogAsked === 0 && impact.crit === true && !('picked' in impact), impact);
 }
 {
   const target = makeTarget();
   dialogAsked = 0;
   const [impact] = await resolve([lineHit(target, { centrality: 0.98 })], { critEffect: CRIT_EFFECTS.PICK_PART });
-  assert('a burst or auto fire does not stop to ask', dialogAsked === 0 && !('pickedGroup' in impact), impact);
+  assert('a burst or auto fire does not stop to ask', dialogAsked === 0 && !('picked' in impact), impact);
+}
+{
+  const target = makeTarget();
+  const [impact] = await resolve([lineHit(target, { centrality: 0.8 })], { aimTarget: 'head' });
+  assert('the hit lands in the part aimed at', target.calls[0].partId === 'head' && impact.aim === 'head' && impact.drift === 0, { impact, partId: target.calls[0].partId });
+}
+{
+  const target = makeTarget();
+  const shooter = manager.currentToken.actor;
+  shooter.getFlag = (ns, key) => (ns === 'spaceholder' && key === 'aimTarget' ? 'head' : undefined);
+  await resolve([lineHit(target, { centrality: 0.8 })]);
+  delete shooter.getFlag;
+  assert('the aim target is the shooter\'s own unless the shot says otherwise', target.calls[0].partId === 'head');
 }
 {
   const target = makeTarget();
   dialogAsked = 0;
   await resolve([lineHit(target, { centrality: 0.8 })], { critEffect: CRIT_EFFECTS.PICK_PART, singleShot: true });
   assert('a hit outside the bullseye asks nothing', dialogAsked === 0);
+}
+{
+  const target = makeTarget();
+  dialogAsked = 0;
+  const hardHit = { centrality: 1, hard: true, confidence: 1, resistance: 1, resistanceStates: ['combatReady'], resistanceMod: 0 };
+  const [impact] = await resolve([lineHit(target, hardHit)], { critEffect: CRIT_EFFECTS.PICK_PART, singleShot: true });
+  const item = target.calls[0].applications?.[0]?.items?.[0];
+  assert('hard hit: a ray through the centre counts as half way to the edge, no crit window',
+    dialogAsked === 0 && impact.crit === false && impact.centrality === 1 && near(impact.countsAs, 0.5)
+    && impact.hard.startsWith('1 = 1 (') && item && near(item.energy, 40 * impact.energyScale) && impact.energyScale < 0.75, { impact, item });
 }
 {
   const target = makeTarget();
@@ -304,6 +327,11 @@ function exitOf(part, applications) {
 function makeBody(name, part = 'upperTorso') {
   const calls = [];
   const bodyParts = JSON.parse(JSON.stringify(humanoid.bodyParts));
+  // The centre of mass is that part, and without silhouettes nothing drifts from it.
+  for (const [slot, data] of Object.entries(bodyParts)) {
+    delete data.silhouette;
+    data.tags = slot === part ? ['core'] : [];
+  }
   return {
     calls,
     isOwner: true,
@@ -311,7 +339,7 @@ function makeBody(name, part = 'upperTorso') {
     name,
     system: {
       health: { bodyParts },
-      anatomy: { groups: [{ id: 'g', type: 'critical', name: 'Group', parts: [part] }] },
+      anatomy: { groups: [] },
     },
     async applyDamagePackage(args) {
       calls.push(args);

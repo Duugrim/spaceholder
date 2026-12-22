@@ -3,8 +3,9 @@
  * that tune it; runs in plain Node (`node module/helpers/hit-quality.test.mjs`).
  *
  * Only the centrality of the hit matters here (`1 − distance to the hitbox centre / hitbox radius`,
- * see `ShotManager._isHitLine`); the aiming-arc zone is a separate thing (how confidently the shot
- * was taken) and does not enter.
+ * see `ShotManager._isHitLine`). The aiming-arc zone enters in one case: a hard hit (the shot's confidence
+ * only just equals the target's resistance, `shot-confidence.mjs`) counts as one closer to the edge —
+ * `penalty` is the share of the way left to the edge that it loses.
  *
  * Going from the centre of the token outwards (all zones are fractions of the hitbox width):
  * - the **bullseye** (`critZone`) — a critical hit: full energy, plus the mode's crit effect;
@@ -24,6 +25,8 @@ export const HIT_QUALITY_SETTING_KEYS = Object.freeze({
   fullZone: 'hitFullZone',
   critZone: 'hitCritZone',
   edgeEnergy: 'hitEdgeEnergy',
+  spread: 'hitSpread',
+  penalty: 'hitHardPenalty',
 });
 
 /** Defaults of the world settings, percent: the full zone ≈ a third of the token width. */
@@ -31,6 +34,8 @@ export const HIT_QUALITY_DEFAULTS = Object.freeze({
   fullZone: 30,
   critZone: 10,
   edgeEnergy: 10,
+  spread: 25,
+  penalty: 50,
 });
 
 export const HIT_QUALITY_TIER = Object.freeze({
@@ -74,14 +79,17 @@ function _percent(value, fallback, min = 0, max = 100) {
 /**
  * Settings (percent) → fractions, with the invariants the maths relies on: the bullseye lies inside
  * the full zone.
- * @param {{fullZone?: number, critZone?: number, edgeEnergy?: number}} [raw] percent
- * @returns {{fullZone: number, critZone: number, edgeEnergy: number}} fractions 0–1
+ * @param {{fullZone?: number, critZone?: number, edgeEnergy?: number, spread?: number, penalty?: number}} [raw] percent
+ * @returns {{fullZone: number, critZone: number, edgeEnergy: number, spread: number, penalty: number}} fractions 0–1; `spread` is how
+ *   far a hit at the edge of the hitbox drifts from the part aimed at, a share of the body's size (`hit-location.mjs`)
  */
 export function normalizeHitQualityConfig(raw = {}) {
   const fullZone = _percent(raw?.fullZone, HIT_QUALITY_DEFAULTS.fullZone) / 100;
   const critZone = Math.min(fullZone, _percent(raw?.critZone, HIT_QUALITY_DEFAULTS.critZone) / 100);
   const edgeEnergy = _percent(raw?.edgeEnergy, HIT_QUALITY_DEFAULTS.edgeEnergy) / 100;
-  return { fullZone, critZone, edgeEnergy };
+  const spread = _percent(raw?.spread, HIT_QUALITY_DEFAULTS.spread) / 100;
+  const penalty = _percent(raw?.penalty, HIT_QUALITY_DEFAULTS.penalty) / 100;
+  return { fullZone, critZone, edgeEnergy, spread, penalty };
 }
 
 /**
@@ -93,6 +101,8 @@ export function registerHitQualitySettings() {
     ['fullZone', 'FullZone', 1, 100],
     ['critZone', 'CritZone', 0, 50],
     ['edgeEnergy', 'EdgeEnergy', 0, 100],
+    ['spread', 'Spread', 0, 100],
+    ['penalty', 'Penalty', 0, 100],
   ];
   for (const [field, name, min, max] of entries) {
     game.settings.register('spaceholder', HIT_QUALITY_SETTING_KEYS[field], {
@@ -110,7 +120,7 @@ export function registerHitQualitySettings() {
 
 /**
  * Current world settings as a normalized config (defaults outside Foundry or when unset).
- * @returns {{fullZone: number, critZone: number, edgeEnergy: number}}
+ * @returns {{fullZone: number, critZone: number, edgeEnergy: number, spread: number, penalty: number}}
  */
 export function getHitQualityConfig() {
   const raw = {};
@@ -129,20 +139,23 @@ export function getHitQualityConfig() {
  *
  * @param {number|null|undefined} centrality 1 = dead centre, 0 = the edge of the hitbox. Missing
  *   (a hit that has no geometry, e.g. a plain melee blow) counts as a full hit that is not a crit.
- * @param {{fullZone: number, critZone: number, edgeEnergy: number}} [config] normalized config
+ * @param {{fullZone: number, critZone: number, edgeEnergy: number, penalty?: number}} [config] normalized config
+ * @param {{hard?: boolean}} [options] `hard`: a hit with the penalty; one without geometry counts from the centre
  * @returns {{
  *   centrality: (number|null),
  *   multiplier: number,
  *   tier: string,
  *   crit: boolean
- * }} `multiplier` is the factor for the projectile's energy (0–1)
+ * }} `centrality` is the one the hit counts as (the penalty of a hard hit is in it); `multiplier` is the
+ *   factor for the projectile's energy (0–1)
  */
-export function computeHitQuality(centrality, config = getHitQualityConfig()) {
-  const c = Number(centrality);
-  if (centrality === null || centrality === undefined || !Number.isFinite(c)) {
+export function computeHitQuality(centrality, config = getHitQualityConfig(), { hard = false } = {}) {
+  const measured = centrality !== null && centrality !== undefined && Number.isFinite(Number(centrality));
+  if (!measured && !hard) {
     return { centrality: null, multiplier: 1, tier: HIT_QUALITY_TIER.FULL, crit: false };
   }
-  const centred = Math.max(0, Math.min(1, c));
+  const met = measured ? Math.max(0, Math.min(1, Number(centrality))) : 1;
+  const centred = hard ? met * (1 - (config.penalty ?? 0)) : met;
   const offset = 1 - centred; // 0 = centre … 1 = edge, as a fraction of the hitbox radius
   const { fullZone, critZone, edgeEnergy } = config;
   const crit = critZone > 0 && offset <= critZone + ZONE_EPSILON;

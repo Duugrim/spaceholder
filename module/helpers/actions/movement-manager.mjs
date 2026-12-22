@@ -125,7 +125,6 @@ export class MovementManager {
   }
 
   _onDeleteCombat() {
-    this._loggedMovementIds.clear();
     this._tokenPrevPos.clear();
   }
 
@@ -152,6 +151,9 @@ export class MovementManager {
       if (String(userId ?? '') !== String(game.user?.id ?? '')) return;
       const movement = tokenDocument?.movement;
       if (!movement) return;
+      // `movement` keeps the last move of the token through every later update. One that moves nothing is not a move:
+      // the end of a combat clears the movement history, and the last move would be paid for once more.
+      if (!foundry.documents.TokenDocument.MOVEMENT_FIELDS.some((field) => field in (changes ?? {}))) return;
       // Core records movement only for a combatant of a started combat; out of combat a completed move still costs AP
       const inStartedCombat = !!tokenDocument.combatant?.combat?.started;
       if ((inStartedCombat && !movement.recorded) || movement.state !== 'completed' || options?.isUndo === true) {

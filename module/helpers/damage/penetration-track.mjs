@@ -303,6 +303,7 @@ export function wallStages(events, names = {}) {
       for (const stage of traced) {
         stage.name ||= text(names.materialName?.(event.material) ?? event.material ?? '');
         if (stage.thickness === undefined && thickness !== undefined) stage.thickness = thickness;
+        if (event.nominal > 0) stage.nominal = round2(event.nominal);
         out.push(stage);
       }
       continue;
@@ -409,7 +410,21 @@ export function bodyGroups(result, names = {}) {
       stages,
     });
   }
+  // Nothing on the way (a blow on bare skin): the part it reached is still a place the hit went to.
+  if (!groups.length && result?.slotRef && hasDamage(result.bodyDamage)) {
+    groups.push({
+      kind: 'body',
+      title: text(names.target ?? ''),
+      subtitle: text(names.partName?.(result.slotRef) ?? result.slotRef),
+      bare: true,
+      stages: [],
+    });
+  }
   return groups;
+}
+
+function hasDamage(hits) {
+  return Array.isArray(hits) && hits.some((hit) => (num(hit?.amount) ?? 0) > EPS);
 }
 
 /* -------------------------------------------- */
@@ -473,6 +488,7 @@ function sanitizeStage(raw) {
     name: text(raw.name),
     material: text(raw.material),
     thickness: num(raw.thickness) > 0 ? round2(raw.thickness) : undefined,
+    nominal: num(raw.nominal) > 0 ? round2(raw.nominal) : undefined,
     source: text(raw.source),
     resist: num(raw.resist) > 0 ? round2(raw.resist) : undefined,
     lostBefore: num(raw.lostBefore) > 0 ? round2(raw.lostBefore) : undefined,
@@ -485,7 +501,9 @@ function sanitizeGroup(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const stages = (Array.isArray(raw.stages) ? raw.stages : []).map(sanitizeStage).filter(Boolean).slice(0, MAX_STAGES_PER_GROUP);
   const pending = raw.pending === true;
-  if (!stages.length && !pending) return null;
+  // A block without layers is kept in the track of a ray only: there it says which part a hit (`hit`) went to.
+  const bare = !stages.length && !pending && raw.bare === true && Number.isInteger(raw.hit);
+  if (!stages.length && !pending && !bare) return null;
   const rays = (Array.isArray(raw.rays) ? raw.rays : []).map(text).filter(Boolean).slice(0, MAX_LANES);
   const lanes = Number.isInteger(raw.lanes) && raw.lanes > 1 ? Math.min(raw.lanes, MAX_LANES) : 0;
   const streams = (Array.isArray(raw.streams) ? raw.streams : []).filter((k) => Number.isInteger(k) && k >= 0 && k < MAX_STREAMS).slice(0, MAX_LANES);
@@ -500,6 +518,7 @@ function sanitizeGroup(raw) {
     scale: num(raw.scale) !== null && Math.abs(num(raw.scale) - 1) > 1e-3 ? round2(raw.scale) : undefined,
     quality: text(raw.quality),
     pending: pending ? true : undefined,
+    bare: bare ? true : undefined,
     parallel: raw.parallel === true ? true : undefined,
     lanes: lanes || undefined,
     rays: lanes && rays.length ? rays : undefined,

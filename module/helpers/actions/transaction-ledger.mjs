@@ -13,6 +13,7 @@
 
 import { maxApFromScores } from "../derived-stats.mjs";
 import { AP_SHORTAGE, apReadout, planApSpend, readApPool, spentApText } from "./ap-pool.mjs";
+import { findCombatant } from "./combatant-lookup.mjs";
 
 export { AP_SHORTAGE };
 
@@ -148,9 +149,7 @@ async function _appendLedgerEntry(tx, target) {
 async function _legacySpentTotal(actor) {
   let spent = 0;
   const combat = game?.combat?.started ? game.combat : null;
-  const list = combat?.combatants?.contents || [];
-  const combatant =
-    list.find((c) => String(c.actorId ?? c.actor?.id ?? "") === String(actor.id)) || null;
+  const combatant = findCombatant(combat, actor);
   if (combat && combatant && game.spaceholder?.combatSessionManager?.getCombatantSpentThisRound) {
     spent = await game.spaceholder.combatSessionManager.getCombatantSpentThisRound(combat, combatant.id);
     return _num(spent, 0);
@@ -224,7 +223,7 @@ export function getStoredActionPoints(actor) {
 export function isActorInActiveCombat(actor) {
   const combat = game?.combat?.started ? game.combat : null;
   if (!combat || !actor) return false;
-  return (combat.combatants?.contents || []).some((c) => String(c.actorId ?? c.actor?.id ?? "") === String(actor.id));
+  return !!findCombatant(combat, actor);
 }
 
 /**

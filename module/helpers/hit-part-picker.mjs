@@ -1,8 +1,8 @@
 /**
  * The windows that ask where a hit lands. Only a single bullet asks: a burst, auto fire and a volley of several
- * projectiles are left to chance.
+ * projectiles land by the rules of `hit-location.mjs`.
  *
- * - A crit of a mode with the effect «pick the part»: the shooter picks the group of the target's body.
+ * - A crit of a mode with the effect «pick the part»: the shooter picks the part of the target's body.
  * - GM tool for testing: with the switch on (Token Controls), every hit asks for the body part.
  */
 
@@ -46,41 +46,38 @@ async function askChoice({ title, hint, choices }) {
 }
 
 /**
+ * Close the open «where did it hit» window, if there is one: the hit lands by the usual rules.
+ * @returns {boolean} there was a window to close
+ */
+export function closeHitPicker() {
+  const app = [...foundry.applications.instances.values()].find((a) => a.element?.classList?.contains('spaceholder-hit-picker'));
+  if (!app) return false;
+  void app.close();
+  return true;
+}
+
+/** The part as the window names it: a wounded one says how much of it is left. */
+function partLabel(part, slot) {
+  const name = part?.displayName || part?.name || slot;
+  const health = Number(part?.healthPercentage);
+  return Number.isFinite(health) && health < 100 ? `${name} · ${Math.max(0, Math.round(health))}%` : name;
+}
+
+/**
  * Ask which body part a hit lands in.
  * @param {Actor} actor the target
  * @param {string[]} slots slotRefs of the parts that can be hit
+ * @param {{crit?: boolean}} [options] `crit`: it is the shooter's crit that asks, not the GM's tool
  * @returns {Promise<string|null>} slotRef; `null`: the window was closed
  */
-export function askHitPart(actor, slots) {
+export function askHitPart(actor, slots, { crit = false } = {}) {
   const bodyParts = actor.system?.health?.bodyParts ?? {};
+  const [title, hint] = crit
+    ? ['SPACEHOLDER.HitQuality.CritDialog', 'SPACEHOLDER.HitQuality.CritDialogHint']
+    : ['SPACEHOLDER.TokenControls.HitPickerTool.Dialog', 'SPACEHOLDER.TokenControls.HitPickerTool.DialogHint'];
   return askChoice({
-    title: game.i18n.format('SPACEHOLDER.TokenControls.HitPickerTool.Dialog', { name: actor.name }),
-    hint: game.i18n.localize('SPACEHOLDER.TokenControls.HitPickerTool.DialogHint'),
-    choices: slots.map((slot) => ({ id: slot, label: bodyParts[slot]?.displayName || bodyParts[slot]?.name || slot })),
+    title: game.i18n.format(title, { name: actor.name }),
+    hint: game.i18n.localize(hint),
+    choices: slots.map((slot) => ({ id: slot, label: partLabel(bodyParts[slot], slot) })),
   });
-}
-
-/**
- * The name of a group of the body as the player reads it: the standard groups have a translation.
- * @param {{id: string, name?: string}} group
- * @returns {string}
- */
-export function hitGroupLabel(group) {
-  const key = `SPACEHOLDER.AnatomyGroups.Names.${group.id}`;
-  return game.i18n?.has?.(key) ? game.i18n.localize(key) : (group.name || group.id);
-}
-
-/**
- * A crit lets the shooter pick the group it lands in.
- * @param {Actor} actor the target
- * @param {Array<{id: string, name?: string}>} groups the groups that can be hit
- * @returns {Promise<object|null>} the group; `null`: the window was closed
- */
-export async function askCritGroup(actor, groups) {
-  const id = await askChoice({
-    title: game.i18n.format('SPACEHOLDER.HitQuality.CritDialog', { name: actor.name }),
-    hint: game.i18n.localize('SPACEHOLDER.HitQuality.CritDialogHint'),
-    choices: groups.map((group) => ({ id: group.id, label: hitGroupLabel(group) })),
-  });
-  return groups.find((group) => group.id === id) ?? null;
 }

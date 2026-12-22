@@ -56,6 +56,14 @@
         "back"
       ],
       "heightFrac": 0.55,
+      "silhouette": {
+        "u": 0,
+        "v": 0,
+        "h": 0.58,
+        "w": 0.3,
+        "l": 0.78,
+        "ht": 0.34
+      },
       "inners": [
         {
           "id": "heart",
@@ -133,6 +141,14 @@
         "front"
       ],
       "heightFrac": 0.88,
+      "silhouette": {
+        "u": 0,
+        "v": 0.45,
+        "h": 0.72,
+        "w": 0.15,
+        "l": 0.22,
+        "ht": 0.22
+      },
       "inners": [
         {
           "id": "artery",
@@ -175,6 +191,14 @@
         "front"
       ],
       "heightFrac": 0.93,
+      "silhouette": {
+        "u": 0,
+        "v": 0.65,
+        "h": 0.81,
+        "w": 0.16,
+        "l": 0.27,
+        "ht": 0.18
+      },
       "inners": [
         {
           "id": "brain",
@@ -230,6 +254,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.12,
+        "v": 0.29,
+        "h": 0.5,
+        "w": 0.09,
+        "l": 0.18,
+        "ht": 0.26
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -271,6 +303,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.12,
+        "v": 0.29,
+        "h": 0.25,
+        "w": 0.07,
+        "l": 0.09,
+        "ht": 0.27
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -308,6 +348,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.12,
+        "v": 0.32,
+        "h": 0.05,
+        "w": 0.08,
+        "l": 0.13,
+        "ht": 0.1
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 0.5,
@@ -348,6 +396,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.12,
+        "v": 0.29,
+        "h": 0.5,
+        "w": 0.09,
+        "l": 0.18,
+        "ht": 0.26
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -389,6 +445,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.12,
+        "v": 0.29,
+        "h": 0.25,
+        "w": 0.07,
+        "l": 0.09,
+        "ht": 0.27
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -426,6 +490,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.12,
+        "v": 0.32,
+        "h": 0.05,
+        "w": 0.08,
+        "l": 0.13,
+        "ht": 0.1
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 0.5,
@@ -466,6 +538,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.12,
+        "v": -0.3,
+        "h": 0.5,
+        "w": 0.09,
+        "l": 0.18,
+        "ht": 0.26
+      },
       "inners": [
         {
           "id": "artery",
@@ -517,6 +597,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.12,
+        "v": -0.3,
+        "h": 0.25,
+        "w": 0.07,
+        "l": 0.09,
+        "ht": 0.27
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -554,6 +642,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": -0.12,
+        "v": -0.27,
+        "h": 0.05,
+        "w": 0.08,
+        "l": 0.13,
+        "ht": 0.1
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 0.5,
@@ -594,6 +690,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.12,
+        "v": -0.3,
+        "h": 0.5,
+        "w": 0.09,
+        "l": 0.18,
+        "ht": 0.26
+      },
       "inners": [
         {
           "id": "artery",
@@ -645,6 +749,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.12,
+        "v": -0.3,
+        "h": 0.25,
+        "w": 0.07,
+        "l": 0.09,
+        "ht": 0.27
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 1,
@@ -682,6 +794,14 @@
         "front"
       ],
       "heightFrac": 0.25,
+      "silhouette": {
+        "u": 0.12,
+        "v": -0.27,
+        "h": 0.05,
+        "w": 0.08,
+        "l": 0.13,
+        "ht": 0.1
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 0.5,
@@ -717,6 +837,14 @@
         "front"
       ],
       "heightFrac": 0.45,
+      "silhouette": {
+        "u": 0,
+        "v": -0.58,
+        "h": 0.57,
+        "w": 0.05,
+        "l": 0.34,
+        "ht": 0.08
+      },
       "inners": [],
       "tissue": {
         "depthFlat": 0.5,

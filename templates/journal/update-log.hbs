@@ -86,7 +86,7 @@
                 <ul class="sh-jul__list">
                   {{#each batch.entries as |entry|}}
                     <li class="sh-jul__entryLine">
-                      <button type="button" class="sh-jul__open" data-action="open" data-uuid="{{entry.uuid}}" title="Открыть">
+                      <button type="button" class="sh-jul__open" data-action="open" data-uuid="{{entry.uuid}}" title="{{localize 'SPACEHOLDER.Actions.Open'}}">
                         {{entry.name}}
                       </button>
 
@@ -95,7 +95,7 @@
                           {{#each entry.pages as |page|}}
                             <li class="sh-jul__page">
                               {{#if page.uuid}}
-                                <button type="button" class="sh-jul__open" data-action="open" data-uuid="{{page.uuid}}" title="Открыть">{{page.name}}</button>
+                                <button type="button" class="sh-jul__open" data-action="open" data-uuid="{{page.uuid}}" title="{{localize 'SPACEHOLDER.Actions.Open'}}">{{page.name}}</button>
                               {{else}}
                                 <span class="sh-jul__unknown">{{page.name}}</span>
                               {{/if}}

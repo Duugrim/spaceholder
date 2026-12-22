@@ -15,6 +15,7 @@ import {
   hasPileFlag,
   isPileLootActor,
 } from './stack-fingerprint.mjs';
+import { installLootPartnerTracking, lootErrorText } from './loot-partner.mjs';
 
 let _initialized = false;
 let _pileTechFolderId = null;
@@ -124,6 +125,21 @@ function _canAccessLootActor(requester, lootActor, { write = false } = {}) {
   const isLocked = !!lootActor?.system?.isLocked;
   if (!isLocked) return true;
   return _hasLootKey(requester, lootActor);
+}
+
+/**
+ * A player deals with a container from nearby: the token has to stand within the reach set in the container.
+ * @param {User} requester
+ * @param {Actor} lootActor
+ * @param {{ sourceTokenUuid?: string, pileTokenUuid?: string }} payload the token that deals with it and its own token
+ */
+async function _assertWithinReach(requester, lootActor, payload) {
+  if (requester.isGM) return;
+  const reach = Math.max(0, _safeNumber(lootActor?.system?.interactionDistance, 2));
+  const [source, pile] = [payload?.sourceTokenUuid, payload?.pileTokenUuid]
+    .map((uuid) => (uuid ? fromUuidSync(_normalizeUuid(uuid), { strict: false }) : null));
+  if (!reach || source?.documentName !== 'Token' || pile?.documentName !== 'Token') return;
+  if (_euclideanCellsBetween(source, pile) > reach) throw new Error('interaction distance exceeded');
 }
 
 async function _resolveEmbeddedItemByUuid(uuid) {
@@ -566,7 +582,7 @@ async function _createPileTokenAsGm(scene, { x, y, textureSrc } = {}) {
   if (!genericActor) throw new Error('generic pile actor is not available');
 
   const [created] = await scene.createEmbeddedDocuments('Token', [{
-    name: ITEM_PILES_SH.PILE_DEFAULT_NAME,
+    name: game.i18n.localize('SPACEHOLDER.ItemPilesSh.PileName'),
     actorId: genericActor.id,
     actorLink: false,
     x: _safeNumber(x, 0),
@@ -714,17 +730,7 @@ async function _transferItemAsGm(payload = {}, { requesterUserId } = {}) {
     throw new Error('permission denied: target owner required');
   }
 
-  if (payload?.sourceTokenUuid && payload?.pileTokenUuid) {
-    let sourceToken = null;
-    let pileToken = null;
-    try { sourceToken = await fromUuid(_normalizeUuid(payload.sourceTokenUuid)); } catch (_) { sourceToken = null; }
-    try { pileToken = await fromUuid(_normalizeUuid(payload.pileTokenUuid)); } catch (_) { pileToken = null; }
-    const maxDist = Math.max(0, _safeNumber(toActor?.system?.interactionDistance, 2));
-    if (sourceToken?.documentName === 'Token' && pileToken?.documentName === 'Token' && maxDist > 0) {
-      const dist = _euclideanCellsBetween(sourceToken, pileToken);
-      if (dist > maxDist) throw new Error('interaction distance exceeded');
-    }
-  }
+  await _assertWithinReach(requester, fromActor?.type === ITEM_PILES_SH.PILE_DEFAULT_ACTOR_TYPE ? fromActor : toActor, payload);
 
   const requested = _safeInteger(payload?.quantity, 1);
   const sourceQty = Math.max(0, _safeInteger(fromItem.system?.quantity, 1));
@@ -773,22 +779,7 @@ async function _transferAllAsGm(payload = {}, { requesterUserId } = {}) {
     throw new Error('permission denied: target owner required');
   }
 
-  if (payload?.sourceTokenUuid && payload?.pileTokenUuid) {
-    let sourceToken = null;
-    let pileToken = null;
-    try { sourceToken = await fromUuid(_normalizeUuid(payload.sourceTokenUuid)); } catch (_) { sourceToken = null; }
-    try { pileToken = await fromUuid(_normalizeUuid(payload.pileTokenUuid)); } catch (_) { pileToken = null; }
-    const maxDist = Math.max(0, _safeNumber(
-      fromActor?.type === ITEM_PILES_SH.PILE_DEFAULT_ACTOR_TYPE
-        ? fromActor?.system?.interactionDistance
-        : toActor?.system?.interactionDistance,
-      2
-    ));
-    if (sourceToken?.documentName === 'Token' && pileToken?.documentName === 'Token' && maxDist > 0) {
-      const dist = _euclideanCellsBetween(sourceToken, pileToken);
-      if (dist > maxDist) throw new Error('interaction distance exceeded');
-    }
-  }
+  await _assertWithinReach(requester, fromActor?.type === ITEM_PILES_SH.PILE_DEFAULT_ACTOR_TYPE ? fromActor : toActor, payload);
 
   const itemDocs = Array.from(fromActor.items ?? []).filter((it) => {
     if (it?.type !== 'item') return false;
@@ -865,19 +856,7 @@ async function _openPileAsGm(payload = {}, { requesterUserId } = {}) {
     throw new Error('permission denied: cannot access pile');
   }
 
-  const pileTokenUuid = _normalizeUuid(payload?.pileTokenUuid);
-  const sourceTokenUuid = _normalizeUuid(payload?.sourceTokenUuid);
-  if (pileTokenUuid && sourceTokenUuid) {
-    let sourceToken = null;
-    let pileToken = null;
-    try { sourceToken = await fromUuid(sourceTokenUuid); } catch (_) { sourceToken = null; }
-    try { pileToken = await fromUuid(pileTokenUuid); } catch (_) { pileToken = null; }
-    const maxDist = Math.max(0, _safeNumber(actor?.system?.interactionDistance, 2));
-    if (sourceToken?.documentName === 'Token' && pileToken?.documentName === 'Token' && maxDist > 0) {
-      const dist = _euclideanCellsBetween(sourceToken, pileToken);
-      if (dist > maxDist) throw new Error('interaction distance exceeded');
-    }
-  }
+  await _assertWithinReach(requester, actor, payload);
 
   if (!!actor.system?.isLocked && !_hasLootKey(requester, actor) && !requester.isGM && !_ensureOwnerPermission(actor, requester)) {
     throw new Error('pile is locked and key is missing');
@@ -914,7 +893,7 @@ async function _onDropCanvasData(_canvas, data) {
     return false;
   } catch (error) {
     console.error('SpaceHolder | item-piles-sh failed to process canvas drop', error);
-    ui.notifications?.error?.(game.i18n.localize('SPACEHOLDER.ItemPilesSh.DropFailed'));
+    ui.notifications?.error?.(lootErrorText(error, game.i18n.localize('SPACEHOLDER.ItemPilesSh.DropFailed')));
     return;
   }
 }
@@ -926,6 +905,7 @@ export const ItemPilesShPrivateApi = {
     _registerItemStackFingerprintHooks();
     _registerEmptyPileCleanupHook();
     Hooks.on('dropCanvasData', _onDropCanvasData);
+    installLootPartnerTracking();
     if (game.user?.isGM) {
       // Pre-create technical folder + generic pile actor once per world session.
       setTimeout(() => {

@@ -468,6 +468,14 @@ assert('MAX_TRACKS_PER_LOG is a sane cap', MAX_TRACKS_PER_LOG >= 20 && MAX_TRACK
     serial.groups[1].stages[0].lostBefore > 0 && lanes.groups[1].stages[0].lostBefore === undefined, [serial.groups[1].stages[0].lostBefore, lanes.groups[1].stages[0].lostBefore]);
 }
 
+{
+  // A blow on bare skin meets no layer, but the track still says which part it went to.
+  const blow = (slotRef, amount) => ({ slotRef, trace: [], bodyDamage: amount ? [{ type: 'concussive', amount }] : [] });
+  const hits = [{ title: 'Bandit', index: 0, img: 'a.webp', parallel: true, bodies: [blow('chest', 5), blow('head', 5), blow('arm', 0)].map((result) => ({ result, names: partNames })) }];
+  const track = assembleRayTrack({ shotId: 'blow', hits });
+  assert('bare: every part a blow reached has a block, without layers', JSON.stringify(track?.groups.map((g) => [g.subtitle, g.img, g.bare, g.stages.length])) === JSON.stringify([['Chest', 'a.webp', true, 0], ['Head', 'a.webp', true, 0]]), track?.groups);
+}
+
 if (failed) {
   console.error(`\n${failed} assertion(s) failed`);
   process.exit(1);

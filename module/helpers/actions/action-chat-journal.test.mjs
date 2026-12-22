@@ -331,8 +331,12 @@ function fakeCombat(id = 'combat1') {
   const free = journal.buildActionJournalHtml([{ ...base, id: 'f', label: 'Look', apCost: 0 }], 2, 'Round 2', { actorName: 'Rin' });
   assert('a turn that cost nothing has no total', !free.includes('head-total'));
 
-  assert('a reaction row says whose action it is', html.includes('__who">Bandit</span>Take cover') && html.includes('__who">Bandit</span>Duck'), html.match(/__who[^]{0,60}/g));
-  assert('a plain row has no name in front', !html.includes('__who">Rin') && !/__text"><span class="spaceholder-action-journal__who">[^<]*<\/span>Reload/.test(html));
+  assert('a reaction row says whose action it is', html.includes('__who">Bandit</span> Take cover') && html.includes('__who">Bandit</span> Duck'), html.match(/__who[^]{0,60}/g));
+  const reactionAttack = journal.buildActionJournalHtml(
+    [{ ...base, id: 'ra', kind: 'attack', label: 'Attack: Uzi', isReaction: true, actorName: 'Bandit', attack: { id: 'a', shots: [] } }],
+    3, 'Round 3', { actorName: 'Rin' });
+  assert('an attack made as a reaction says whose it is too', /row--attack[^"]*row--reaction/.test(reactionAttack) && reactionAttack.includes('__who">Bandit</span> Attack: Uzi') && reactionAttack.includes('__reaction-gutter'), reactionAttack);
+  assert('a plain row has no name in front', !html.includes('__who">Rin') && !/__text"><span class="spaceholder-action-journal__who">[^<]*<\/span> ?Reload/.test(html));
   assert('the icon of the action is the icon of the row', html.includes('<i class="fa-solid fa-rotate" aria-hidden="true"></i></span>\n        <span class="spaceholder-action-journal__text">Reload'), html.match(/kind"><i class="[^"]*"[^]{0,80}Reload/)?.[0]);
   assert('an undone row is marked with a glyph and named, not with a word',
     html.includes('<span class="spaceholder-action-journal__undone" title="Undone" aria-label="Undone"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>') && !html.includes('__undone">Undone'));
