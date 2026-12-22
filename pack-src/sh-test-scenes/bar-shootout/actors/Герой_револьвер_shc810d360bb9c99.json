@@ -95,6 +95,14 @@
             "front"
           ],
           "heightFrac": 0.93,
+          "silhouette": {
+            "u": 0,
+            "v": 0.02,
+            "h": 1.62,
+            "w": 0.17,
+            "l": 0.2,
+            "ht": 0.25
+          },
           "inners": [
             {
               "id": "eyes",
@@ -166,6 +174,14 @@
             "front"
           ],
           "heightFrac": 0.88,
+          "silhouette": {
+            "u": 0,
+            "v": 0,
+            "h": 1.46,
+            "w": 0.13,
+            "l": 0.13,
+            "ht": 0.1
+          },
           "inners": [
             {
               "id": "artery",
@@ -226,6 +242,14 @@
             "back"
           ],
           "heightFrac": 0.7,
+          "silhouette": {
+            "u": 0,
+            "v": 0,
+            "h": 1.24,
+            "w": 0.34,
+            "l": 0.24,
+            "ht": 0.38
+          },
           "inners": [
             {
               "id": "heart",
@@ -306,6 +330,14 @@
             "back"
           ],
           "heightFrac": 0.55,
+          "silhouette": {
+            "u": 0,
+            "v": 0,
+            "h": 0.96,
+            "w": 0.32,
+            "l": 0.22,
+            "ht": 0.22
+          },
           "inners": [
             {
               "id": "guts",
@@ -379,6 +411,14 @@
             "front"
           ],
           "heightFrac": 0.78,
+          "silhouette": {
+            "u": -0.21,
+            "v": 0,
+            "h": 1.36,
+            "w": 0.12,
+            "l": 0.14,
+            "ht": 0.16
+          },
           "inners": [],
           "relations": [
             {
@@ -428,6 +468,14 @@
             "front"
           ],
           "heightFrac": 0.78,
+          "silhouette": {
+            "u": 0.21,
+            "v": 0,
+            "h": 1.36,
+            "w": 0.12,
+            "l": 0.14,
+            "ht": 0.16
+          },
           "inners": [],
           "relations": [
             {
@@ -478,6 +526,14 @@
             "front"
           ],
           "heightFrac": 0.62,
+          "silhouette": {
+            "u": -0.23,
+            "v": 0.12,
+            "h": 1.18,
+            "w": 0.11,
+            "l": 0.28,
+            "ht": 0.32
+          },
           "inners": [],
           "relations": [
             {
@@ -528,6 +584,14 @@
             "front"
           ],
           "heightFrac": 0.62,
+          "silhouette": {
+            "u": 0.23,
+            "v": 0.12,
+            "h": 1.18,
+            "w": 0.11,
+            "l": 0.28,
+            "ht": 0.32
+          },
           "inners": [],
           "relations": [
             {
@@ -579,6 +643,14 @@
             "front"
           ],
           "heightFrac": 0.48,
+          "silhouette": {
+            "u": -0.12,
+            "v": 0.34,
+            "h": 1.16,
+            "w": 0.1,
+            "l": 0.16,
+            "ht": 0.12
+          },
           "inners": [],
           "relations": [
             {
@@ -625,6 +697,14 @@
             "front"
           ],
           "heightFrac": 0.48,
+          "silhouette": {
+            "u": 0.12,
+            "v": 0.34,
+            "h": 1.16,
+            "w": 0.1,
+            "l": 0.16,
+            "ht": 0.12
+          },
           "inners": [],
           "relations": [
             {
@@ -670,6 +750,14 @@
             "front"
           ],
           "heightFrac": 0.4,
+          "silhouette": {
+            "u": -0.1,
+            "v": 0,
+            "h": 0.66,
+            "w": 0.16,
+            "l": 0.18,
+            "ht": 0.4
+          },
           "inners": [
             {
               "id": "artery",
@@ -730,6 +818,14 @@
             "front"
           ],
           "heightFrac": 0.4,
+          "silhouette": {
+            "u": 0.1,
+            "v": 0,
+            "h": 0.66,
+            "w": 0.16,
+            "l": 0.18,
+            "ht": 0.4
+          },
           "inners": [
             {
               "id": "artery",
@@ -790,6 +886,14 @@
             "front"
           ],
           "heightFrac": 0.18,
+          "silhouette": {
+            "u": -0.11,
+            "v": 0,
+            "h": 0.27,
+            "w": 0.12,
+            "l": 0.14,
+            "ht": 0.38
+          },
           "inners": [],
           "relations": [
             {
@@ -840,6 +944,14 @@
             "front"
           ],
           "heightFrac": 0.18,
+          "silhouette": {
+            "u": 0.11,
+            "v": 0,
+            "h": 0.27,
+            "w": 0.12,
+            "l": 0.14,
+            "ht": 0.38
+          },
           "inners": [],
           "relations": [
             {
@@ -890,6 +1002,14 @@
             "front"
           ],
           "heightFrac": 0.03,
+          "silhouette": {
+            "u": -0.12,
+            "v": 0.06,
+            "h": 0.04,
+            "w": 0.1,
+            "l": 0.26,
+            "ht": 0.08
+          },
           "inners": [],
           "relations": [
             {
@@ -935,6 +1055,14 @@
             "front"
           ],
           "heightFrac": 0.03,
+          "silhouette": {
+            "u": 0.12,
+            "v": 0.06,
+            "h": 0.04,
+            "w": 0.1,
+            "l": 0.26,
+            "ht": 0.08
+          },
           "inners": [],
           "relations": [
             {
@@ -970,7 +1098,7 @@
     "actions": [],
     "aimingArc": {
       "zoneHalfDegrees": [
-        1,
+        0,
         5,
         15,
         25,

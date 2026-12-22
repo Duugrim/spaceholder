@@ -59,7 +59,7 @@
     "actions": [],
     "aimingArc": {
       "zoneHalfDegrees": [
-        1,
+        0,
         5,
         15,
         25,
