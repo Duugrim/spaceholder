@@ -21,6 +21,8 @@
     "generate:cargodrop-alley": "node scripts/generate-cargodrop-alley.mjs",
     "generate:cargodrop-sawyard": "node scripts/generate-cargodrop-sawyard.mjs",
     "generate:cargodrop-sawyard-region": "node scripts/generate-cargodrop-sawyard-region.mjs",
+    "generate:cargodrop-footbridge": "node scripts/generate-cargodrop-footbridge.mjs",
+    "generate:cargodrop-quarter": "node scripts/generate-cargodrop-quarter.mjs",
     "pack:sh-scenes": "node scripts/compile-pack.mjs sh-scenes --in-place"
   },
   "browserslist": [
