@@ -27,6 +27,7 @@ tags:
 - Stack merge identity hash: `module/helpers/item-piles-sh/stack-fingerprint.mjs`
 - GM execution/socket adapter: `module/helpers/item-piles-sh/socket-adapter.mjs`
 - Optional wrapper adapter: `module/helpers/item-piles-sh/wrapper-adapter.mjs`
+- Who takes the loot and the texts of refusals: `module/helpers/item-piles-sh/loot-partner.mjs`
 
 ## Lifecycle
 
@@ -80,11 +81,19 @@ Available at `game.spaceholder.itemPilesSh.api`:
   - ownership/faction/public visibility
   - lock/key validation
   - optional interaction distance check (token to pile token)
+    from the container to the token of the player; the GM is exempt (`_assertWithinReach`)
 - `deleteWhenEmpty` (`system`, only meaningful on an unlinked token's actor — checkbox on the loot sheet when it is a token): when the last item leaves the pile (taken, split off, deleted) the active GM deletes the pile token (`_registerEmptyPileCleanupHook`). Piles created by dropping items get it on; the shared template actor and linked chests have no token of their own and are never deleted. Test: `node module/helpers/item-piles-sh/empty-pile-cleanup.test.mjs`.
 - Auto-generated loot actors:
   - use one shared template actor `Generic Item Pile` in hidden Actor folder `SH Hidden`
   - pile instances are created as unlinked (`actorLink: false`) tokens of that template
   - each pile token keeps its own inventory via token actor delta (no new Actor per drop)
+
+## Who executes a request, and who takes the loot
+
+- Only the **active GM** executes a request from the socket (`game.users.activeGM.isSelf`); with several GMs online each of them used to create a pile. Without a GM the request is refused at once (`no active GM`).
+- The taker is the character token selected last (`installLootPartnerTracking`, `chooseLootPartner`): a double click on the pile selects the pile itself, so the current selection says nothing about the taker.
+- A refusal reaches the player as a translated notification: `lootErrorText(error, fallback)`, keys `SPACEHOLDER.ItemPilesSh.Errors.*`.
+- Test: `node module/helpers/item-piles-sh/loot-partner.test.mjs`.
 
 ## Notes
 

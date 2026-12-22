@@ -8,7 +8,7 @@ tags:
 
 # Personal Time
 
-Per-actor clock in **seconds**. AP do not drive it any more (the concept is dropped, see `[[B-M Общее время]]`): the clock and what hangs on it stay, to be moved by a global tick. Today only the GM's Skip Time moves it. Not a calendar; Timeline V2 is unrelated.
+Per-actor clock in **seconds**. AP do not drive it any more (the concept is dropped, see `[[B Общее время]]`): the clock and what hangs on it stay, to be moved by a global tick. Today only the GM's Skip Time moves it. Not a calendar; Timeline V2 is unrelated.
 
 ## Formula
 
@@ -44,4 +44,4 @@ Only the affected actor’s clock moves.
 
 ## Not linked (yet)
 
-Global `AP_PER_SECOND = 10` (weapon RPM / aiming delay) and `CONFIG.SPACEHOLDER.movementApTimeSlice` stay as design abstractions. Aligning them with per-actor personal time is a separate backlog item (`[[C-S ОД и AP_PER_SECOND]]`).
+Global `AP_PER_SECOND = 10` (weapon RPM / aiming delay) and `CONFIG.SPACEHOLDER.movementApTimeSlice` stay as design abstractions. Aligning them with per-actor personal time is a separate backlog item (`[[C ОД и AP_PER_SECOND]]`).
