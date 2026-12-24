@@ -8,7 +8,7 @@
  *    (`movement-resistance.mjs`), an undone move takes its part away and the status with the last of them.
  *  - **Dodging** is hung by its own action (`action-service.mjs`).
  *  - A status comes off on the events of its `endOn`: a token moved or turned, the actor took an action that
- *    is not a move (`spaceholder.combatActionTaken`; attacks can be told apart), its turn began, a new round
+ *    is not a move (`spaceholder.combatActionTaken`; attacks and the tags of the action can be told apart), its turn began, a new round
  *    began (`spaceholder.combatRoundStarted`), the combat is over or the actor left it.
  *
  * Moves are handled where they are made (the user who dragged the token owns the actor); everything that
@@ -24,6 +24,7 @@ import {
   activeBlockers,
   endEventsOf,
   statusFitsActorType,
+  tagEvent,
   tokenChangeEvents,
 } from './status-effects.mjs';
 
@@ -231,13 +232,13 @@ export async function handleTokenUpdate(tokenDocument, changes, options = {}, { 
 /**
  * The actor took an action in combat (anything but a move): the statuses that end on an action come off,
  * except the one the action itself has just hung (`grantsStatus`).
- * @param {{ actor?: Actor|null, kind?: 'action'|'attack', grantsStatus?: string }} [action] payload of
+ * @param {{ actor?: Actor|null, kind?: 'action'|'attack', tags?: string[], grantsStatus?: string }} [action] payload of
  *   `spaceholder.combatActionTaken`
  * @param {object} [registry]
  * @returns {Promise<number>} how many effects were removed
  */
-export function handleCombatAction({ actor = null, kind = 'action', grantsStatus = '' } = {}, registry = CONFIG.statusEffects) {
-  const events = [STATUS_EVENTS.ACTION];
+export function handleCombatAction({ actor = null, kind = 'action', tags = [], grantsStatus = '' } = {}, registry = CONFIG.statusEffects) {
+  const events = [STATUS_EVENTS.ACTION, ...tags.map(tagEvent)];
   if (kind !== 'attack') events.push(STATUS_EVENTS.NON_ATTACK_ACTION);
   return endStatuses(actor, events, registry, { keep: grantsStatus });
 }

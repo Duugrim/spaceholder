@@ -12,7 +12,7 @@ tags:
 
 ## Что заменено
 
-`CONFIG.Token.objectClass = SpaceHolderToken` (`module/canvas/token.mjs`, регистрация в `spaceholder.mjs`). Класс наследует ванильный токен и меняет четыре вещи:
+`CONFIG.Token.objectClass = SpaceHolderToken` (`module/canvas/token.mjs`, регистрация в `spaceholder.mjs`). Класс наследует ванильный токен и меняет четыре вещи (двойной клик по чужому токену — [[TAGS]]):
 
 | Что | Ваниль | У нас |
 |---|---|---|

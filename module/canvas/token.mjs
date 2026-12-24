@@ -12,6 +12,7 @@ import {
 import { layoutEffectStrip } from '../helpers/token-effect-strip.mjs';
 import { hitResistanceRange } from '../helpers/shot-confidence.mjs';
 import { movePathOf } from '../helpers/status-lifecycle.mjs';
+import { inspectToken, isInspected } from '../helpers/token-inspect.mjs';
 import { isByCover } from '../helpers/cover-tiles.mjs';
 import {
   NAMETAG,
@@ -79,7 +80,7 @@ function resetNameTagStyles() {
 }
 
 /**
- * Token of the system. Foundry's own, with two changes of look (`docs/code/reference/TOKEN_LOOK.md`):
+ * Token of the system. Foundry's own, with changes of look (`docs/code/reference/TOKEN_LOOK.md`):
  *
  *  - the effect icons stand in one dense strip above the token (with the hit-resistance number) instead of a
  *    column over the portrait (`token-effect-strip.mjs`); under the cursor the strip grows to the size of the name;
@@ -87,6 +88,7 @@ function resetNameTagStyles() {
  *    is selected (`token-frame.mjs`);
  *  - the name is a name tag: a dark plate with a faction bar and semibold text, the same size on screen at any
  *    zoom, above the strip (`token-nametag.mjs`);
+ *  - a double click on a token the user has no rights on looks at it (`token-inspect.mjs`);
  *  - the target arrows stand on the middles of the sides, in the gaps of the frame, in the colour of the user.
  *
  * @extends {foundry.canvas.placeables.Token}
@@ -99,6 +101,21 @@ export class SpaceHolderToken extends foundry.canvas.placeables.Token {
    */
   get factionColor() {
     return factionColorOf({ actor: this.actor, resolveFaction: (uuid) => fromUuidSync(uuid, { strict: false }) });
+  }
+
+  /** @override Everyone may double-click a token: without rights on it that is a look at it. */
+  _canView(user, event) {
+    if (super._canView(user, event)) return true;
+    // The same reasons as in the parent class: this click belongs to the ruler, a region or a dragged token
+    const busy = canvas.regions._placementContext || this.layer._draggedToken || canvas.controls.ruler.active
+      || (CONFIG.Canvas.rulerClass.canMeasure && event?.type === 'pointerdown');
+    return this.layer.active && !busy && isInspected(this, user);
+  }
+
+  /** @override */
+  _onClickLeft2(event) {
+    if (isInspected(this)) void inspectToken(this.document);
+    else super._onClickLeft2(event);
   }
 
   /** @override A faction colour wins over Foundry's «controlled» orange and the disposition colour. */

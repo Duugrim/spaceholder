@@ -1,0 +1,157 @@
+// Теги документа: строка под именем предмета и актёра, окно осмотра (`tag-row.mjs`, `token-inspect.mjs`)
+
+.spaceholder {
+  .sh-tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    margin: 0;
+  }
+
+  .sh-tag {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 0;
+    height: 20px;
+    margin: 0;
+    padding: 0 7px;
+    border: 1px solid var(--sh-border);
+    border-radius: var(--sh-radius-sm);
+    background: var(--sh-surface-2, rgba(255, 255, 255, 0.07));
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+
+    &--own {
+      border-style: dashed;
+    }
+
+    &--add {
+      padding: 0 6px;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    &.is-off {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+  }
+
+  button.sh-tag:hover,
+  button.sh-tag:focus-visible {
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #fff;
+  }
+
+  input[type='text'].sh-tag-row__input {
+    flex: 0 0 auto;
+    width: 130px;
+    height: 20px;
+    min-height: 0;
+    padding: 0 6px;
+    font-size: 12px;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  // Место строки в шапках: правее скоса карточки, у персонажа — левее счётчика ОД
+  .sh-character-header .sh-tag-row,
+  .sh-item-header .sh-tag-row {
+    position: absolute;
+    z-index: 3;
+    max-height: 66px;
+    overflow-y: auto;
+  }
+
+  .sh-character-header .sh-tag-row {
+    left: 264px;
+    right: 200px;
+    top: 48px;
+  }
+
+  .sh-item-header .sh-tag-row {
+    left: 244px;
+    right: 0;
+    top: 58px;
+  }
+}
+
+.spaceholder-inspect {
+  .sh-inspect {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .sh-inspect__head {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .sh-inspect__portrait {
+    flex: 0 0 auto;
+    width: 110px;
+    height: 110px;
+    object-fit: contain;
+    border: 1px solid var(--sh-border);
+    border-radius: var(--sh-radius-sm);
+  }
+
+  .sh-inspect__name {
+    margin: 0 0 6px;
+    border: none;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .sh-inspect__section h3 {
+    margin: 0 0 4px;
+    border: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.6);
+  }
+
+  .sh-inspect__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .sh-inspect__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+
+    img {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      border: none;
+    }
+  }
+
+  .sh-inspect__item-name {
+    flex: 0 0 auto;
+    font-weight: 600;
+  }
+
+  .sh-inspect__state {
+    color: rgba(255, 255, 255, 0.7);
+
+    &--bad {
+      color: #ff8a8a;
+    }
+  }
+}

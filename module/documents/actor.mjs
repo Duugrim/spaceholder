@@ -23,11 +23,6 @@ import {
 import { buildProjectileApplications, composeProjectileApplications } from './item.mjs';
 import { hiddenActorTypes, withoutHiddenTypes } from '../helpers/integration-registry.mjs';
 
-/** Modifier target ids renamed over time → current id. */
-const LEGACY_MODIFIER_TARGET_IDS = Object.freeze({
-  'abilities.dex': 'abilities.agi',
-});
-
 function _sanitizeAimingArcSystemData(systemData) {
   if (!systemData || typeof systemData !== 'object') return;
   const cfg = CONFIG?.SPACEHOLDER?.aimingArc ?? {};
@@ -145,7 +140,6 @@ export class SpaceHolderActor extends Actor {
     this._ensureParams(systemData);
 
     // Применяем модификаторы от экипированных надетых предметов к базовым значениям
-    this._applyWearableModifiers(systemData);
 
     this._prepareAbilityModifiers(systemData);
 
@@ -340,62 +334,6 @@ export class SpaceHolderActor extends Actor {
       ...Object.values(bodyParts).map((p) => String(p?.id ?? '')).filter(Boolean),
     ]);
     Object.assign(systemData, speciesParamsOf(systemData));
-  }
-
-  /**
-   * Применить модификаторы характеристик от экипированных wearable-предметов.
-   * Модификаторы влияют только на производные данные (runtime), не меняя сохранённый источник.
-   */
-  _applyWearableModifiers(systemData) {
-    if (this.type !== 'character') return;
-
-    const wearables = this.items.filter((i) => i.type === 'item' && i.system?.equipped);
-    if (!wearables.length) return;
-
-    const targetsCfg = CONFIG.SPACEHOLDER?.characterModifierTargets || {};
-    const allTargets = [
-      ...(targetsCfg.abilities || []),
-      ...(targetsCfg.derived || []),
-      ...(targetsCfg.params || [])
-    ];
-    if (!allTargets.length) return;
-
-    const sums = new Map();
-
-    for (const item of wearables) {
-      if (!item.system?.itemTags?.isModifiers) continue;
-      const mods = item.system?.modifiers || {};
-      const collect = (arr) => {
-        if (!Array.isArray(arr)) return;
-        for (const m of arr) {
-          const rawId = String(m?.targetId ?? m?.id ?? '').trim();
-          if (!rawId) continue;
-          // Items saved before the `dex` → `agi` rename still point at the old id.
-          const id = LEGACY_MODIFIER_TARGET_IDS[rawId] ?? rawId;
-          const mode = String(m?.mode || 'add').trim() || 'add';
-          if (mode !== 'add') continue;
-          const val = Number(m?.value ?? 0);
-          if (!Number.isFinite(val) || val === 0) continue;
-          sums.set(id, (sums.get(id) || 0) + val);
-        }
-      };
-      collect(mods.abilities);
-      collect(mods.derived);
-      collect(mods.params);
-    }
-
-    if (!sums.size) return;
-
-    for (const cfg of allTargets) {
-      const id = String(cfg.id ?? '').trim();
-      const path = String(cfg.path ?? '').trim();
-      if (!id || !path) continue;
-      const delta = sums.get(id);
-      if (!delta) continue;
-      const current = foundry.utils.getProperty(systemData, path);
-      const base = Number.isFinite(Number(current)) ? Number(current) : 0;
-      foundry.utils.setProperty(systemData, path, base + delta);
-    }
   }
 
   /**
@@ -777,7 +715,7 @@ export class SpaceHolderActor extends Actor {
    * @returns {Array<{itemId: string, coverageIdx: number, face: string, layers: Array<Object>}>}
    */
   _collectLayerSourcesForSlot(slotRef, face) {
-    const wearables = this.items?.filter?.((i) => i.type === 'item' && i.system?.equipped && i.system?.itemTags?.isArmor) ?? [];
+    const wearables = this.items?.filter?.((i) => i.type === 'item' && i.system?.equipped && i.system?.itemFunctions?.isArmor) ?? [];
     const sources = [];
     for (const item of wearables) {
       const coveredParts = Array.isArray(item.system?.coveredParts) ? item.system.coveredParts : [];

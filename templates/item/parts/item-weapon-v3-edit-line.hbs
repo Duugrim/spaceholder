@@ -13,6 +13,10 @@
       <span>{{localize 'SPACEHOLDER.WeaponV3.Line.Trigger'}}</span>
       <input type="number" min="0" step="any" data-wpath="{{line.path}}.trigger" data-wdtype="Number" value="{{line.trigger}}" />
     </label>
+    <label class="sh-wv3-toggle sh-wv3-field--wide">
+      <input type="checkbox" data-wpath="{{line.path}}.hipFire" {{#if line.hipFire}}checked{{/if}} />
+      <span>{{localize 'SPACEHOLDER.WeaponV3.Line.HipFire'}}</span>
+    </label>
 
     <label class="sh-wv3-field sh-wv3-field--wide" data-tooltip="{{localize 'SPACEHOLDER.WeaponV3.Trajectory.KindHint'}}">
       <span>{{localize 'SPACEHOLDER.WeaponV3.Trajectory.Kind'}}</span>

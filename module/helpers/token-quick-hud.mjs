@@ -14,13 +14,14 @@ import {
 } from './actions/action-service.mjs';
 import { describeApCounter } from './actions/transaction-ledger.mjs';
 import { getWeaponData, lineShotReadiness, syncExternalChargeHostedRuntime } from './weapon/weapon-ammo-runtime.mjs';
-import { buildAmmoDisplay, listWeaponAttacks, resolveActiveWeaponAttack } from './weapon/weapon-model.mjs';
+import { buildAmmoDisplay, listWeaponAttacks, resolveActiveWeaponAttack, resolveEffectiveAttackParams } from './weapon/weapon-model.mjs';
 import { previewItemAttack, previewModeSwitchAp, switchWeaponMode } from './weapon/attack-chain.mjs';
 import { openSimpleContextMenu } from './simple-context-menu.mjs';
 import { AIMING_CHANGED_HOOK } from './aiming-manager.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from './hud-selection.mjs';
 import { HUD_STATE_STATUS_IDS, buildStatusChips, isShownAsChip } from './hud-statuses.mjs';
 import { hitResistanceRange } from './shot-confidence.mjs';
+import { canShootFromHip, chooseHipFire, isHipFireChosen } from './hip-fire.mjs';
 import { isByCover, setShootsThroughCover, shootsThroughCover } from './cover-tiles.mjs';
 import { STATUS_IDS } from './status-effects.mjs';
 import { movePathOf } from './status-lifecycle.mjs';
@@ -365,7 +366,7 @@ function _buildHudActions(actions, favoriteIdList, ctx, {
  */
 function _buildItemCard(actor, item, { isStowed }) {
   const name = String(item.name ?? '').trim() || item.uuid;
-  const isWeapon = !!item.system?.itemTags?.isWeapon;
+  const isWeapon = !!item.system?.itemFunctions?.isWeapon;
   const card = {
     itemId: String(item.id ?? '').trim(),
     itemUuid: String(item.uuid ?? '').trim(),
@@ -600,6 +601,24 @@ function _buildAimButton(actor, actions) {
     disabled: !!reason,
     label: `${action.label} · ${reason || cost}`,
   };
+}
+
+/**
+ * The switch «from the hip», while a selected weapon can be shot so. Who aims deliberately cannot turn it on.
+ * @param {Actor} actor
+ * @param {object[]} groups the selected items
+ * @returns {{ active: boolean, disabled: boolean, label: string }|null}
+ */
+function _buildHipFireSwitch(actor, groups) {
+  const possible = groups.some(({ itemId, canAttack }) => {
+    const item = canAttack ? actor.items.get(itemId) : null;
+    const weapon = item && getWeaponData(item);
+    const attack = weapon && resolveActiveWeaponAttack(weapon);
+    return !!attack && canShootFromHip(resolveEffectiveAttackParams(weapon, attack.lineId, attack.modeId));
+  });
+  if (!possible) return null;
+  const active = isHipFireChosen(actor);
+  return { active, disabled: !active && aimPlan(actor).steps > 0, label: _t('SPACEHOLDER.Aim.FromHip') };
 }
 
 /**
@@ -997,6 +1016,7 @@ class TokenQuickHud {
       aimSwitch: editable && selectedGroups.some((g) => g.canAttack) ? _buildAimSwitch(actor) : null,
       aimButton: _buildAimButton(actor, actions),
       aimSwitchLabel: _t('SPACEHOLDER.AimTarget.Title'),
+      hipFire: _buildHipFireSwitch(actor, selectedGroups),
       throughCover: shootsThroughCover(actor),
       throughCoverLabel: _t('SPACEHOLDER.Cover.Through'),
       hasSelection: selectedGroups.length > 0,
@@ -1726,6 +1746,14 @@ class TokenQuickHud {
           ev.preventDefault();
           if (!editable) return;
           await setAimTarget(actor, String(control.dataset.aimTarget ?? ''));
+          await this._renderImmediately(_focusKeyOf(control));
+          return;
+        }
+
+        case 'hip-fire': {
+          ev.preventDefault();
+          if (!editable) return;
+          await chooseHipFire(actor, control.getAttribute('aria-pressed') !== 'true');
           await this._renderImmediately(_focusKeyOf(control));
           return;
         }

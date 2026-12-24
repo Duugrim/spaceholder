@@ -270,9 +270,23 @@
                     <i class="{{t.icon}}" aria-hidden="true"></i>
                   </button>
                 {{/each}}
+                {{#if hipFire}}
+                  <button
+                    type="button"
+                    class="sh-token-quick-hud__aim-btn {{#if hipFire.active}}is-active{{/if}}"
+                    data-action="hip-fire"
+                    data-focus-scope="hip-fire"
+                    data-tooltip="{{hipFire.label}}"
+                    aria-label="{{hipFire.label}}"
+                    aria-pressed="{{#if hipFire.active}}true{{else}}false{{/if}}"
+                    {{#if hipFire.disabled}}disabled{{/if}}
+                  >
+                    <i class="fa-solid fa-person-running" aria-hidden="true"></i>
+                  </button>
+                {{/if}}
                 <button
                   type="button"
-                  class="sh-token-quick-hud__aim-btn sh-token-quick-hud__aim-btn--wide {{#if throughCover}}is-active{{/if}}"
+                  class="sh-token-quick-hud__aim-btn{{#unless hipFire}} sh-token-quick-hud__aim-btn--wide{{/unless}} {{#if throughCover}}is-active{{/if}}"
                   data-action="through-cover"
                   data-focus-scope="through-cover"
                   data-tooltip="{{throughCoverLabel}}"

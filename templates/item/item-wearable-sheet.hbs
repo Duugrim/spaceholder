@@ -107,7 +107,6 @@
     </div>
     {{/if}}
 
-    {{#if hasActionsTag}}
     {{!-- Actions Tab --}}
     <div class="tab actions" data-group="primary" data-tab="actions">
       {{#each sheetPrimaryTabs}}
@@ -117,139 +116,6 @@
       {{/each}}
       {{> "systems/spaceholder/templates/item/parts/item-actions.hbs"}}
     </div>
-    {{/if}}
-
-    {{#if hasModifiersTag}}
-    {{!-- Modifiers Tab --}}
-    <div class="tab" data-group="primary" data-tab="modifiers">
-      {{#each sheetPrimaryTabs}}
-        {{#if (eq id "modifiers")}}
-          {{> "systems/spaceholder/templates/partials/sh-tab-banner.hbs" tab=id group="primary" icon=icon labelKey=labelKey}}
-        {{/if}}
-      {{/each}}
-      <div class="section-header">
-        <i class="fas fa-dumbbell"></i>
-        {{localize 'SPACEHOLDER.Wearable.ModifiersSection'}}
-      </div>
-
-      <div class="wearable-modifiers-block">
-        <h3>{{localize 'SPACEHOLDER.Modifiers.Abilities'}}</h3>
-        <div class="wearable-modifiers-table">
-          <div class="wearable-modifiers-header">
-            <span class="col-target">{{localize 'SPACEHOLDER.Modifiers.Target'}}</span>
-            <span class="col-value">{{localize 'SPACEHOLDER.Modifiers.Value'}}</span>
-          </div>
-          {{#each system.modifiers.abilities as |mod idx|}}
-            <div class="wearable-modifiers-row">
-              <span class="col-target">
-                <select name="system.modifiers.abilities.{{idx}}.targetId">
-                  {{#each ../modifierTargets.abilities as |t|}}
-                    <option value="{{t.id}}" {{#if (eq ../../mod.targetId t.id)}}selected{{/if}}>
-                      {{localize t.label}}
-                    </option>
-                  {{/each}}
-                </select>
-              </span>
-              <span class="col-value">
-                <input
-                  type="number"
-                  name="system.modifiers.abilities.{{idx}}.value"
-                  value="{{mod.value}}"
-                  data-dtype="Number"
-                />
-                <input
-                  type="hidden"
-                  name="system.modifiers.abilities.{{idx}}.mode"
-                  value="{{mod.mode}}"
-                />
-              </span>
-            </div>
-          {{/each}}
-        </div>
-        {{#unless system.modifiers.abilities.length}}
-          <p><em>{{localize 'SPACEHOLDER.Modifiers.Empty'}}</em></p>
-        {{/unless}}
-      </div>
-
-      <div class="wearable-modifiers-block">
-        <h3>{{localize 'SPACEHOLDER.Modifiers.Derived'}}</h3>
-        <div class="wearable-modifiers-table">
-          <div class="wearable-modifiers-header">
-            <span class="col-target">{{localize 'SPACEHOLDER.Modifiers.Target'}}</span>
-            <span class="col-value">{{localize 'SPACEHOLDER.Modifiers.Value'}}</span>
-          </div>
-          {{#each system.modifiers.derived as |mod idx|}}
-            <div class="wearable-modifiers-row">
-              <span class="col-target">
-                <select name="system.modifiers.derived.{{idx}}.targetId">
-                  {{#each ../modifierTargets.derived as |t|}}
-                    <option value="{{t.id}}" {{#if (eq ../../mod.targetId t.id)}}selected{{/if}}>
-                      {{localize t.label}}
-                    </option>
-                  {{/each}}
-                </select>
-              </span>
-              <span class="col-value">
-                <input
-                  type="number"
-                  name="system.modifiers.derived.{{idx}}.value"
-                  value="{{mod.value}}"
-                  data-dtype="Number"
-                />
-                <input
-                  type="hidden"
-                  name="system.modifiers.derived.{{idx}}.mode"
-                  value="{{mod.mode}}"
-                />
-              </span>
-            </div>
-          {{/each}}
-        </div>
-        {{#unless system.modifiers.derived.length}}
-          <p><em>{{localize 'SPACEHOLDER.Modifiers.Empty'}}</em></p>
-        {{/unless}}
-      </div>
-
-      <div class="wearable-modifiers-block">
-        <h3>{{localize 'SPACEHOLDER.Modifiers.Params'}}</h3>
-        <div class="wearable-modifiers-table">
-          <div class="wearable-modifiers-header">
-            <span class="col-target">{{localize 'SPACEHOLDER.Modifiers.Target'}}</span>
-            <span class="col-value">{{localize 'SPACEHOLDER.Modifiers.Value'}}</span>
-          </div>
-          {{#each system.modifiers.params as |mod idx|}}
-            <div class="wearable-modifiers-row">
-              <span class="col-target">
-                <select name="system.modifiers.params.{{idx}}.targetId">
-                  {{#each ../modifierTargets.params as |t|}}
-                    <option value="{{t.id}}" {{#if (eq ../../mod.targetId t.id)}}selected{{/if}}>
-                      {{localize t.label}}
-                    </option>
-                  {{/each}}
-                </select>
-              </span>
-              <span class="col-value">
-                <input
-                  type="number"
-                  name="system.modifiers.params.{{idx}}.value"
-                  value="{{mod.value}}"
-                  data-dtype="Number"
-                />
-                <input
-                  type="hidden"
-                  name="system.modifiers.params.{{idx}}.mode"
-                  value="{{mod.mode}}"
-                />
-              </span>
-            </div>
-          {{/each}}
-        </div>
-        {{#unless system.modifiers.params.length}}
-          <p><em>{{localize 'SPACEHOLDER.Modifiers.Empty'}}</em></p>
-        {{/unless}}
-      </div>
-    </div>
-    {{/if}}
 
     {{#if hasContainerTag}}
     <div class="tab" data-group="primary" data-tab="container">
@@ -262,10 +128,10 @@
     </div>
     {{/if}}
 
-    {{!-- Settings tab (id tags): вес, группы механик — всегда последняя вкладка --}}
-    <div class="tab tags" data-group="primary" data-tab="tags">
+    {{!-- Settings tab (id functions): вес, группы механик — всегда последняя вкладка --}}
+    <div class="tab functions" data-group="primary" data-tab="functions">
       {{#each sheetPrimaryTabs}}
-        {{#if (eq id "tags")}}
+        {{#if (eq id "functions")}}
           {{> "systems/spaceholder/templates/partials/sh-tab-banner.hbs" tab=id group="primary" icon=icon labelKey=labelKey}}
         {{/if}}
       {{/each}}
@@ -286,46 +152,38 @@
         </div>
         <div class="sh-item-settings-panel">
           <div class="section-header">
-            <i class="fas fa-tags"></i>
-            {{localize 'SPACEHOLDER.ItemTags.SectionTitle'}}
+            <i class="fas fa-gear"></i>
+            {{localize 'SPACEHOLDER.ItemFunctions.SectionTitle'}}
           </div>
-          <p class="sh-item-tags-hint"><em>{{localize 'SPACEHOLDER.ItemTags.Hint'}}</em></p>
-          <div class="sh-item-tags-list">
-            <label class="sh-item-tag-row">
-              <input type="checkbox" data-sh-item-tag="isArmor" {{#unless editable}}disabled{{/unless}} {{#if system.itemTags.isArmor}}checked{{/if}} />
-              <span>{{localize 'SPACEHOLDER.ItemTags.Armor'}}</span>
+          <p class="sh-item-functions-hint"><em>{{localize 'SPACEHOLDER.ItemFunctions.Hint'}}</em></p>
+          <div class="sh-item-functions-list">
+            <label class="sh-item-function-row">
+              <input type="checkbox" data-sh-item-function="isArmor" {{#unless editable}}disabled{{/unless}} {{#if system.itemFunctions.isArmor}}checked{{/if}} />
+              <span>{{localize 'SPACEHOLDER.ItemFunctions.Armor'}}</span>
             </label>
-            <label class="sh-item-tag-row">
-              <input type="checkbox" data-sh-item-tag="isActions" {{#unless editable}}disabled{{/unless}} {{#if system.itemTags.isActions}}checked{{/if}} />
-              <span>{{localize 'SPACEHOLDER.ItemTags.Actions'}}</span>
+            <label class="sh-item-function-row">
+              <input type="checkbox" data-sh-item-function="isWeapon" {{#unless editable}}disabled{{/unless}} {{#if system.itemFunctions.isWeapon}}checked{{/if}} />
+              <span>{{localize 'SPACEHOLDER.ItemFunctions.Weapon'}}</span>
             </label>
-            <label class="sh-item-tag-row">
-              <input type="checkbox" data-sh-item-tag="isModifiers" {{#unless editable}}disabled{{/unless}} {{#if system.itemTags.isModifiers}}checked{{/if}} />
-              <span>{{localize 'SPACEHOLDER.ItemTags.Modifiers'}}</span>
+            <label class="sh-item-function-row">
+              <input type="checkbox" data-sh-item-function="isAmmo" {{#unless editable}}disabled{{/unless}} {{#if system.itemFunctions.isAmmo}}checked{{/if}} />
+              <span>{{localize 'SPACEHOLDER.ItemFunctions.Ammo'}}</span>
             </label>
-            <label class="sh-item-tag-row">
-              <input type="checkbox" data-sh-item-tag="isWeapon" {{#unless editable}}disabled{{/unless}} {{#if system.itemTags.isWeapon}}checked{{/if}} />
-              <span>{{localize 'SPACEHOLDER.ItemTags.Weapon'}}</span>
-            </label>
-            <label class="sh-item-tag-row">
-              <input type="checkbox" data-sh-item-tag="isAmmo" {{#unless editable}}disabled{{/unless}} {{#if system.itemTags.isAmmo}}checked{{/if}} />
-              <span>{{localize 'SPACEHOLDER.ItemTags.Ammo'}}</span>
-            </label>
-            <label class="sh-item-tag-row">
-              <input type="checkbox" data-sh-item-tag="isContainer" {{#unless editable}}disabled{{/unless}} {{#if system.itemTags.isContainer}}checked{{/if}} />
-              <span>{{localize 'SPACEHOLDER.ItemTags.Container'}}</span>
+            <label class="sh-item-function-row">
+              <input type="checkbox" data-sh-item-function="isContainer" {{#unless editable}}disabled{{/unless}} {{#if system.itemFunctions.isContainer}}checked{{/if}} />
+              <span>{{localize 'SPACEHOLDER.ItemFunctions.Container'}}</span>
             </label>
           </div>
           {{#if editable}}
-          <div class="sh-item-tags-apply-row">
-            <button type="button" class="sh-item-tags-apply-btn" data-action="sh-item-tags-apply">
+          <div class="sh-item-functions-apply-row">
+            <button type="button" class="sh-item-functions-apply-btn" data-action="sh-item-functions-apply">
               <i class="fas fa-check" aria-hidden="true"></i>
               {{localize 'SPACEHOLDER.Actions.Apply'}}
             </button>
           </div>
           {{/if}}
           {{#if hasArmorTag}}
-          <div class="sh-item-tags-wearable-defaults">
+          <div class="sh-item-functions-wearable-defaults">
             <div class="sh-actions-subheader">{{localize 'SPACEHOLDER.ActionsSystem.UI.WearableDefaults'}}</div>
             <div class="sh-wearable-default-actions">
               <div class="sh-wearable-default-actions__row">

@@ -23,6 +23,7 @@ import {
   registerSpaceholderStatusEffects,
   statusFitsActorType,
   tokenChangeEvents,
+  tagEvent,
 } from './status-effects.mjs';
 import { HIT_RESISTANCE_STATES } from './shot-confidence.mjs';
 
@@ -124,7 +125,7 @@ assert(
 const events = Object.values(STATUS_EVENTS);
 assert(
   'every endOn of a definition is a known event',
-  SPACEHOLDER_STATUS_EFFECTS.every((s) => (s.endOn ?? []).every((e) => events.includes(e))),
+  SPACEHOLDER_STATUS_EFFECTS.every((s) => (s.endOn ?? []).every((e) => events.includes(e) || e === tagEvent('breaksMovement'))),
 );
 assert(
   'every state of the hit-resistance table is a defined status',
@@ -157,7 +158,7 @@ assert('actor types: a status without hud.actorTypes fits anyone', statusFitsAct
 
 const ends = (statusIds, own) => [...endEventsOf(statusIds, own, registry)].sort().join();
 assert('endOn: combat ready ends with the combat', ends(['combatReady']) === 'combatEnd');
-assert('endOn: moving ends on another action, with the round and with the combat', ends(['moving']) === 'action,combatEnd,fall,roundStart');
+assert('endOn: moving ends on another action, with the round and with the combat', ends(['moving']) === 'combatEnd,fall,roundStart,tag:breaksMovement');
 assert('endOn: balance comes back with the turn', ends(['offBalance']) === 'combatEnd,turnStart' && ends(['prone']) === '');
 assert('endOn: cover and hidden end when the token moves, hidden also when it aims', ends(['cover']) === 'move' && ends(['hidden']) === 'aim,move');
 assert('endOn: an effect that is not a status carries its own list', ends([], ['move', 'turn']) === 'move,turn');

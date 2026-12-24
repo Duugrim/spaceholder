@@ -9,11 +9,13 @@
  *
  *  - `blockedBy` — ids of statuses that forbid this one: it is not put on while one of them is on, and it comes
  *    off when one of them appears;
- *  - `endOn` — events ({@link STATUS_EVENTS}) that take the status off.
+ *  - `endOn` — events ({@link STATUS_EVENTS}) that take the status off; `tagEvent(<tag>)` — an action with that tag.
  *
  * The rules are pure functions below; `status-lifecycle.mjs` wires them to Foundry's hooks.
  * See `docs/code/reference/EFFECTS.md`.
  */
+
+import { ACTION_TAGS } from './action-tags.mjs';
 
 /** Status ids (`ActiveEffect#statuses`, `Actor#statuses`). */
 export const STATUS_IDS = Object.freeze({
@@ -49,7 +51,7 @@ export const STATUS_EVENTS = Object.freeze({
   MOVE: 'move',
   /** The token's facing changed. */
   TURN: 'turn',
-  /** The actor took an action in combat other than moving (any of them, until actions get tags). */
+  /** The actor took an action in combat other than moving (any of them). */
   ACTION: 'action',
   /** The same, but the action was not an attack (reloading, taking a weapon in hand, healing…). */
   NON_ATTACK_ACTION: 'nonAttackAction',
@@ -64,6 +66,13 @@ export const STATUS_EVENTS = Object.freeze({
   /** The combat is over (or the actor left it). */
   COMBAT_END: 'combatEnd',
 });
+
+/**
+ * The event «an action with this tag was taken» (`tags.mjs`).
+ * @param {string} tag
+ * @returns {string}
+ */
+export const tagEvent = (tag) => `tag:${tag}`;
 
 /** Part of its combat speed a dodging actor moves at. */
 export const DODGING_SPEED_MULT = 0.3;
@@ -101,7 +110,7 @@ export const SPACEHOLDER_STATUS_EFFECTS = Object.freeze([
     id: STATUS_IDS.MOVING,
     name: 'SPACEHOLDER.Effect.Statuses.moving',
     img: 'icons/svg/walk.svg',
-    endOn: [STATUS_EVENTS.ACTION, STATUS_EVENTS.FALL, STATUS_EVENTS.ROUND_START, STATUS_EVENTS.COMBAT_END],
+    endOn: [tagEvent(ACTION_TAGS.BREAKS_MOVEMENT), STATUS_EVENTS.FALL, STATUS_EVENTS.ROUND_START, STATUS_EVENTS.COMBAT_END],
   },
   {
     id: STATUS_IDS.DODGING,

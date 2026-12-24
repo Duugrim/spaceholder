@@ -485,8 +485,7 @@ function emitWearable({ key, name, img, weight, parts, desc, sort, folderPath })
       anatomyId: 'humanoid',
       coveredParts: parts,
       defaultActions: defaultActions(),
-      modifiers: { abilities: [], derived: [], params: [] },
-      itemTags: { isArmor: true, isActions: false, isModifiers: false },
+      itemFunctions: { isArmor: true },
     },
     effects: [],
     folder: ensureFolder(folderPath, '#78716c'),
@@ -631,9 +630,8 @@ function emitAmmoItem({ key, name, img, quantity, weight, folder, sort, ammo, ta
       anatomyId: '',
       coveredParts: [],
       defaultActions: defaultActions(),
-      modifiers: { abilities: [], derived: [], params: [] },
-      itemTags: {
-        isArmor: false, isActions: false, isModifiers: false,
+      itemFunctions: {
+        isArmor: false,
         isWeapon: false, isAmmo: true, isContainer: !!tags.isContainer,
       },
       weapon: {
@@ -824,9 +822,8 @@ function weaponDoc({ key, name, img, weight, ergoOverall, readying, lines, sort,
       anatomyId: '',
       coveredParts: [],
       defaultActions: defaultActions(),
-      modifiers: { abilities: [], derived: [], params: [] },
-      itemTags: {
-        isArmor: false, isActions: false, isModifiers: false,
+      itemFunctions: {
+        isArmor: false,
         isWeapon: true, isAmmo: false, isContainer: false,
       },
       weapon: {

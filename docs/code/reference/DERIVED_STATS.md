@@ -17,7 +17,7 @@ tags:
 | Все формулы (чистые функции, без Foundry) | `module/helpers/derived-stats.mjs`; тест — `node module/helpers/derived-stats.test.mjs` |
 | Сбор входов и запись в `system.derivedStats` | `SpaceHolderActor._prepareDerivedCharacterStats` (`module/documents/actor.mjs`) |
 | Скорость вида и рост | анатомия: `speedMps`, `heightM` → `system.speedMps`, `system.heightM` |
-| Поправки (`gravity`, `awarenessMult`, `willMult`, `turnStarts`) | `system.params` (`DEFAULT_PARAMS`), цели модификаторов — `CONFIG.SPACEHOLDER.characterModifierTargets.params` |
+| Поправки (`gravity`, `awarenessMult`, `willMult`, `turnStarts`) | `system.params` (`DEFAULT_PARAMS`) |
 | Стоимость действий от координации | `getEffectiveActionCost` (`action-service.mjs`) → `applyActionSpeedToCost` |
 | Макс. ОД | `getMaxApFromAbilities` (`transaction-ledger.mjs`) — единственная копия правила |
 | Урон ближнего боя от силы | `effortShare` в записи урона (`weapon/damage-profile.mjs`), подставляется в `aiming-manager.mjs` |
@@ -63,7 +63,7 @@ tags:
 
 ## Модификаторы
 
-Предметы и эффекты складываются в `system.abilities.*.value` и `system.params.*` до расчёта производных. Прямо в `derivedStats` писать нельзя: объект пересоздаётся после модификаторов. Идентификаторы целей — `CONFIG.SPACEHOLDER.characterModifierTargets`; старый `abilities.dex` в предметах читается как `abilities.agi`.
+Эффекты складываются в `system.abilities.*.value` и `system.params.*` до расчёта производных. Прямо в `derivedStats` писать нельзя: объект пересоздаётся после модификаторов.
 
 ## Урон ближнего боя
 

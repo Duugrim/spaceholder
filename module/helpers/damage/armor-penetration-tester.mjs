@@ -22,7 +22,7 @@ const SH_TEST_ITEMS_PACK_NAME = 'sh-test-items';
 const ITEM_PACK_FIELDS = [
   'type',
   'img',
-  'system.itemTags',
+  'system.itemFunctions',
   'system.weapon',
   'system.coveredParts',
   'system.anatomyId',
@@ -160,7 +160,7 @@ function materialLabel(material, materialId) {
 function projectileSourceFromItem(item, { sourceKind = 'world', pack = null } = {}) {
   if (!item || item.type !== 'item') return null;
   const system = docSystem(item);
-  if (!system?.itemTags?.isAmmo) return null;
+  if (!system?.itemFunctions?.isAmmo) return null;
 
   const projectile = clone(system?.weapon?.ammo?.projectile ?? {});
   const applications = normalizeProjectileApplications(projectile, { item });
@@ -201,7 +201,7 @@ function projectileSourceFromItem(item, { sourceKind = 'world', pack = null } = 
 function armorSourceFromItem(item, { sourceKind = 'world', pack = null } = {}) {
   if (!item || item.type !== 'item') return null;
   const system = docSystem(item);
-  if (!system?.itemTags?.isArmor) return null;
+  if (!system?.itemFunctions?.isArmor) return null;
 
   const coveredParts = Array.isArray(system.coveredParts) ? clone(system.coveredParts) : [];
   const layerCount = coveredParts.reduce((sum, part) => sum + (Array.isArray(part?.layers) ? part.layers.length : 0), 0);
@@ -379,7 +379,7 @@ export async function collectProjectileSources({ includePacks = true, includeWor
   const sources = [];
   if (usePacks) {
     const entries = await collectPackDocuments(
-      (entry) => entry?.type === 'item' && entry?.system?.itemTags?.isAmmo,
+      (entry) => entry?.type === 'item' && entry?.system?.itemFunctions?.isAmmo,
       { packFilter }
     );
     for (const { doc, pack } of entries) {
@@ -420,7 +420,7 @@ export async function collectArmorSources({ includePacks = true, includeWorld = 
   const sources = [];
   if (usePacks) {
     const entries = await collectPackDocuments(
-      (entry) => entry?.type === 'item' && entry?.system?.itemTags?.isArmor,
+      (entry) => entry?.type === 'item' && entry?.system?.itemFunctions?.isArmor,
       { packFilter }
     );
     for (const { doc, pack } of entries) {

@@ -9,7 +9,7 @@
  *   - contentItemIds[]               (FIFO live Item ids on the weapon host)
  *   - legacy magazine / chamberItem / contents snapshots (migrated lazily)
  *
- * Magazines use `itemTags.isContainer` + `system.container.contents`.
+ * Magazines use `itemFunctions.isContainer` + `system.container.contents`.
  * Rounds / batteries under a weapon use `containerHostId = weapon.id`
  * (see item-weapon-host.mjs); FIFO order is tracked in contentItemIds /
  * chamberItemId / attachedItemId.
@@ -75,7 +75,7 @@ function _qty(itemLike) {
 }
 
 function _isAmmoItem(itemLike) {
-  return itemLike?.type === 'item' && !!itemLike?.system?.itemTags?.isAmmo;
+  return itemLike?.type === 'item' && !!itemLike?.system?.itemFunctions?.isAmmo;
 }
 
 function _ammoConfigOf(itemLike) {
@@ -125,7 +125,7 @@ function _findWeaponItemForBlock(actor, block) {
   const blockId = String(block?.id ?? '').trim();
   if (!actor?.items || !blockId) return null;
   for (const it of actor.items) {
-    if (it?.type !== 'item' || !it.system?.itemTags?.isWeapon) continue;
+    if (it?.type !== 'item' || !it.system?.itemFunctions?.isWeapon) continue;
     const weapon = getWeaponData(it);
     for (const line of weapon.lines ?? []) {
       if ((line.ammoBlocks ?? []).some((b) => b?.id === blockId)) return it;
@@ -147,7 +147,7 @@ function _resolveWeaponItem(actor, weaponItem, block) {
  * @param {Item} weaponItem
  */
 export function getWeaponData(weaponItem) {
-  return normalizeWeaponV3(weaponItem?.system?.weapon, weaponItem?.system?.itemTags);
+  return normalizeWeaponV3(weaponItem?.system?.weapon, weaponItem?.system?.itemFunctions);
 }
 
 /**
@@ -183,7 +183,7 @@ export async function clearItemFromAllWeaponRuntimes(actor, itemId) {
   let any = false;
   for (const weaponItem of actor.items) {
     if (weaponItem.type !== 'item') continue;
-    const tags = weaponItem.system?.itemTags ?? {};
+    const tags = weaponItem.system?.itemFunctions ?? {};
     if (!(tags.isWeapon || tags.isMelee || tags.isRanged || tags.isThrown)) continue;
     const weapon = getWeaponData(weaponItem);
     let changed = false;
@@ -606,7 +606,7 @@ function _hostIsWeapon(actor, hostId) {
   const id = String(hostId ?? '').trim();
   if (!id || !actor?.items) return false;
   const host = actor.items.get(id);
-  return !!(host?.system?.itemTags?.isWeapon);
+  return !!(host?.system?.itemFunctions?.isWeapon);
 }
 
 /**
@@ -640,7 +640,7 @@ export function findAmmoCandidates(actor, {
 
   const wornContainerIds = new Set(
     items
-      .filter((it) => it.type === 'item' && it.system?.itemTags?.isContainer && it.system?.equipped)
+      .filter((it) => it.type === 'item' && it.system?.itemFunctions?.isContainer && it.system?.equipped)
       .map((it) => it.id)
   );
 
@@ -749,7 +749,7 @@ export function findCompatibleWeaponLoadTargets(actor, ammoItem) {
   const isMag = _isMagazineContainer(ammoItem);
   const items = Array.from(actor.items ?? []);
   for (const weaponItem of items) {
-    if (weaponItem?.type !== 'item' || !weaponItem.system?.itemTags?.isWeapon) continue;
+    if (weaponItem?.type !== 'item' || !weaponItem.system?.itemFunctions?.isWeapon) continue;
     const weapon = getWeaponData(weaponItem);
     for (const line of weapon.lines ?? []) {
       for (const block of line.ammoBlocks ?? []) {
@@ -1010,8 +1010,8 @@ export async function ensureLiveBlockRuntime(actor, weaponItem, block) {
 async function _prepareMagazineAsContainer(mag) {
   if (!mag) return;
   const patch = {};
-  if (!mag.system?.itemTags?.isContainer) {
-    patch['system.itemTags.isContainer'] = true;
+  if (!mag.system?.itemFunctions?.isContainer) {
+    patch['system.itemFunctions.isContainer'] = true;
   }
   const ammo = _ammoConfigOf(mag);
   const cap = Math.max(0, Number(ammo.capacity) || 0);
@@ -1644,7 +1644,7 @@ async function _consumeOneRoundFromStack(actor, block, stack, fifoIds = null) {
   const hostId = String(stack.system?.containerHostId ?? '').trim();
   if (hostId) {
     const host = actor.items.get(hostId);
-    if (host?.system?.itemTags?.isContainer) {
+    if (host?.system?.itemFunctions?.isContainer) {
       await removeActorItemFromContainer(actor, host, id);
     }
   }

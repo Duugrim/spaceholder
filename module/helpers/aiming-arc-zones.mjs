@@ -5,10 +5,12 @@
 
 import { applyErgonomicsToArcs } from './weapon/weapon-model.mjs';
 import { aimStepsOf, narrowArcs } from './aim-steps.mjs';
+import { hipZones } from './hip-fire.mjs';
 
 /**
  * @param {Actor|null|undefined} actor
- * @param {object|null} [ergo] normalized ergonomics of the weapon, with the modifiers of its mode
+ * @param {object|null} [ergo] normalized ergonomics of the weapon, with the modifiers of its mode;
+ *   `hipFire`: a shot from the hip
  * @returns {{ zones: number[], visiblePerSideDeg: number, allowedPerSideDeg: number, deadZoneDeg: number }} `zones`:
  *   degrees of each zone on one shoulder, the purple one first; `allowedPerSideDeg`: how far the aim line may go
  */
@@ -53,7 +55,8 @@ export function resolveAimingArcZones(actor, ergo = null) {
     const zone = weightSum > 0 ? (arcs.totalArcDeg * (arcs.weights[i] ?? 0)) / weightSum : 0;
     standardZones.push(Math.max(0, Number(zone) || 0));
   }
-  const zones = [arcs.purpleZoneDeg, ...standardZones];
+  const usualZones = [arcs.purpleZoneDeg, ...standardZones];
+  const zones = ergo?.hipFire ? hipZones(usualZones) : usualZones;
   const visiblePerSideDeg = Math.max(0, 180 - arcs.deadZoneDeg);
   const zoneSum = zones.reduce((sum, z) => sum + Math.max(0, Number(z) || 0), 0);
   const allowedPerSideDeg = Math.min(visiblePerSideDeg, zoneSum > 0 ? zoneSum : visiblePerSideDeg);

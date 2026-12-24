@@ -28,6 +28,7 @@ export const preloadHandlebarsTemplates = async function () {
     'systems/spaceholder/templates/actor/parts/actor-skills-extra-dialog.hbs',
     'systems/spaceholder/templates/actor/parts/actor-character-header.hbs',
     'systems/spaceholder/templates/partials/sh-tab-banner.hbs',
+    'systems/spaceholder/templates/partials/sh-tag-row.hbs',
     'systems/spaceholder/templates/partials/sh-item-glyph.hbs',
     'systems/spaceholder/templates/partials/sh-inventory-kind-strip.hbs',
     // Item partials
@@ -58,6 +59,7 @@ export const preloadHandlebarsTemplates = async function () {
     'systems/spaceholder/templates/minigames/lockpick-minigame-app.hbs',
     // HUD
     'systems/spaceholder/templates/hud/token-quick-hud.hbs',
+    'systems/spaceholder/templates/hud/token-inspect.hbs',
     // GM actions
     'systems/spaceholder/templates/gm-actions/queue-dialog.hbs',
   ]);

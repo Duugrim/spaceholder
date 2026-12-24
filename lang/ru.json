@@ -30,8 +30,6 @@
       "Effects": "Эффекты",
       "Attributes": "Атрибуты",
       "Coverage": "Покрытие",
-      "Modifiers": "Модификаторы",
-      "Tags": "Теги",
       "Settings": "Настройки",
       "Ammo": "Боеприпас",
       "Skills": "Навыки"
@@ -62,6 +60,8 @@
         "combat_melee_blade_knife": "Ножи",
         "combat_melee_blade_sword": "Мечи",
         "combat_melee_blade_spear": "Копья",
+        "combat_melee_blunt": "Дробящее",
+        "combat_melee_blunt_mace": "Булавы",
         "combat_melee_thrown": "Метательное",
         "combat_melee_thrown_dart": "Дротики",
         "combat_ranged": "Дальний бой",
@@ -77,10 +77,12 @@
         "combat_ranged_laser_smg": "ПП",
         "combat_ranged_laser_shotgun": "Дробовики",
         "combat_ranged_laser_rifle": "Винтовки",
+        "combat_ranged_laser_sniper": "Снайперское",
         "combat_ranged_laser_heavy": "Тяжёлое",
         "combat_ranged_plasma": "Плазменное",
         "combat_ranged_plasma_pistol": "Пистолеты",
         "combat_ranged_plasma_rifle": "Винтовки",
+        "combat_ranged_plasma_sniper": "Снайперское",
         "combat_ranged_plasma_heavy": "Тяжёлое",
         "combat_ranged_heavy": "Тяжёлое",
         "combat_ranged_heavy_rocket": "Ракетницы",
@@ -89,16 +91,75 @@
         "physdev_heavy": "Тяжёлая атлетика"
       }
     },
-    "ItemTags": {
-      "SectionTitle": "Группы функционала",
-      "Hint": "Отметьте группы ниже и нажмите «Применить», чтобы обновить вкладки и механики. До этого изменения на этой панели не сохраняются. Выключенные группы сохраняют данные, но не применяются.",
+    "ItemFunctions": {
+      "SectionTitle": "Функции предмета",
+      "Hint": "Что предмет умеет. Для каждой включённой функции есть вкладка.",
       "Armor": "Броня (покрытие, надеть/снять)",
-      "Actions": "Действия (кастомные действия предмета)",
-      "Modifiers": "Модификаторы (характеристики персонажа)",
       "Weapon": "Оружие (линии, патроны, режимы)",
       "Ammo": "Боеприпас",
       "Container": "Контейнер (вложенный инвентарь)",
-      "EmptyTabPlaceholder": "Эта вкладка пока пустая."
+      "EmptyTabPlaceholder": "Эта вкладка пока пустая.",
+      "Tab": "Функции"
+    },
+    "Anatomy": {
+      "Humanoid": "Человек",
+      "Quadruped": "Четвероногое",
+      "Arachnid": "Паукообразное"
+    },
+    "Inspect": {
+      "Title": "Осмотр: {name}",
+      "Held": "В руках",
+      "Worn": "Надето",
+      "Nothing": "ничего",
+      "Wounds": "Раны",
+      "NoWounds": "не видно",
+      "Dead": "Не подаёт признаков жизни",
+      "Dying": "При смерти",
+      "Bleeding": "Кровотечение",
+      "Lost": "Потеряно: {parts}",
+      "Disabled": "Не работает: {parts}",
+      "Wounded": "Ранено: {parts}",
+      "Description": "Описание"
+    },
+    "Tags": {
+      "Title": "Теги",
+      "Add": "Добавить тег",
+      "Placeholder": "новый тег",
+      "Remove": "Убрать",
+      "Off": "Отключить",
+      "On": "Включить",
+      "SkillBranch": "Ветка навыков",
+      "NoBranch": "не выбрана",
+      "Names": {
+        "weapon": "оружие",
+        "armor": "броня",
+        "ammo": "боеприпас",
+        "container": "контейнер",
+        "melee": "ближнее",
+        "ranged": "дальнобойное",
+        "blade": "клинковое",
+        "knife": "нож",
+        "sword": "меч",
+        "spear": "копьё",
+        "thrown": "метательное",
+        "dart": "дротик",
+        "blunt": "дробящее",
+        "mace": "булава",
+        "firearms": "огнестрельное",
+        "laser": "лазерное",
+        "plasma": "плазменное",
+        "heavy": "тяжёлое",
+        "pistol": "пистолет",
+        "smg": "ПП",
+        "shotgun": "дробовик",
+        "rifle": "винтовка",
+        "sniper": "снайперское",
+        "mg": "пулемёт",
+        "rocket": "ракетное",
+        "attack": "атака",
+        "reload": "перезарядка",
+        "breaksMovement": "прерывает движение"
+      }
     },
     "ItemContainer": {
       "Tab": "Контейнер",
@@ -195,6 +256,7 @@
         "AimingHint": "Базовая стоимость ОД атаки этой линией",
         "Trigger": "Спуск (ОД)",
         "TriggerHint": "ОД завершения атакующего цикла",
+        "HipFire": "Стрельба навскидку",
         "EnergyMult": "Множитель энергии",
         "EnergyMultHint": "Процентный множитель энергии снаряда И урона («длина ствола»)",
         "Spread": "Разброс",
@@ -543,7 +605,6 @@
       "AttackDescription": "Описание",
       "AttackEnabled": "Включена",
       "AttackIsDefault": "Атака по умолчанию",
-      "ModifiersSection": "Модификаторы (+ / × к базе)",
       "ModSubFeatures": "Особенности",
       "ModSubProjectile": "Снаряд",
       "ModSubUsage": "Использование",
@@ -696,11 +757,11 @@
       "Chemical":    { "Label": "Химический",     "Description": "Кислоты и реагенты: преимущественно изнашивают броню, не передавая удар." }
     },
     "Degradation": {
-      "Reduction":    "Снижение (R × s)",
+      "Reduction": "Снижение (R × s)",
       "Distribution": "Распределение (делит X по s)",
-      "Chance":       "Шанс (бросок по пробитиям)",
-      "Bypass":       "Обход (любой износ → пропуск)",
-      "Bastion":      "Бастион (полный R пока цел)"
+      "Chance": "Шанс (бросок по пробитиям)",
+      "Bypass": "Обход (любой износ → пропуск)",
+      "Bastion": "Бастион (полный R пока цел)"
     },
     "Placeholder": {
       "Name": "Имя"
@@ -874,8 +935,7 @@
         "NoGear": "Нет экипированных предметов.",
         "NoCoverage": "Зоны тела на предмете не заданы.",
         "NoMatchingParts": "Нет совпадающих частей тела у персонажа.",
-        "TagArmor": "Броня",
-        "TagModifiers": "Модификаторы"
+        "TagArmor": "Броня"
       },
       "Anatomy3d": {
         "Title": "3D-просмотр",
@@ -1033,6 +1093,8 @@
       }
     },
     "Aim": {
+      "FromHip": "Навскидку",
+      "HipFire": "навскидку не целятся",
       "OrganDialog": "Точнее — {name}",
       "OrganDialogHint": "Орган станет намного вероятнее, если пуля войдёт достаточно глубоко.",
       "WholePart": "Не уточнять",
@@ -1160,6 +1222,7 @@
         "AimingTypeSimple": "Простой",
         "Damage": "Урон",
         "ShowInCombat": "Показывать в бою",
+        "BreaksMovement": "Прерывает движение",
         "ShowInQuickbar": "Показывать в быстрых",
         "RequiresHolding": "Требует удержания",
         "ShowInCombatShort": "Бой",
@@ -1355,11 +1418,11 @@
         "Organs": "Задеты органы"
       },
       "Hit": {
-          "Push": "Толчок",
-          "PushOutcome": {
-            "offBalance": "Потеря равновесия",
-            "fall": "Сбит с ног"
-          },
+        "Push": "Толчок",
+        "PushOutcome": {
+          "offBalance": "Потеря равновесия",
+          "fall": "Сбит с ног"
+        },
         "Side": "Сторона удара",
         "SideValue": "{face} · {clock} ч",
         "Front": "спереди",
@@ -1500,9 +1563,7 @@
         "Armor": "Броня",
         "Ammo": "Боеприпасы",
         "Container": "Контейнеры",
-        "Other": "Прочее",
-        "Actions": "Действия",
-        "Modifiers": "Модификаторы"
+        "Other": "Прочее"
       },
       "KindFilter": "Тип предмета",
       "Search": "Поиск",
@@ -1616,7 +1677,6 @@
       "ArmorByPartSection": "Защита по частям тела",
       "Equipped": "Экипирован",
       "EquipToggleTooltip": "Переключить экипировку",
-      "ModifiersSection": "Модификаторы характеристик",
       "ForAnatomy": "Для",
       "Anatomy": "Анатомия",
       "SelectAnatomy": "Выбрать анатомию",
@@ -1636,40 +1696,6 @@
         "Integrity": "Прочность",
         "BreachLoss": "Пробития",
         "Empty": "Слои не заданы."
-      }
-    },
-    "Modifiers": {
-      "Abilities": "Основные характеристики",
-      "Derived": "Производные характеристики",
-      "Params": "Параметры персонажа",
-      "ParamTargets": {
-        "Gravity": "Гравитация на персонажа (1 = Земля)",
-        "AwarenessMult": "Доля PER в пассивной внимательности",
-        "WillMult": "Множитель воли (от INT)",
-        "TurnStarts": "Стартов хода за раунд"
-      },
-      "Empty": "Модификаторы не настроены",
-      "Target": "Цель",
-      "Value": "Значение",
-      "Mode": "Режим",
-      "ModeAdd": "Плюс",
-      "AbilitiesShort": {
-        "End": "END",
-        "Str": "STR",
-        "Agi": "AGI",
-        "Cor": "COR",
-        "Per": "PER",
-        "Int": "INT",
-        "Luc": "LUC"
-      },
-      "AbilitiesLong": {
-        "End": "Выносливость",
-        "Str": "Сила",
-        "Agi": "Подвижность",
-        "Cor": "Координация",
-        "Per": "Восприятие",
-        "Int": "Интеллект",
-        "Luc": "Удача"
       }
     },
     "Effect": {

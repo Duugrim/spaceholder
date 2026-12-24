@@ -6,6 +6,7 @@
  * its `endOn`; here is the rest: another target, weapon or line, recoil, a target that dodges or is out of sight.
  */
 
+import { isHipFireChosen } from './hip-fire.mjs';
 import { AIM_FLAG, aimEffectOf, aimOf, stepsLostToRecoil } from './aim-steps.mjs';
 import { resolveInnerDisplayName } from '../anatomy-manager.mjs';
 import { INNER_STATUS, isPartAlive, isVisibleInner } from './anatomy-groups.mjs';
@@ -78,6 +79,7 @@ export function aimPlan(actor) {
   let reason = '';
   if (!weapon) reason = L('NoWeapon');
   else if (blockers.length) reason = L('Blocked');
+  else if (isHipFireChosen(actor)) reason = L('HipFire');
   else if (steps >= limit) reason = L('Full');
   return { weapon, aim, target, steps, limit, label: L(target ? 'Take' : 'Wait'), reason };
 }

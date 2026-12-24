@@ -149,11 +149,8 @@ function baseItem({
       anatomyId: null,
       coveredParts: [],
       defaultActions: defaultActions(),
-      modifiers: { abilities: [], derived: [], params: [] },
-      itemTags: {
+      itemFunctions: {
         isArmor: false,
-        isActions: false,
-        isModifiers: false,
         isWeapon: false,
         isAmmo: false,
         isContainer: false,

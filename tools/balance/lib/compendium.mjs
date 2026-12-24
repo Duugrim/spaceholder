@@ -142,7 +142,7 @@ const ADAPTERS = {
   armor: {
     read(doc) {
       const sys = doc.system ?? {};
-      if (!sys.itemTags?.isArmor || !Array.isArray(sys.coveredParts)) return null;
+      if (!sys.itemFunctions?.isArmor || !Array.isArray(sys.coveredParts)) return null;
       return {
         id: `armor.${slugify(doc.name)}`,
         name: doc.name,
@@ -158,7 +158,7 @@ const ADAPTERS = {
 
 function kindOfDoc(doc) {
   if (doc.type === 'material') return 'material';
-  const tags = doc.system?.itemTags ?? {};
+  const tags = doc.system?.itemFunctions ?? {};
   if (tags.isAmmo) return 'ammo';
   if (tags.isWeapon) return 'weapon';
   if (tags.isArmor) return 'armor';

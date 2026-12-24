@@ -6,6 +6,8 @@
  */
 
 import { appendCombatActionJournalLine } from './action-chat-journal.mjs';
+import { DEFAULT_ACTION_TAGS } from '../action-tags.mjs';
+import { actionTags } from '../tags.mjs';
 import { findCombatant } from './combatant-lookup.mjs';
 
 const MODULE_NS = 'spaceholder';
@@ -21,10 +23,14 @@ export const COMBAT_ACTION_HOOK = 'spaceholder.combatActionTaken';
  * @param {TokenDocument|null} [action.tokenDoc]
  * @param {string} [action.actionId]
  * @param {'action'|'attack'} [action.kind] an attack leaves alone the statuses only other actions end
+ * @param {Item|null} [action.item] item the action is made with: the action has its tags
+ * @param {string[]} [action.tags] own tags of the action (`action-tags.mjs`)
  * @param {string} [action.grantsStatus] id of the status the action hangs: it does not end its own
  */
-export function announceCombatAction({ actor, tokenDoc = null, actionId = '', kind = 'action', grantsStatus = '' }) {
-  Hooks.callAll(COMBAT_ACTION_HOOK, { actor, tokenDoc, actionId, kind, grantsStatus });
+export function announceCombatAction({
+  actor, tokenDoc = null, actionId = '', kind = 'action', item = null, tags = DEFAULT_ACTION_TAGS, grantsStatus = '',
+}) {
+  Hooks.callAll(COMBAT_ACTION_HOOK, { actor, tokenDoc, actionId, kind, tags: actionTags(item, tags), grantsStatus });
 }
 
 /** @returns {Combat|null} the started combat, if any */
@@ -77,6 +83,8 @@ export async function beginCombatAction(actor, tokenDoc = null) {
  * @param {object|null} [p.attack] attack log (see weapon/attack-log.mjs), for `kind: 'attack'`
  * @param {boolean} [p.undoable] whether the journal row offers undo
  * @param {string|null} [p.icon] FontAwesome classes of the journal row (the action's own icon)
+ * @param {Item|null} [p.item] item the action is made with
+ * @param {string[]} [p.tags] own tags of the action
  * @param {string} [p.grantsStatus] id of the status the action hangs on the actor
  */
 export async function logCombatAction({
@@ -93,6 +101,8 @@ export async function logCombatAction({
   attack = null,
   undoable = true,
   icon = null,
+  item = null,
+  tags = DEFAULT_ACTION_TAGS,
   grantsStatus = '',
 }) {
   const combat = activeCombat();
@@ -103,7 +113,8 @@ export async function logCombatAction({
     : combatant;
   const anchorActor = anchorCombatant?.actor || actor;
   const isReaction = !!(combat && combatant && activeTurnId && activeTurnId !== combatant.id);
-  if (combat && combatant) announceCombatAction({ actor, tokenDoc, actionId, kind, grantsStatus });
+  // The shots of an attack have announced themselves; its report comes when the aim is left, maybe after a run.
+  if (combat && combatant && kind !== 'attack') announceCombatAction({ actor, tokenDoc, actionId, kind, item, tags, grantsStatus });
 
   let combatEventId = null;
   if (combat && combatant && game.spaceholder?.combatSessionManager?.logAction) {

@@ -19,6 +19,7 @@ import { WearableCoverageEditor } from './helpers/wearable-coverage-editor.mjs';
 import { TokenPointer, registerTokenPointerSettings, installTokenPointerHooks, installTokenPointerTabs } from './helpers/token-pointer.mjs';
 import { registerTokenRotatorSettings, installTokenRotator } from './helpers/token-rotator.mjs';
 import { registerSpaceholderSettingsMenus } from './helpers/settings-menus.mjs';
+import { hasTag, tagsOf } from './helpers/tags.mjs';
 import { registerAbilityScaleMigrationSetting, migrateAbilityScale } from './helpers/ability-scale-migration.mjs';
 // User -> Factions mapping (sides in combat, item piles, sheet headers)
 import { installUserFactionsHooks, getUsersForFaction as getUsersForFactionByUuid, getUserFactionUuids as getUserFactionUuidsForUser, normalizeUuid as normalizeUuidValue } from './helpers/user-factions.mjs';
@@ -199,6 +200,9 @@ Hooks.once('init', function () {
     endCombatTurn: (args = {}) => game.spaceholder.combatSessionManager?.endTurn?.(args),
     pickCombatTurn: (args = {}) => game.spaceholder.combatSessionManager?.pickTurn?.(args),
     undoCombatAction: (args = {}) => game.spaceholder.combatSessionManager?.undoLastAction?.(args),
+    // Tags of an actor or an item: «is it an X?»
+    getTags: (doc) => tagsOf(doc),
+    hasTag: (doc, tag) => hasTag(doc, tag),
     getSkillEffect: (actor, nodeId) => getSkillEffect(actor, nodeId),
     getSkillLevel: (actor, nodeId) => getSkillLevel(actor, nodeId),
     getSkillPath: (nodeId) => getSkillPath(nodeId),
@@ -357,7 +361,7 @@ Hooks.once('init', function () {
     const doc = app.document;
     if (!doc || doc.type !== 'item') return;
     if (!(element instanceof HTMLElement)) return;
-    if (!doc.system?.itemTags?.isArmor) return;
+    if (!doc.system?.itemFunctions?.isArmor) return;
 
     const btn = element.querySelector('[data-action="wearable-select-anatomy"]');
     if (btn && !btn.dataset.spaceholderBound) {
@@ -483,7 +487,7 @@ Hooks.once('init', function () {
     e.preventDefault();
     e.stopPropagation();
     const doc = await fromUuid(btn.dataset.itemUuid);
-    if (doc?.type === 'item' && doc.system?.itemTags?.isArmor) openWearableAnatomyDialog(doc);
+    if (doc?.type === 'item' && doc.system?.itemFunctions?.isArmor) openWearableAnatomyDialog(doc);
   });
 
   // Preload Handlebars templates.
@@ -519,7 +523,7 @@ const SH_WEARABLE_ANATOMY_REOPEN_GUARD_MS = 450;
 
 async function openWearableAnatomyDialog(item) {
   if (!item || item.type !== 'item') return;
-  if (!item.system?.itemTags?.isArmor) return;
+  if (!item.system?.itemFunctions?.isArmor) return;
   const lastApply = globalThis.__shWearableAnatomyJustAppliedAt;
   if (typeof lastApply === 'number' && Date.now() - lastApply < SH_WEARABLE_ANATOMY_REOPEN_GUARD_MS) {
     return;
@@ -620,7 +624,7 @@ async function openWearableAnatomyDialog(item) {
  */
 async function openWearableLayersDialog(item, partRef, partName) {
   if (!item || item.type !== 'item' || !partRef) return;
-  if (!item.system?.itemTags?.isArmor) return;
+  if (!item.system?.itemFunctions?.isArmor) return;
   const coveredParts = Array.isArray(item.system?.coveredParts) ? item.system.coveredParts : [];
   const idx = coveredParts.findIndex((c) => {
     const ref = String(c?.slotRef ?? c?.partId ?? '').trim();

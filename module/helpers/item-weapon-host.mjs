@@ -1,5 +1,5 @@
 /**
- * Parent Actor Items under a weapon without requiring `itemTags.isContainer`.
+ * Parent Actor Items under a weapon without requiring `itemFunctions.isContainer`.
  * Children use `system.containerHostId = weapon.id`; FIFO order lives in
  * ammo-block `runtime.contentItemIds` / `attachedItemId` / `chamberItemId`.
  */
@@ -36,7 +36,7 @@ export async function parentActorItemToWeaponHost(actor, hostItem, childItemId, 
 
   if (prevHostId && prevHostId !== hostId) {
     const prevHost = actor.items.get(prevHostId);
-    if (prevHost?.type === 'item' && prevHost.system?.itemTags?.isContainer) {
+    if (prevHost?.type === 'item' && prevHost.system?.itemFunctions?.isContainer) {
       const prevNorm = normalizeItemContainerFields(prevHost.system);
       prevNorm.container.contents = prevNorm.container.contents.filter(
         (e) => !(e.kind === ENTRY_ACTOR_ITEM && e.itemId === childId),
@@ -54,7 +54,7 @@ export async function parentActorItemToWeaponHost(actor, hostItem, childItemId, 
   updates.push(childPatch);
 
   // If the weapon itself is marked as a container, keep contents list in sync.
-  if (host.system?.itemTags?.isContainer) {
+  if (host.system?.itemFunctions?.isContainer) {
     const nextHost = normalizeItemContainerFields(host.system);
     if (!nextHost.container.contents.some((e) => e.kind === ENTRY_ACTOR_ITEM && e.itemId === childId)) {
       nextHost.container.contents.push({ kind: ENTRY_ACTOR_ITEM, itemId: childId });
@@ -84,7 +84,7 @@ export async function unparentActorItemFromHost(actor, childItemId, opts = {}) {
   const hostId = String(child.system?.containerHostId ?? '').trim();
   if (hostId) {
     const host = actor.items.get(hostId);
-    if (host?.system?.itemTags?.isContainer) {
+    if (host?.system?.itemFunctions?.isContainer) {
       await removeActorItemFromContainer(actor, host, childId);
     }
   }
@@ -108,7 +108,7 @@ export async function unparentActorItemFromHost(actor, childItemId, opts = {}) {
  */
 export async function moveQtyIntoMagazineContainer(actor, magazineItem, sourceItem, qty) {
   if (!actor || !magazineItem || !sourceItem) return { ok: false, moved: 0, reason: 'missing' };
-  if (!magazineItem.system?.itemTags?.isContainer) {
+  if (!magazineItem.system?.itemFunctions?.isContainer) {
     return { ok: false, moved: 0, reason: 'notContainer' };
   }
   const want = Math.max(0, Math.floor(Number(qty) || 0));
@@ -185,7 +185,7 @@ export async function takeOneUnitToHost(actor, stackItem, newHostItem) {
 
   if (have === 1) {
     if (String(stackItem.system?.containerHostId ?? '') !== String(newHostItem.id)) {
-      const hostIsContainer = !!newHostItem.system?.itemTags?.isContainer;
+      const hostIsContainer = !!newHostItem.system?.itemFunctions?.isContainer;
       if (hostIsContainer) await moveActorItemIntoContainer(actor, newHostItem, stackItem.id);
       else await parentActorItemToWeaponHost(actor, newHostItem, stackItem.id, { held: false });
     }
@@ -203,7 +203,7 @@ export async function takeOneUnitToHost(actor, stackItem, newHostItem) {
   const created = await actor.createEmbeddedDocuments('Item', [data], { render: false });
   const unit = created?.[0];
   if (!unit) return null;
-  const hostIsContainer = !!newHostItem.system?.itemTags?.isContainer;
+  const hostIsContainer = !!newHostItem.system?.itemFunctions?.isContainer;
   if (hostIsContainer) await moveActorItemIntoContainer(actor, newHostItem, unit.id);
   else await parentActorItemToWeaponHost(actor, newHostItem, unit.id, { held: false });
   return actor.items.get(unit.id) ?? unit;

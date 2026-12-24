@@ -149,8 +149,8 @@ for (const blocker of ['dead', 'unconscious']) {
   assert('end: a move takes cover and hiding off, not the rest', (await endStatuses(a, 'move', registry)) === 2 && names(a) === 'combatReady,moving');
   assert('end: a new round takes «moving» off', (await endStatuses(a, 'roundStart', registry)) === 1 && names(a) === 'combatReady');
   assert('end: the end of the combat takes combat readiness off', (await endStatuses(a, 'combatEnd', registry)) === 1 && names(a) === '');
-  assert('end: an action takes «moving» off',
-    (await endStatuses(actor({ has: ['moving', 'cover', 'combatReady'] }), 'action', registry)) === 1);
+  assert('end: an action that breaks movement takes «moving» off',
+    (await endStatuses(actor({ has: ['moving', 'cover', 'combatReady'] }), 'tag:breaksMovement', registry)) === 1);
   assert('end: nothing to take off — no call', (await endStatuses(a, 'move', registry)) === 0 && a.log.at(-1) === 'delete:1');
 }
 {
@@ -168,18 +168,21 @@ for (const blocker of ['dead', 'unconscious']) {
 
 {
   const a = actor({ has: ['moving', 'cover', 'combatReady'] });
-  assert('action: it takes «moving» off and leaves cover and readiness', (await handleCombatAction({ actor: a }, registry)) === 1 && names(a) === 'combatReady,cover', names(a));
+  assert('action: it takes «moving» off and leaves cover and readiness', (await handleCombatAction({ actor: a, tags: ['breaksMovement'] }, registry)) === 1 && names(a) === 'combatReady,cover', names(a));
   const dodger = actor({ has: ['moving', 'dodging'] });
-  await handleCombatAction({ actor: dodger, kind: 'attack' }, registry);
+  await handleCombatAction({ actor: dodger, kind: 'attack', tags: ['breaksMovement'] }, registry);
   assert('action: an attack takes «moving» off and leaves dodging', names(dodger) === 'dodging', names(dodger));
-  await handleCombatAction({ actor: dodger, grantsStatus: 'dodging' }, registry);
+  await handleCombatAction({ actor: dodger, tags: ['breaksMovement'], grantsStatus: 'dodging' }, registry);
   assert('action: an action does not end the status it hangs', names(dodger) === 'dodging', names(dodger));
-  await handleCombatAction({ actor: dodger }, registry);
+  await handleCombatAction({ actor: dodger, tags: ['breaksMovement'] }, registry);
   assert('action: any other action ends dodging', names(dodger) === '', names(dodger));
   const next = actor({ has: ['dodging', 'cover'] });
   await handleTurnStart(next, registry);
   assert('turn start: dodging ends, combat readiness is hung, cover stays', names(next) === 'combatReady,cover', names(next));
   assert('action: no actor, nothing happens', (await handleCombatAction({}, registry)) === 0 && (await handleCombatAction(undefined, registry)) === 0);
+  const runner = actor({ has: ['moving'] });
+  await handleCombatAction({ actor: runner, tags: ['weapon', 'attack'] }, registry);
+  assert('action: without the tag it leaves «moving»', names(runner) === 'moving');
 }
 
 // ---------------------------------------------------------------------------------------------

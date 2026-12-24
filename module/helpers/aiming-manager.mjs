@@ -2,6 +2,8 @@
  * Aiming Manager - модульная система прицеливания
  * Управляет процессом прицеливания и создаёт выстрелы через shot-manager
  */
+import { ACTION_TAGS } from './action-tags.mjs';
+import { shootsFromHip } from './hip-fire.mjs';
 import { setForcedAimingArcOverlay } from './aiming-arc-overlay.mjs';
 import { resolveAimingArcZones } from './aiming-arc-zones.mjs';
 import { aimOf, aimStepsOf, aimSway, aimedPartOn } from './aim-steps.mjs';
@@ -402,15 +404,17 @@ export class AimingManager {
     }
 
     await keepAimFor(token.actor, { weaponUuid: weaponItem.uuid, lineId });
+    const hipFire = shootsFromHip(token.actor, eff);
+    const ergonomics = { ...eff.ergonomics, hipFire };
     this.startAiming(token, payload, {
       type: 'standard',
       autoRender: true,
       actorUuid: String(actor?.uuid ?? token?.actor?.uuid ?? '').trim() || null,
       weaponItemUuid: String(weaponItem.uuid ?? '').trim() || null,
-      ergonomics: eff.ergonomics,
-      weaponV3: { weaponItemUuid: weaponItem.uuid, lineId, modeId },
+      ergonomics,
+      weaponV3: { weaponItemUuid: weaponItem.uuid, lineId, modeId, hipFire },
     });
-    setForcedAimingArcOverlay(token, true, eff.ergonomics);
+    setForcedAimingArcOverlay(token, true, ergonomics);
     return true;
   }
   
@@ -435,8 +439,11 @@ export class AimingManager {
     await keepAimFor(this.currentToken?.actor, { weaponUuid: weaponItem.uuid, lineId });
     cfg.lineId = lineId;
     cfg.modeId = modeId;
-    this.currentOptions.ergonomics = eff.ergonomics;
-    setForcedAimingArcOverlay(this.currentToken, true, eff.ergonomics);
+    // The weapon is held as the attack began: from the hip or readied.
+    const ergonomics = { ...eff.ergonomics, hipFire: cfg.hipFire === true };
+    this.currentOptions.ergonomics = ergonomics;
+    this._aimingErgo = ergonomics;
+    setForcedAimingArcOverlay(this.currentToken, true, ergonomics);
     return true;
   }
 
@@ -557,7 +564,7 @@ export class AimingManager {
 
   /**
    * Собрать предметы-боеприпасы из инвентаря актора, привязанного к токену.
-   * Возвращает массив отсортированных по имени items с `system.itemTags.isAmmo === true`.
+   * Возвращает массив отсортированных по имени items с `system.itemFunctions.isAmmo === true`.
    * @param {Token} token
    * @returns {Item[]}
    * @private
@@ -568,7 +575,7 @@ export class AimingManager {
     const out = [];
     for (const it of actor.items) {
       if (it?.type !== 'item') continue;
-      if (!it?.system?.itemTags?.isAmmo) continue;
+      if (!it?.system?.itemFunctions?.isAmmo) continue;
       out.push(it);
     }
     out.sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
@@ -1482,6 +1489,7 @@ export class AimingManager {
       const token = this.currentToken;
       const actor = token.actor ?? null;
       const autoRender = !!this.currentOptions?.autoRender;
+      const hipFire = this.currentOptions?.weaponV3?.hipFire === true;
       // Thrown off balance in the middle of the attack: a series breaks off here.
       if (activeStatusIds(actor).has(STATUS_IDS.OFF_BALANCE)) {
         ui.notifications?.warn?.(game.i18n.localize('SPACEHOLDER.WeaponV3.Chain.Blocked.offBalance'));
@@ -1535,8 +1543,15 @@ export class AimingManager {
         return false;
       }
       await persistWeaponData(weaponItem, weapon);
-      // The shot will happen: the actor is no longer just moving.
-      announceCombatAction({ actor, tokenDoc: token.document ?? null, actionId: 'weaponV3.shot', kind: 'attack' });
+      // The shot will happen: a readied one stops the run, one from the hip does not.
+      announceCombatAction({
+        actor,
+        tokenDoc: token.document ?? null,
+        actionId: 'weaponV3.shot',
+        kind: 'attack',
+        item: weaponItem,
+        tags: hipFire ? [ACTION_TAGS.ATTACK] : [ACTION_TAGS.ATTACK, ACTION_TAGS.BREAKS_MOVEMENT],
+      });
 
       // --- Снаряд: усилие стрелка (STR) → урон, затем модификаторы и множитель энергии ---
       // Записи с `effortShare` (ближнее оружие) получают урон от силы атакующего; у боеприпасов доля 0.

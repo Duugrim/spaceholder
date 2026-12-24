@@ -290,7 +290,7 @@ export function orderedContainerDescendants(actor, rootHostId) {
       const child = actor.items.get(id);
       if (!child || child.type !== 'item') continue;
       out.push(child);
-      if (child.system?.itemTags?.isContainer) walk(child.id);
+      if (child.system?.itemFunctions?.isContainer) walk(child.id);
     }
   }
 
@@ -408,7 +408,7 @@ export function installContainerSheetRefresh() {
       // Moved to another host (or out of one): the previous host is no longer known, so redraw every open one.
       if (hook === 'updateItem' && foundry.utils.hasProperty(changes ?? {}, 'system.containerHostId')) {
         for (const other of actor.items) {
-          if (other.system?.itemTags?.isContainer || other.system?.itemTags?.isWeapon) queue(other);
+          if (other.system?.itemFunctions?.isContainer || other.system?.itemFunctions?.isWeapon) queue(other);
         }
       }
     });
@@ -518,7 +518,7 @@ export async function moveActorItemIntoContainer(actor, containerItem, childItem
   const child = actor.items.get(childId);
   const host = actor.items.get(hostId);
   if (!child || !host || child.type !== 'item' || host.type !== 'item') return false;
-  if (!host.system?.itemTags?.isContainer) return false;
+  if (!host.system?.itemFunctions?.isContainer) return false;
   if (wouldCreateItemContainerCycle(actor, childId, hostId)) return false;
 
   const prevHostId = String(child.system?.containerHostId ?? '').trim();
@@ -818,7 +818,7 @@ async function cloneWorldContainerSubtreeOntoActor(actor, worldItem, parentActor
   delete obj._id;
   obj.system = obj.system ?? {};
   obj.system.containerHostId = parentActorContainerId ? String(parentActorContainerId).trim() : '';
-  const isContainer = !!obj.system?.itemTags?.isContainer;
+  const isContainer = !!obj.system?.itemFunctions?.isContainer;
   if (isContainer) {
     obj.system.container = { ...normalizeItemContainerFields(worldItem.system).container, contents: [] };
   }
@@ -853,7 +853,7 @@ async function cloneWorldContainerSubtreeOntoActor(actor, worldItem, parentActor
  */
 export async function importWorldContainerTreeToActor(actor, worldRootItem) {
   if (!actor?.isOwner || !worldRootItem || worldRootItem.documentName !== 'Item') return null;
-  if (worldRootItem.type !== 'item' || !worldRootItem.system?.itemTags?.isContainer) return null;
+  if (worldRootItem.type !== 'item' || !worldRootItem.system?.itemFunctions?.isContainer) return null;
   if (worldRootItem.isEmbedded || worldRootItem.parent?.documentName === 'Actor') return null;
   const norm = normalizeItemContainerFields(worldRootItem.system);
   if (!norm.container.contents.length) return null;

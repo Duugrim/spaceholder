@@ -9,6 +9,21 @@
         {{localize 'SPACEHOLDER.WeaponV3.Ergo.Title'}}
       </h3>
       <div class="spaceholder-aiming-arc-grid">
+        <label class="spaceholder-aiming-arc-row sh-weapon-skill">
+          <span class="spaceholder-aiming-arc-row__label">{{localize 'SPACEHOLDER.Tags.SkillBranch'}}{{#if w.skillGroup}}: {{w.skillGroup}}{{/if}}</span>
+          {{#if editable}}
+          <select data-sh-weapon-skill>
+            <option value="">{{localize 'SPACEHOLDER.Tags.NoBranch'}}</option>
+            {{#each w.skillGroups as |group|}}
+            <optgroup label="{{group.label}}">
+              {{#each group.options as |o|}}<option value="{{o.value}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}
+            </optgroup>
+            {{/each}}
+          </select>
+          {{else}}
+          <span class="spaceholder-aiming-arc-row__value sh-weapon-value--text">{{w.skillLabel}}</span>
+          {{/if}}
+        </label>
         {{#each w.ergoRows as |row|}}
         <div class="spaceholder-aiming-arc-row">
           <span class="spaceholder-aiming-arc-row__label">{{row.label}}</span>
