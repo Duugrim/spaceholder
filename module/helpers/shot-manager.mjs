@@ -15,7 +15,9 @@ import {
 } from './weapon/damage-profile.mjs';
 import { clockToHitFace, followProjectileThroughBodies, walkProjectileCollisions } from './hit-luck.mjs';
 import { hitboxScaleFactor } from './hitbox-scale.mjs';
+import { movingResistance } from './movement-resistance.mjs';
 import { createTokenJudge, hitResistanceOfActor } from './shot-confidence.mjs';
+import { movePathOf } from './status-lifecycle.mjs';
 import { materialsManager } from './damage/materials-manager.mjs';
 import { applicationsEnergy } from './damage/penetration-track.mjs';
 import { planWallPasses } from './walls/wall-penetration.mjs';
@@ -375,14 +377,20 @@ export class ShotManager {
 
   /**
    * How hard `token` is to hit right now (see `shot-confidence.mjs`): the statuses of its actor that
-   * count as states (`HIT_RESISTANCE_STATES`: combat ready, moving, cover, hidden) plus the flat
+   * count as states (`HIT_RESISTANCE_GROUPS`: how it moves plus how well it is hidden) plus the flat
    * modifier `system.hitResistanceMod` that effects fill. A token without an actor has no resistance.
+   * What a run gives depends on the shot: where it comes from and how fast the projectile is.
    * @private
    * @param {Token|null|undefined} token
+   * @param {{ origin?: {x: number, y: number}, projectileSpeed?: number }} [shot] px, m/s
    * @returns {ReturnType<typeof hitResistanceOfActor>}
    */
-  _hitResistanceFor(token) {
-    return hitResistanceOfActor(token?.actor);
+  _hitResistanceFor(token, { origin = null, projectileSpeed = 0 } = {}) {
+    const path = origin && token?.center ? movePathOf(token.actor, token.document) : null;
+    if (!path) return hitResistanceOfActor(token?.actor);
+    const metres = (px) => Math.sign(px) * this._hitDistanceSceneUnits({ distance: Math.abs(px) });
+    const fire = { x: metres(token.center.x - origin.x), y: metres(token.center.y - origin.y) };
+    return hitResistanceOfActor(token.actor, { moving: movingResistance({ segments: path, fire, projectileSpeed }) });
   }
 
   /**
@@ -2542,15 +2550,16 @@ export class ShotManager {
    * @param {number|null} [options.confidence] - уверенность выстрела (`zoneConfidence` зоны дуги): токен,
    *   у которого сопротивление попаданию не ниже, снаряд пролетает мимо (shot-confidence.mjs).
    *   Без неё — каждое касание хитбокса попадание.
+   * @param {number} [options.projectileSpeed] - скорость снаряда, м/с (0 — мгновенно): упреждение по бегущей цели.
    * @returns {string} UID созданного выстрела
    */
-  createShot(token, payload, direction, { penetration = null, confidence = null } = {}) {
+  createShot(token, payload, direction, { penetration = null, confidence = null, projectileSpeed = 0 } = {}) {
     // 1. Генерация UID и регистрация выстрела
     const uid = this.shotSystem.generateUID();
     const shot = this.shotSystem.registerShot(uid);
     shot.judgeToken = createTokenJudge({
       confidence,
-      resistanceFor: (tokenObject) => this._hitResistanceFor(tokenObject),
+      resistanceFor: (tokenObject) => this._hitResistanceFor(tokenObject, { origin: shot.origin, projectileSpeed }),
     });
     const penetrationApps = penetration?.applications;
     if (Array.isArray(penetrationApps) && penetrationApps.length) {

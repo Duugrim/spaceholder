@@ -1696,7 +1696,8 @@ export class AnatomyEditor {
       name,
       grid: grid ? { width: grid.width, height: grid.height } : null,
       heightM: this.actor?.system?.heightM,
-      speedMps: this.actor?.system?.speedMps,
+      // The stored speed: the prepared one may carry an effect (dodging slows the actor down).
+      speedMps: this.actor?._source?.system?.speedMps ?? this.actor?.system?.speedMps,
       root: this.actor?.system?.anatomy?.rootRef,
       groups: this.actor?.system?.anatomy?.groups ?? [],
       bodyParts: foundry.utils.deepClone(bodyParts),

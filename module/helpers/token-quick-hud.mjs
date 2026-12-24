@@ -19,7 +19,9 @@ import { openSimpleContextMenu } from './simple-context-menu.mjs';
 import { AIMING_CHANGED_HOOK } from './aiming-manager.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from './hud-selection.mjs';
 import { HUD_STATE_STATUS_IDS, buildStatusChips, isShownAsChip } from './hud-statuses.mjs';
-import { hitResistanceOfActor } from './shot-confidence.mjs';
+import { hitResistanceRange } from './shot-confidence.mjs';
+import { STATUS_IDS } from './status-effects.mjs';
+import { movePathOf } from './status-lifecycle.mjs';
 import { AIM_TARGETS, getAimTarget, setAimTarget } from './hit-location.mjs';
 import { activeCombat, combatantForActor } from './actions/combat-action-log.mjs';
 import { listActorInventoryTree } from './item-container.mjs';
@@ -675,13 +677,15 @@ function _collectEffectIcons(actor, switchIds = HUD_STATE_STATUS_IDS) {
 }
 
 /**
- * The state switches (statuses the rules read) and the hit resistance they add up to. The number is the one
- * a shot is judged by (`hitResistanceOfActor`).
+ * The state switches (statuses the rules read) and the hit resistance they add up to. What a run gives depends
+ * on the shot, so it shows as a range («1–4»).
  * @param {Actor} actor
  */
-function _buildStateContext(actor) {
+function _buildStateContext(actor, tokenDoc = null) {
   const registry = CONFIG.statusEffects;
   const chips = buildStatusChips({ registry, actorType: actor.type, activeIds: actor.statuses ?? [] });
+  const rangeText = ({ min, max }) => (max > min ? `${min}–${max}` : String(min));
+  const path = movePathOf(actor, tokenDoc);
   const stateChips = chips.map((chip) => {
     const name = _t(chip.nameKey);
     const blockers = chip.blockedBy.map((id) => _t(registry[id]?.name ?? id)).join(', ');
@@ -693,10 +697,16 @@ function _buildStateContext(actor) {
       disabled: chip.disabled,
       tooltip: chip.disabled
         ? _t('SPACEHOLDER.Effect.Blocked', { status: name, blockers })
-        : _t('SPACEHOLDER.TokenQuickHud.StatusTooltip', { name, value: chip.resistance ?? 0 }),
+        : _t('SPACEHOLDER.TokenQuickHud.StatusTooltip', {
+          name,
+          value: path && chip.id === STATUS_IDS.MOVING
+            ? rangeText(hitResistanceRange({ statuses: [chip.id] }, path.length > 0))
+            : chip.resistance ?? 0,
+        }),
     };
   });
-  const resistance = hitResistanceOfActor(actor).value;
+  const range = hitResistanceRange(actor, !!path?.length);
+  const resistance = range.max > 0 ? rangeText(range) : 0;
   const resistanceLabel = _t('SPACEHOLDER.TokenQuickHud.HitResistance');
   return {
     stateChips,
@@ -949,7 +959,7 @@ class TokenQuickHud {
       apEmpty: ap.empty,
       apSpent: ap.spent,
       apTooltip: ap.tooltip,
-      ..._buildStateContext(actor),
+      ..._buildStateContext(actor, tokenDoc),
       ..._collectEffectIcons(actor),
       endTurn: editable ? _buildEndTurn(actor, tokenDoc) : null,
       canConfigureToken: !!tokenDoc?.isOwner,

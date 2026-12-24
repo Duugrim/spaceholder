@@ -12,6 +12,7 @@
  */
 
 import { normalizeLuckZone } from './hit-luck.mjs';
+import { MOVING_RESISTANCE_RANGE } from './movement-resistance.mjs';
 import { STATUS_IDS } from './status-effects.mjs';
 
 /**
@@ -27,16 +28,36 @@ export const SHOT_CONFIDENCE_BY_ZONE = Object.freeze({
 });
 
 /**
- * Resistance a state of the target gives. A state is a status of the actor (`status-effects.mjs`, ids are
- * the keys); the shot manager passes the ids of the statuses the actor has. States do not add up: the highest
- * one counts (a man in cover who is also running is as hard to hit as the harder of the two).
+ * What a state of the shooter adds to the confidence of its shots. The sum may drop below zero: such a shot
+ * misses even a target that does not resist.
  */
-export const HIT_RESISTANCE_STATES = Object.freeze({
-  [STATUS_IDS.COMBAT_READY]: 1,
-  [STATUS_IDS.MOVING]: 2,
-  [STATUS_IDS.COVER]: 3,
-  [STATUS_IDS.HIDDEN]: 5,
+export const SHOT_CONFIDENCE_STATES = Object.freeze({
+  [STATUS_IDS.DODGING]: -3,
 });
+
+/**
+ * Resistance a state of the target gives, by source. A state is a status of the actor (`status-effects.mjs`,
+ * ids are the keys); the shot manager passes the ids of the statuses the actor has. Within a source the highest
+ * state counts, the sources add up: a man running behind cover is harder to hit than one who does either.
+ */
+export const HIT_RESISTANCE_GROUPS = Object.freeze({
+  /** How the target moves. */
+  movement: Object.freeze({
+    [STATUS_IDS.COMBAT_READY]: 1,
+    // Hung by hand. With a recorded path the number depends on the shot: `movement-resistance.mjs`.
+    [STATUS_IDS.MOVING]: 2,
+    [STATUS_IDS.DODGING]: 3,
+  }),
+  /** How much of the target is hidden. */
+  concealment: Object.freeze({
+    [STATUS_IDS.COVER]: 3,
+    // Until bullets can meet the cover itself (card «Укрытия»); then a hidden target needs no number.
+    [STATUS_IDS.HIDDEN]: 5,
+  }),
+});
+
+/** Resistance of every state, whatever its source. */
+export const HIT_RESISTANCE_STATES = Object.freeze(Object.assign({}, ...Object.values(HIT_RESISTANCE_GROUPS)));
 
 /** Resistance of a target in none of the states (not yet in the fight, standing in the open). */
 export const HIT_RESISTANCE_BASE = 0;
@@ -50,6 +71,19 @@ export function zoneConfidence(zone) {
 }
 
 /**
+ * The confidence of a shot taken by an actor: its zone plus what the shooter's states add.
+ * @param {unknown} zone aiming-arc zone id
+ * @param {Iterable<string>} [shooterStates] ids of the shooter's statuses
+ * @returns {{ value: number, states: { id: string, value: number }[] }} `states` are the ones that changed it
+ */
+export function computeShotConfidence(zone, shooterStates = []) {
+  const states = [...new Set(shooterStates)]
+    .filter((id) => Object.hasOwn(SHOT_CONFIDENCE_STATES, id))
+    .map((id) => ({ id, value: SHOT_CONFIDENCE_STATES[id] }));
+  return { value: states.reduce((sum, state) => sum + state.value, zoneConfidence(zone)), states };
+}
+
+/**
  * The flat resistance modifier an actor carries (`system.hitResistanceMod`, filled by active effects).
  * @param {unknown} raw stored value
  * @returns {number} a whole number; missing / invalid → 0
@@ -60,29 +94,50 @@ export function normalizeHitResistanceMod(raw) {
 }
 
 /**
- * @param {{ states?: Iterable<string>, modifier?: unknown }} [args] ids of the actor's statuses (those
- *   not in {@link HIT_RESISTANCE_STATES} are ignored) and the actor's flat modifier
- * @returns {{ value: number, base: number, modifier: number, states: string[] }} `value` is never
- *   below 0; `states` are the known ones that apply
+ * @param {{ states?: Iterable<string>, modifier?: unknown, moving?: number|null }} [args] ids of the actor's
+ *   statuses (those not in {@link HIT_RESISTANCE_STATES} are ignored), the actor's flat modifier and what
+ *   «moving» gives against this shot (none — the number of the table)
+ * @returns {{ value: number, base: number, modifier: number, states: string[], stateValues: Record<string, number> }}
+ *   `value` is never below 0; `states` are the ones that count, at most one of each source
  */
-export function computeHitResistance({ states = [], modifier = 0 } = {}) {
-  const known = [...new Set(states)].filter((id) => Object.hasOwn(HIT_RESISTANCE_STATES, id));
-  const base = known.reduce((max, id) => Math.max(max, HIT_RESISTANCE_STATES[id]), HIT_RESISTANCE_BASE);
+export function computeHitResistance({ states = [], modifier = 0, moving = null } = {}) {
+  const active = new Set(states);
+  const valueOf = (id) => (id === STATUS_IDS.MOVING && moving != null ? moving : HIT_RESISTANCE_STATES[id]);
+  const stateValues = {};
+  for (const group of Object.values(HIT_RESISTANCE_GROUPS)) {
+    // Of two equal ones the later in the table is named: a man running straight on is «moving», not just «ready».
+    const [strongest] = Object.keys(group).reverse().filter((id) => active.has(id)).sort((a, b) => valueOf(b) - valueOf(a));
+    if (strongest) stateValues[strongest] = valueOf(strongest);
+  }
+  const base = Object.values(stateValues).reduce((sum, value) => sum + value, HIT_RESISTANCE_BASE);
   const mod = normalizeHitResistanceMod(modifier);
-  return { value: Math.max(0, base + mod), base, modifier: mod, states: known };
+  return { value: Math.max(0, base + mod), base, modifier: mod, states: Object.keys(stateValues), stateValues };
 }
 
 /**
- * How hard an actor is to hit right now: its statuses that count as states plus its flat modifier. One place
- * for the shot manager and for the quick HUD, so the number the HUD shows is the number a shot is judged by.
+ * How hard an actor is to hit right now: its statuses that count as states plus its flat modifier.
  * @param {{ statuses?: Iterable<string>, system?: { hitResistanceMod?: unknown } }|null|undefined} actor
+ * @param {{ moving?: number|null }} [options] what «moving» gives against this shot
  * @returns {ReturnType<typeof computeHitResistance>} an actor-less token has no resistance
  */
-export function hitResistanceOfActor(actor) {
+export function hitResistanceOfActor(actor, { moving = null } = {}) {
   return computeHitResistance({
     states: actor?.statuses ?? [],
     modifier: actor?.system?.hitResistanceMod,
+    moving,
   });
+}
+
+/**
+ * The resistance to show without a shooter: what a moving target gives depends on who shoots, so it is a range.
+ * @param {Parameters<typeof hitResistanceOfActor>[0]} actor
+ * @param {boolean} [hasPath] the target has run this turn
+ * @returns {{ min: number, max: number }} equal when it does not depend on the shot
+ */
+export function hitResistanceRange(actor, hasPath = false) {
+  const { min, max } = MOVING_RESISTANCE_RANGE;
+  const at = (moving) => hitResistanceOfActor(actor, { moving: hasPath ? moving : null }).value;
+  return { min: at(min), max: at(max) };
 }
 
 /** What comes of a projectile that touched a hitbox. */
@@ -125,6 +180,7 @@ export function createTokenJudge({ confidence, resistanceFor }) {
         confidence: shotConfidence,
         resistance: resistance.value,
         resistanceStates: resistance.states,
+        resistanceValues: resistance.stateValues,
         resistanceMod: resistance.modifier,
       },
     };

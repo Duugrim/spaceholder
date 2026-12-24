@@ -10,7 +10,8 @@ import {
   targetArrows,
 } from '../helpers/token-frame.mjs';
 import { layoutEffectStrip } from '../helpers/token-effect-strip.mjs';
-import { hitResistanceOfActor } from '../helpers/shot-confidence.mjs';
+import { hitResistanceRange } from '../helpers/shot-confidence.mjs';
+import { movePathOf } from '../helpers/status-lifecycle.mjs';
 import {
   NAMETAG,
   NAMETAG_SCALE,
@@ -400,8 +401,8 @@ export class SpaceHolderToken extends foundry.canvas.placeables.Token {
       overlay.anchor.set(0.5, 0.5);
     }
 
-    const resistance = this.actor ? hitResistanceOfActor(this.actor).value : 0;
-    const layout = layoutEffectStrip({ count: icons.length, tokenWidth: roomWidth, uiScale: scale, badge: resistance > 0 });
+    const resistance = hitResistanceRange(this.actor, !!movePathOf(this.actor, this.document)?.length);
+    const layout = layoutEffectStrip({ count: icons.length, tokenWidth: roomWidth, uiScale: scale, badge: resistance.max > 0 });
     const plate = effects.bg.clear();
     for (const icon of icons) icon.visible = false;
 
@@ -432,7 +433,8 @@ export class SpaceHolderToken extends foundry.canvas.placeables.Token {
       } else if (cell.kind === 'more') {
         strip.addChild(this._stripText(`+${cell.count}`, centerX, centerY, STRIP_DIM_COLOR, scale));
       } else {
-        this._drawResistanceBadge(strip, plate, { x: left + cell.x, y: stripY, width: cell.width, height: layout.height }, resistance, scale);
+        this._drawResistanceBadge(strip, plate, { x: left + cell.x, y: stripY, width: cell.width, height: layout.height },
+          resistance.max > resistance.min ? `${resistance.min}+` : resistance.min, scale);
       }
     }
     effects.sortChildren();
@@ -443,7 +445,7 @@ export class SpaceHolderToken extends foundry.canvas.placeables.Token {
    * @param {PIXI.Container} strip container the number goes into
    * @param {PIXI.Graphics} plate  graphics the shield is drawn on
    * @param {{ x: number, y: number, width: number, height: number }} box the cell
-   * @param {number} value
+   * @param {number|string} value «2», or «1+» when it depends on who shoots
    * @param {number} s scale of the strip
    * @protected
    */

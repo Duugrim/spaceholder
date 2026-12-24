@@ -329,7 +329,7 @@
         "EffortShare": "Effort (% STR)",
         "EffortShareHint": "Share of the attacker's STR added to damage; 0 = fixed damage (energy preview at STR 100)",
         "Speed": "Speed",
-        "SpeedHint": "Placeholder — projectile speed is not used yet",
+        "SpeedHint": "Projectile speed, m/s; 0 — hits at once (laser). The slower it is, the harder to hit a target running across",
         "PayloadId": "Payload ID",
         "EnergyHint": "Projectile energy: damage × (armorPen/100)² × hardness, computed before the shot"
       },
@@ -1159,6 +1159,10 @@
         "Name": "Attack: {item}",
         "NameMode": "Attack: {item} ({mode})"
       },
+      "Dodge": {
+        "Label": "Dodge",
+        "Already": "The character is already dodging"
+      },
       "FreeAction": {
         "Label": "Free",
         "DialogTitle": "Free action",
@@ -1607,6 +1611,7 @@
       "Statuses": {
         "combatReady": "Combat Ready",
         "moving": "Moving",
+        "dodging": "Dodging",
         "cover": "In Cover",
         "hidden": "Hidden Behind Cover"
       },
@@ -1950,6 +1955,7 @@
         "ResistanceStates": {
           "combatReady": "combat ready",
           "moving": "moving",
+          "dodging": "dodging",
           "cover": "in cover",
           "hidden": "hidden behind cover"
         },

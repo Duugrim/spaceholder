@@ -21,6 +21,8 @@ export const STATUS_IDS = Object.freeze({
   COMBAT_READY: 'combatReady',
   /** The actor has run this round. */
   MOVING: 'moving',
+  /** The actor spends its attention on not being hit: hard to hit, slow, and shoots badly itself. */
+  DODGING: 'dodging',
   /** The actor stands in cover. */
   COVER: 'cover',
   /** The actor is wholly hidden behind cover. */
@@ -41,11 +43,18 @@ export const STATUS_EVENTS = Object.freeze({
   TURN: 'turn',
   /** The actor took an action in combat other than moving (any of them, until actions get tags). */
   ACTION: 'action',
+  /** The same, but the action was not an attack (reloading, taking a weapon in hand, healing…). */
+  NON_ATTACK_ACTION: 'nonAttackAction',
+  /** The actor's turn began. */
+  TURN_START: 'turnStart',
   /** A new combat round began. */
   ROUND_START: 'roundStart',
   /** The combat is over (or the actor left it). */
   COMBAT_END: 'combatEnd',
 });
+
+/** Part of its combat speed a dodging actor moves at. */
+export const DODGING_SPEED_MULT = 0.3;
 
 /** Actor types that fight and so can carry combat statuses (the token HUD hides them on other types). */
 const COMBATANT_ACTOR_TYPES = ['character'];
@@ -78,6 +87,14 @@ export const SPACEHOLDER_STATUS_EFFECTS = Object.freeze([
     name: 'SPACEHOLDER.Effect.Statuses.moving',
     img: 'icons/svg/walk.svg',
     endOn: [STATUS_EVENTS.ACTION, STATUS_EVENTS.ROUND_START, STATUS_EVENTS.COMBAT_END],
+  },
+  {
+    id: STATUS_IDS.DODGING,
+    name: 'SPACEHOLDER.Effect.Statuses.dodging',
+    img: 'icons/svg/wingfoot.svg',
+    system: { changes: [{ key: 'system.speedMps', type: 'multiply', value: DODGING_SPEED_MULT }] },
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS],
+    endOn: [STATUS_EVENTS.NON_ATTACK_ACTION, STATUS_EVENTS.TURN_START, STATUS_EVENTS.COMBAT_END],
   },
   {
     id: STATUS_IDS.COVER,

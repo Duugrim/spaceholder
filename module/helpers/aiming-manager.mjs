@@ -40,7 +40,7 @@ import {
 import { applyEnergyScaleToApplications, BLAST_PART_COUNT, VOLLEY_SHARED_SPREAD, volleySpreadAt } from './weapon/damage-profile.mjs';
 import { totalApplicationsDamage } from './walls/wall-penetration.mjs';
 import { MIN_CARRY_DAMAGE, clockToHitFace } from './hit-luck.mjs';
-import { zoneConfidence } from './shot-confidence.mjs';
+import { computeShotConfidence } from './shot-confidence.mjs';
 import { CRIT_EFFECTS, computeHitQuality, getHitQualityConfig, localizeHitQualityTier } from './hit-quality.mjs';
 import { isPartAlive } from './anatomy-groups.mjs';
 import { GM_ACTION_TYPES } from './gm-actions/gm-action-handlers.mjs';
@@ -255,9 +255,22 @@ function _clampDesiredToArcs(pointerDeg, desiredDeg, allowedPerSideDeg) {
 }
 
 /**
+ * A state and its number, for the texts that explain a shot: «движется 2», «уклоняется −3».
+ * @param {string} id status id
+ * @param {number|null|undefined} value
+ * @param {{ signed?: boolean }} [options]
+ * @returns {string}
+ */
+function _stateReason(id, value, { signed = false } = {}) {
+  const name = game.i18n?.localize?.(`SPACEHOLDER.AimingManager.Messages.ResistanceStates.${id}`) ?? id;
+  const n = Number(value) || 0;
+  return `${name} ${signed && n > 0 ? '+' : ''}${n < 0 ? `\u2212${-n}` : n}`;
+}
+
+/**
  * Luck from the technical line vs the token pointer. Arcs no longer jitter
  * the shot direction. Clamped-behind shots are always red. `confidence` is the zone as a number
- * (`zoneConfidence`): the shot flies past a token whose hit resistance is greater, and hits it with a penalty when equal.
+ * with what the shooter's states add (`computeShotConfidence`): the shot flies past a token whose hit resistance is greater, and hits it with a penalty when equal.
  */
 function _sampleShotLuck(token, lineDeg, ergo = null, clamped = false) {
   const { zones } = _resolveAimingArcConfig(token?.actor, ergo);
@@ -266,12 +279,14 @@ function _sampleShotLuck(token, lineDeg, ergo = null, clamped = false) {
   const zoneIndex = clamped ? Math.max(4, zones.length - 1) : _resolveAimingArcZoneIndex(deltaFromPointer, zones);
   const zone = clamped ? 'red' : _zoneIdByIndex(zoneIndex);
   const labelIndex = clamped ? 4 : zoneIndex;
-  const zoneLabel = game.i18n?.localize?.(_zoneKeyByIndex(labelIndex)) ?? zone;
+  const confidence = computeShotConfidence(zone, token?.actor?.statuses);
+  const reasons = confidence.states.map(({ id, value }) => _stateReason(id, value, { signed: true }));
+  const zoneLabel = [game.i18n?.localize?.(_zoneKeyByIndex(labelIndex)) ?? zone, ...reasons].join(', ');
   return {
     zone,
     zoneIndex,
     zoneLabel,
-    confidence: zoneConfidence(zone),
+    confidence: confidence.value,
     lineDeg: Number(lineDeg) || 0,
     pointerDeg,
     clamped: !!clamped,
@@ -1121,7 +1136,7 @@ export class AimingManager {
   }
 
   /**
-   * What the resistance a shot was judged against is made of: ` (moving, effects +1)`, empty when nothing.
+   * What the resistance a shot was judged against is made of: ` (moving 2, effects +1)`, empty when nothing.
    * @private
    * @param {object} details of a judged token (`createTokenJudge`)
    * @returns {string}
@@ -1129,7 +1144,7 @@ export class AimingManager {
   _resistanceReasons(details) {
     const messages = 'SPACEHOLDER.AimingManager.Messages';
     const reasons = (details.resistanceStates ?? [])
-      .map((id) => game.i18n?.localize?.(`${messages}.ResistanceStates.${id}`) ?? id);
+      .map((id) => _stateReason(id, details.resistanceValues?.[id]));
     const mod = Number(details.resistanceMod) || 0;
     if (mod) {
       const value = `${mod > 0 ? '+' : ''}${mod}`;
@@ -1545,7 +1560,7 @@ export class AimingManager {
       }
       await persistWeaponData(weaponItem, weapon);
       // The shot will happen: the actor is no longer just moving.
-      announceCombatAction({ actor, tokenDoc: token.document ?? null, actionId: 'weaponV3.shot' });
+      announceCombatAction({ actor, tokenDoc: token.document ?? null, actionId: 'weaponV3.shot', kind: 'attack' });
 
       // --- Снаряд: усилие стрелка (STR) → урон, затем модификаторы и множитель энергии ---
       // Записи с `effortShare` (ближнее оружие) получают урон от силы атакующего; у боеприпасов доля 0.
@@ -1617,6 +1632,7 @@ export class AimingManager {
         const uid = shotManager.createShot(token, payload, direction, {
           penetration,
           confidence: luck?.confidence ?? null,
+          projectileSpeed: projectile?.speed ?? 0,
         });
         this._attachShotDiagnostics(uid, {
           luck,

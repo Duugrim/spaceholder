@@ -16,10 +16,15 @@ export const COMBAT_ACTION_HOOK = 'spaceholder.combatActionTaken';
 /**
  * Tell the system that `actor` has just taken an action (its AP is spent, it is going to happen). Statuses
  * that end on an action come off. Moves do not come through here.
- * @param {{ actor: Actor, tokenDoc?: TokenDocument|null, actionId?: string }} action
+ * @param {object} action
+ * @param {Actor} action.actor
+ * @param {TokenDocument|null} [action.tokenDoc]
+ * @param {string} [action.actionId]
+ * @param {'action'|'attack'} [action.kind] an attack leaves alone the statuses only other actions end
+ * @param {string} [action.grantsStatus] id of the status the action hangs: it does not end its own
  */
-export function announceCombatAction({ actor, tokenDoc = null, actionId = '' }) {
-  Hooks.callAll(COMBAT_ACTION_HOOK, { actor, tokenDoc, actionId });
+export function announceCombatAction({ actor, tokenDoc = null, actionId = '', kind = 'action', grantsStatus = '' }) {
+  Hooks.callAll(COMBAT_ACTION_HOOK, { actor, tokenDoc, actionId, kind, grantsStatus });
 }
 
 /** @returns {Combat|null} the started combat, if any */
@@ -72,6 +77,7 @@ export async function beginCombatAction(actor, tokenDoc = null) {
  * @param {object|null} [p.attack] attack log (see weapon/attack-log.mjs), for `kind: 'attack'`
  * @param {boolean} [p.undoable] whether the journal row offers undo
  * @param {string|null} [p.icon] FontAwesome classes of the journal row (the action's own icon)
+ * @param {string} [p.grantsStatus] id of the status the action hangs on the actor
  */
 export async function logCombatAction({
   actor,
@@ -87,6 +93,7 @@ export async function logCombatAction({
   attack = null,
   undoable = true,
   icon = null,
+  grantsStatus = '',
 }) {
   const combat = activeCombat();
   const combatant = combatantHint || combatantForActor(actor, tokenDoc, combat);
@@ -96,7 +103,7 @@ export async function logCombatAction({
     : combatant;
   const anchorActor = anchorCombatant?.actor || actor;
   const isReaction = !!(combat && combatant && activeTurnId && activeTurnId !== combatant.id);
-  if (combat && combatant) announceCombatAction({ actor, tokenDoc, actionId });
+  if (combat && combatant) announceCombatAction({ actor, tokenDoc, actionId, kind, grantsStatus });
 
   let combatEventId = null;
   if (combat && combatant && game.spaceholder?.combatSessionManager?.logAction) {

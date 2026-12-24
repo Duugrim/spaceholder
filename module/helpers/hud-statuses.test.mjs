@@ -34,8 +34,7 @@ assert('every switch gives resistance (the HUD states are the ones the shot read
   HUD_STATE_STATUS_IDS.every((id) => Object.hasOwn(HIT_RESISTANCE_STATES, id)));
 
 const character = buildStatusChips({ registry, actorType: 'character' });
-assert('a character gets all four', character.length === 4 && ids(character) === HUD_STATE_STATUS_IDS.join(), ids(character));
-assert('a character gets all four', buildStatusChips({ registry, actorType: 'character' }).length === 4);
+assert('a character gets all of them', character.length === SPACEHOLDER_STATUS_EFFECTS.length && ids(character) === HUD_STATE_STATUS_IDS.join(), ids(character));
 assert('loot gets none (the statuses are for actors that fight)', buildStatusChips({ registry, actorType: 'loot' }).length === 0);
 assert('a status missing from the registry is skipped',
   ids(buildStatusChips({ registry: { moving: registry.moving }, actorType: 'character' })) === 'moving');
@@ -54,12 +53,13 @@ assert('a Set of ids works as well', buildStatusChips({ registry, actorType: 'ch
 const resistance = Object.fromEntries(character.map((c) => [c.id, c.resistance]));
 assert('resistance of a switch is the table of the shot', Object.entries(HIT_RESISTANCE_STATES)
   .every(([id, value]) => resistance[id] === value), resistance);
-assert('resistance numbers are 1, 2, 3, 5 in HUD order', character.map((c) => c.resistance).join() === '1,2,3,5');
+assert('resistance numbers are 1, 2, 3, 3, 5 in HUD order', character.map((c) => c.resistance).join() === '1,2,3,3,5');
 
 const dead = buildStatusChips({ registry, actorType: 'character', activeIds: ['dead'] });
 const deadReady = dead.find((c) => c.id === STATUS_IDS.COMBAT_READY);
 assert('a dead actor cannot be made combat ready', deadReady.disabled === true && deadReady.blockedBy.join() === 'dead', deadReady);
-assert('other switches of a dead actor stay free', dead.filter((c) => c.id !== STATUS_IDS.COMBAT_READY).every((c) => !c.disabled));
+assert('a dead actor cannot dodge either, other switches stay free',
+  dead.filter((c) => c.disabled).map((c) => c.id).join() === [STATUS_IDS.COMBAT_READY, STATUS_IDS.DODGING].join());
 assert('a blocked status that is on can still be switched off', buildStatusChips({
   registry, actorType: 'character', activeIds: ['dead', 'combatReady'],
 }).find((c) => c.id === STATUS_IDS.COMBAT_READY).disabled === false);
@@ -78,7 +78,7 @@ assert('an effect with no statuses is not', !isShownAsChip(null, HUD_STATE_STATU
 // ---------------------------------------------------------------------------------------------
 
 assert('actor in cover: 3', hitResistanceOfActor({ statuses: new Set(['cover']), system: {} }).value === 3);
-assert('moving and in cover: the harder one, not the sum', hitResistanceOfActor({ statuses: new Set(['moving', 'cover']), system: {} }).value === 3);
+assert('moving and in cover: the sum of the two sources', hitResistanceOfActor({ statuses: new Set(['moving', 'cover']), system: {} }).value === 5);
 assert('flat modifier is added', hitResistanceOfActor({ statuses: new Set(['cover']), system: { hitResistanceMod: 1 } }).value === 4);
 assert('no actor: 0', hitResistanceOfActor(null).value === 0);
 

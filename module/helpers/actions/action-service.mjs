@@ -35,6 +35,7 @@
  * @property {boolean} [skipPostCombatLog] - if true, `executeActorAction` skips AP log + combat journal after `run` (run handles it)
  * @property {boolean} [basic] - a simple action every item has (take off, drop…): listed only when favorited
  * @property {boolean} [uiOnly] - UI toggle, not a game action: `executeActorAction` runs it without AP, turn start or logging
+ * @property {string} [grantsStatus] - id of the status `run` hangs on the actor (the action does not end its own status)
  * @property {number} [previewApCost] - AP shown in menus when `run` spends AP itself (descriptor `apCost` stays 0)
  */
  
@@ -77,7 +78,9 @@ function _normalizeAimingType(v) {
 }
  
 import { ensureCharacterApSynced, getStoredActionPoints, spendAp } from './transaction-ledger.mjs';
-import { activeCombat, beginCombatAction, logCombatAction } from './combat-action-log.mjs';
+import { activeCombat, beginCombatAction, combatantForActor, logCombatAction } from './combat-action-log.mjs';
+import { STATUS_IDS, activeBlockers } from '../status-effects.mjs';
+import { hangStatus } from '../status-lifecycle.mjs';
 import { ABILITY_NORM, applyActionSpeedToCost } from '../derived-stats.mjs';
 import { getWeaponLineMode, listWeaponAttacks, resolveActiveWeaponAttack, AMMO_BLOCK_TYPES } from '../weapon/weapon-model.mjs';
 import {
@@ -157,6 +160,8 @@ export function resolveActionToken(ctx, actor) {
 
 const SYSTEM_FREE_ACTION_ID = 'system.freeAction';
 const SYSTEM_FREE_ACTION_ICON = 'fa-solid fa-pen-to-square';
+const DODGE_ACTION_ID = 'system.dodge';
+const DODGE_ACTION_ICON = 'fa-solid fa-person-falling';
 const ITEM_STANDARD_GROUP_KEY = 'SPACEHOLDER.ActionsSystem.ItemMenu.StandardGroup';
 const FAVORITE_ACTION_IDS_FLAG = 'favoriteActionIds';
 
@@ -431,6 +436,36 @@ function _buildSystemFreeAction(ctx) {
         });
       }
 
+      return true;
+    },
+  };
+}
+
+/**
+ * «Dodge»: spends AP and hangs the dodging status until the actor's next turn (rules of the status:
+ * `status-effects.mjs`). Only in combat: outside of it there are no turns for the status to end on.
+ * @param {ActionContext} ctx
+ * @returns {ActionDescriptor}
+ */
+function _buildDodgeAction(ctx) {
+  const statusId = STATUS_IDS.DODGING;
+  const statuses = ctx.actor?.statuses ?? new Set();
+  const statusName = (id) => _t(CONFIG.statusEffects[id]?.name ?? id);
+  const blockers = activeBlockers(statusId, statuses, CONFIG.statusEffects);
+  return {
+    id: DODGE_ACTION_ID,
+    source: 'system',
+    label: _t('SPACEHOLDER.ActionsSystem.Dodge.Label'),
+    icon: DODGE_ACTION_ICON,
+    apCost: Math.max(0, Math.floor(_num(CONFIG.SPACEHOLDER?.actorActionAp?.dodge, 0))),
+    grantsStatus: statusId,
+    visible: (visibleCtx) => !!visibleCtx.inCombat && !!combatantForActor(visibleCtx.actor, visibleCtx.tokenDoc),
+    enabled: () => !statuses.has(statusId) && blockers.length === 0,
+    disabledReason: () => (blockers.length
+      ? _t('SPACEHOLDER.Effect.Blocked', { status: statusName(statusId), blockers: blockers.map(statusName).join(', ') })
+      : _t('SPACEHOLDER.ActionsSystem.Dodge.Already')),
+    run: async (runCtx) => {
+      await hangStatus(runCtx.actor, statusId);
       return true;
     },
   };
@@ -2314,7 +2349,7 @@ export function collectActorActions(actor, partialCtx = {}) {
   list = list.concat(_collectWearableToggleActions(actor, ctx));
   list = list.concat(_collectCustomActions(actor, ctx));
   if (actor?.type === 'character') {
-    list.push(_buildSystemFreeAction(ctx));
+    list.push(_buildSystemFreeAction(ctx), _buildDodgeAction(ctx));
   }
 
   // ensure stable deterministic ordering (grouping later by UI)
@@ -2390,6 +2425,7 @@ export async function executeActorAction(actor, action, partialCtx = {}) {
     cost,
     transactionId,
     combatantHint: combatant,
+    grantsStatus: action.grantsStatus ?? '',
   });
 
   return true;
