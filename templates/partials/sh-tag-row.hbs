@@ -1,0 +1,22 @@
+{{!-- Row of tags of a document (`tag-row.mjs`): `row` = { tags, editable, addLabel, placeholder, title } --}}
+<div class="sh-tag-row" data-sh-tag-row role="list" aria-label="{{row.title}}">
+  {{#each row.tags as |tag|}}
+    {{#if ../row.editable}}
+      <button
+        type="button"
+        class="sh-tag {{#if tag.own}}sh-tag--own{{/if}} {{#unless tag.active}}is-off{{/unless}}"
+        data-sh-tag="{{tag.id}}"
+        data-tooltip="{{tag.action}}"
+        aria-pressed="{{#if tag.active}}true{{else}}false{{/if}}"
+      >{{tag.label}}</button>
+    {{else}}
+      <span class="sh-tag" role="listitem">{{tag.label}}</span>
+    {{/if}}
+  {{/each}}
+  {{#if row.editable}}
+    <input class="sh-tag-row__input" type="text" data-sh-tag-input placeholder="{{row.placeholder}}" aria-label="{{row.addLabel}}" hidden />
+    <button type="button" class="sh-tag sh-tag--add" data-sh-tag-add data-tooltip="{{row.addLabel}}" aria-label="{{row.addLabel}}">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i>
+    </button>
+  {{/if}}
+</div>

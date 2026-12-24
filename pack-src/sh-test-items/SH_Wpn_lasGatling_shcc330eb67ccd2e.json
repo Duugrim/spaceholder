@@ -44,21 +44,15 @@
         "showInQuickbar": false
       }
     },
-    "modifiers": {
-      "abilities": [],
-      "derived": [],
-      "params": []
-    },
-    "itemTags": {
+    "itemFunctions": {
       "isArmor": false,
-      "isActions": false,
-      "isModifiers": false,
       "isWeapon": true,
       "isAmmo": false,
       "isContainer": false
     },
     "weapon": {
       "version": 3,
+      "skill": "combat.ranged.laser.heavy",
       "ergonomics": {
         "overall": 65,
         "zones": {
@@ -87,7 +81,8 @@
         "readying": {
           "enabled": true,
           "value": 5
-        }
+        },
+        "aimSteps": 1
       },
       "lines": [
         {
@@ -102,6 +97,7 @@
           "payloadId": "",
           "aiming": 16,
           "trigger": 3,
+          "hipFire": true,
           "energyMult": {
             "enabled": false,
             "value": 100

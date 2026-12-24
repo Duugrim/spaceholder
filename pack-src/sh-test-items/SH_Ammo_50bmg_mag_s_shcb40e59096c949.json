@@ -44,15 +44,8 @@
         "showInQuickbar": false
       }
     },
-    "modifiers": {
-      "abilities": [],
-      "derived": [],
-      "params": []
-    },
-    "itemTags": {
+    "itemFunctions": {
       "isArmor": false,
-      "isActions": false,
-      "isModifiers": false,
       "isWeapon": false,
       "isAmmo": true,
       "isContainer": false
@@ -105,7 +98,7 @@
             "hardness": 1,
             "armorDamageFactor": 100,
             "armorDamageReduction": 100,
-            "speed": 0,
+            "speed": 890,
             "payloadId": ""
           }
         ],

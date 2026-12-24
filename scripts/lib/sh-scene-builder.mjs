@@ -63,8 +63,9 @@ export function folderDoc(id, name, type, { parent = null, color = null, sort = 
  * @param {string[]} [options.levels]   the levels it is in; none means every level
  * @param {number[]} [options.modes]    `CONST.OCCLUSION_MODES`: how it gets out of a token's way
  * @param {boolean} [options.locked]
+ * @param {object|null} [options.cover]  `flags.spaceholder.cover`: what the thing is as a cover from shots
  */
-export function tileDoc({ id, name, src, x, y, width, height, tint = '#ffffff', sort = 0, elevation = 0, levels = [], modes = [], locked = false }) {
+export function tileDoc({ id, name, src, x, y, width, height, tint = '#ffffff', sort = 0, elevation = 0, levels = [], modes = [], locked = false, cover = null }) {
   return {
     _id: id,
     name,
@@ -83,7 +84,7 @@ export function tileDoc({ id, name, src, x, y, width, height, tint = '#ffffff', 
     restrictions: { light: false, weather: false },
     occlusion: { modes, alpha: 0 },
     video: { loop: true, autoplay: true, volume: 0 },
-    flags: {},
+    flags: cover ? { spaceholder: { cover } } : {},
   };
 }
 

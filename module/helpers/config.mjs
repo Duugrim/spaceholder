@@ -102,6 +102,16 @@ SPACEHOLDER.itemActionAp = {
   show: 2,
 };
 
+/** Базовая цена в ОД общих действий персонажа (до поправки на скорость действий). */
+SPACEHOLDER.actorActionAp = {
+  dodge: 30,
+  hide: 10,
+  aim: 20, // one step of aiming
+  recoverBalance: 10,
+  lieDown: 5,
+  standUp: 15,
+};
+
 /**
  * Конфигурация углов наводки персонажа и штрафов стандартного прицеливания.
  */
@@ -146,31 +156,6 @@ SPACEHOLDER.abilityAbbreviations = {
   per: 'SPACEHOLDER.Ability.Per.abbr',
   int: 'SPACEHOLDER.Ability.Int.abbr',
   luc: 'SPACEHOLDER.Ability.Luc.abbr',
-};
-
-/**
- * Конфигурация целей модификаторов персонажа от надетых предметов.
- * Используется листом предмета и логикой актора.
- */
-SPACEHOLDER.characterModifierTargets = {
-  abilities: [
-    { id: 'abilities.end', path: 'abilities.end.value', label: 'SPACEHOLDER.Modifiers.AbilitiesLong.End' },
-    { id: 'abilities.str', path: 'abilities.str.value', label: 'SPACEHOLDER.Modifiers.AbilitiesLong.Str' },
-    { id: 'abilities.agi', path: 'abilities.agi.value', label: 'SPACEHOLDER.Modifiers.AbilitiesLong.Agi' },
-    { id: 'abilities.cor', path: 'abilities.cor.value', label: 'SPACEHOLDER.Modifiers.AbilitiesLong.Cor' },
-    { id: 'abilities.per', path: 'abilities.per.value', label: 'SPACEHOLDER.Modifiers.AbilitiesLong.Per' },
-    { id: 'abilities.int', path: 'abilities.int.value', label: 'SPACEHOLDER.Modifiers.AbilitiesLong.Int' },
-    { id: 'abilities.luc', path: 'abilities.luc.value', label: 'SPACEHOLDER.Modifiers.AbilitiesLong.Luc' }
-  ],
-  derived: [],
-  // Base values live in `system.params` (see DEFAULT_PARAMS in helpers/derived-stats.mjs);
-  // modifiers add to them before the derived stats are computed.
-  params: [
-    { id: 'params.gravity', path: 'params.gravity', label: 'SPACEHOLDER.Modifiers.ParamTargets.Gravity' },
-    { id: 'params.awarenessMult', path: 'params.awarenessMult', label: 'SPACEHOLDER.Modifiers.ParamTargets.AwarenessMult' },
-    { id: 'params.willMult', path: 'params.willMult', label: 'SPACEHOLDER.Modifiers.ParamTargets.WillMult' },
-    { id: 'params.turnStarts', path: 'params.turnStarts', label: 'SPACEHOLDER.Modifiers.ParamTargets.TurnStarts' }
-  ]
 };
 
 /**

@@ -30,6 +30,7 @@ function damageText(damage, t) {
 /** What the hit went for: the part the shooter picked on a crit, or the aim target. */
 function aimText(impact, t) {
   if (impact.picked) return t(`${I18N}.Hit.AimPicked`, 'picked by the shooter');
+  if (impact.aimedPart) return impact.aimedPart;
   return impact.aim ? t(`SPACEHOLDER.AimTarget.${impact.aim}`, impact.aim) : '';
 }
 
@@ -79,6 +80,11 @@ export function buildHitInfo(impact, { t, f } = foundryLocalizer()) {
     row('Damage', damageText(impact.damage, t) || t(`${I18N}.Hit.NoWound`, 'no wound'), 'Damage');
   }
   if (Array.isArray(impact.organs) && impact.organs.length) row('Organs', impact.organs.join(', '), 'Organs');
+  if (Number(impact.push?.value) > 0) {
+    const { value, threshold, outcome } = impact.push;
+    const numbers = `${formatNumber(value)} / ${formatNumber(threshold)}`;
+    row('Push', outcome ? `${numbers} · ${t(`${I18N}.Hit.PushOutcome.${outcome}`, outcome)}` : numbers, 'Push', outcome ? 'warn' : undefined);
+  }
   if (impact.through) row('Through', f(`${I18N}.Hit.ThroughValue`, { name: String(impact.through) }, `out of ${impact.through}`), 'Through');
   if (Number(impact.exit) > 0) row('GoesOn', formatNumber(impact.exit), 'Goes on');
   if (impact.failed) row('Status', t(`${I18N}.Hit.Failed`, 'damage not applied'), 'Status', 'danger');

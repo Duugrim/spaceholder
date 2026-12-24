@@ -271,7 +271,7 @@
 
   .sh-token-quick-hud__status {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
     min-width: 0;
@@ -1004,6 +1004,10 @@
     border: 1px solid var(--sh-border);
     border-radius: 6px;
     background: var(--sh-border);
+  }
+
+  .sh-token-quick-hud__aim-btn--wide {
+    grid-column: 1 / -1;
   }
 
   .sh-token-quick-hud__aim-btn {

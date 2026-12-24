@@ -44,4 +44,4 @@ Only the affected actor’s clock moves.
 
 ## Not linked (yet)
 
-Global `AP_PER_SECOND = 10` (weapon RPM / aiming delay) and `CONFIG.SPACEHOLDER.movementApTimeSlice` stay as design abstractions. Aligning them with per-actor personal time is a separate backlog item (`[[C ОД и AP_PER_SECOND]]`).
+Global `AP_PER_SECOND = 10` (weapon RPM / aiming delay) and `CONFIG.SPACEHOLDER.movementApTimeSlice` stay as design abstractions. Owner decision 2026-12-24: 10 AP is one second for everyone, they will not be aligned with per-actor time.

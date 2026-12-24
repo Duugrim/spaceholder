@@ -1,22 +1,3 @@
-2026/12/22-14:49:08.095 5538 Recovering log #172
-2026/12/22-14:49:08.102 5538 Delete type=0 #172
-2026/12/22-14:49:08.102 5538 Delete type=3 #171
-2026/12/22-14:49:08.110 17d8 Level-0 table #176: started
-2026/12/22-14:49:08.113 17d8 Level-0 table #176: 75545 bytes OK
-2026/12/22-14:49:08.115 17d8 Delete type=0 #174
-2026/12/22-14:49:08.115 17d8 Manual compaction at level-0 from '!adventures!shc98a3480fea733' @ 72057594037927935 : 1 .. '!adventures!shc98a3480fea733' @ 0 : 0; will stop at '!adventures!shc98a3480fea733' @ 12 : 1
-2026/12/22-14:49:08.115 17d8 Compacting 2@0 + 0@1 files
-2026/12/22-14:49:08.118 17d8 Generated table #177@0: 1 keys, 75545 bytes
-2026/12/22-14:49:08.118 17d8 Compacted 2@0 + 0@1 files => 75545 bytes
-2026/12/22-14:49:08.120 17d8 compacted to: files[ 0 1 1 0 0 0 0 ]
-2026/12/22-14:49:08.121 17d8 Delete type=2 #163
-2026/12/22-14:49:08.121 17d8 Delete type=2 #176
-2026/12/22-14:49:08.121 17d8 Manual compaction at level-0 from '!adventures!shc98a3480fea733' @ 12 : 1 .. '!adventures!shc98a3480fea733' @ 0 : 0; will stop at (end)
-2026/12/22-14:49:08.121 17d8 Manual compaction at level-1 from '!adventures!shc98a3480fea733' @ 72057594037927935 : 1 .. '!adventures!shc98a3480fea733' @ 0 : 0; will stop at '!adventures!shc98a3480fea733' @ 13 : 1
-2026/12/22-14:49:08.121 17d8 Compacting 1@1 + 1@2 files
-2026/12/22-14:49:08.124 17d8 Generated table #178@1: 1 keys, 75545 bytes
-2026/12/22-14:49:08.124 17d8 Compacted 1@1 + 1@2 files => 75545 bytes
-2026/12/22-14:49:08.126 17d8 compacted to: files[ 0 0 1 0 0 0 0 ]
-2026/12/22-14:49:08.126 17d8 Delete type=2 #151
-2026/12/22-14:49:08.126 17d8 Delete type=2 #177
-2026/12/22-14:49:08.126 17d8 Manual compaction at level-1 from '!adventures!shc98a3480fea733' @ 13 : 1 .. '!adventures!shc98a3480fea733' @ 0 : 0; will stop at (end)
+2026/12/24-20:44:08.151 5a94 Recovering log #216
+2026/12/24-20:44:08.155 5a94 Delete type=0 #216
+2026/12/24-20:44:08.155 5a94 Delete type=3 #214

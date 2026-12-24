@@ -4,7 +4,7 @@
  *   weapon.ergonomics — aiming arc modifiers + readying (see weapon-model.mjs)
  *   weapon.lines[]    — attack lines (params, ammo blocks, fire modes)
  *   weapon.state      — runtime: active line/mode, readiness
- *   weapon.ammo       — ammo item config (matters when itemTags.isAmmo)
+ *   weapon.ammo       — ammo item config (matters when itemFunctions.isAmmo)
  *
  * Model lives in module/helpers/weapon/weapon-model.mjs; this document class
  * only wires normalization into Foundry's migrateData.
@@ -148,11 +148,11 @@ export function composeProjectileApplications(projectile, ctx = {}) {
  * v3 model; pre-v3 (v1/v2) data is discarded by design — the refactor does
  * not migrate legacy weapon shapes.
  * @param {object} weapon
- * @param {object} itemTags
+ * @param {object} itemFunctions
  * @returns {object}
  */
-export function migrateItemWeaponData(weapon, itemTags) {
-  return normalizeWeaponV3(weapon, itemTags);
+export function migrateItemWeaponData(weapon, itemFunctions) {
+  return normalizeWeaponV3(weapon, itemFunctions);
 }
 
 /**
@@ -212,7 +212,7 @@ export class SpaceHolderItem extends Item {
       this.isEmbedded === true &&
       this.actor
     ) {
-      const tags = this.system?.itemTags ?? {};
+      const tags = this.system?.itemFunctions ?? {};
       if (tags.isContainer) {
         try {
           await releaseDirectContainerChildrenToRoot(this.actor, this.id);
@@ -241,7 +241,7 @@ export class SpaceHolderItem extends Item {
   static migrateData(source, migrationData) {
     // v14: Foundry calls migrateData on partial update payloads via DataModelSchemaField.clean.
     // We must NOT inject schema defaults here, otherwise the diff vs. _source includes
-    // spurious resets (e.g. itemTags={isArmor:false,...}) that wipe user data.
+    // spurious resets (e.g. itemFunctions={isArmor:false,...}) that wipe user data.
     // Only do legacy shape migration on full source documents (migrationData.partial is falsy).
     if (migrationData?.partial) return super.migrateData(source, migrationData);
 
@@ -275,13 +275,6 @@ export class SpaceHolderItem extends Item {
         s.defaultActions.wear = s.defaultActions.wear || { showInCombat: false, showInQuickbar: false };
         s.defaultActions.show = s.defaultActions.show || { showInCombat: false, showInQuickbar: false };
       }
-      if (!s.modifiers || typeof s.modifiers !== 'object') {
-        s.modifiers = { abilities: [], derived: [], params: [] };
-      } else {
-        s.modifiers.abilities = Array.isArray(s.modifiers.abilities) ? s.modifiers.abilities : [];
-        s.modifiers.derived = Array.isArray(s.modifiers.derived) ? s.modifiers.derived : [];
-        s.modifiers.params = Array.isArray(s.modifiers.params) ? s.modifiers.params : [];
-      }
       if (s.formula === undefined) {
         s.formula = 'd20 + @str.mod + ceil(@lvl / 2)';
       }
@@ -297,20 +290,16 @@ export class SpaceHolderItem extends Item {
         c.contents = migratePersistedContainerContents(c.contents);
       }
 
-      if (!s.itemTags || typeof s.itemTags !== 'object') {
-        s.itemTags = {
+      if (!s.itemFunctions || typeof s.itemFunctions !== 'object') {
+        s.itemFunctions = {
           isArmor: false,
-          isActions: false,
-          isModifiers: false,
           isWeapon: false,
           isAmmo: false,
           isContainer: false,
         };
       } else {
-        const t = s.itemTags;
+        const t = s.itemFunctions;
         t.isArmor = !!t.isArmor;
-        t.isActions = !!t.isActions;
-        t.isModifiers = !!t.isModifiers;
         t.isAmmo = !!t.isAmmo;
         t.isContainer = !!t.isContainer;
         // Legacy melee/ranged/thrown kinds collapse into the unified weapon tag.
@@ -320,7 +309,7 @@ export class SpaceHolderItem extends Item {
         delete t.isThrown;
       }
 
-      s.weapon = migrateItemWeaponData(s.weapon, s.itemTags);
+      s.weapon = migrateItemWeaponData(s.weapon, s.itemFunctions);
     }
 
     return super.migrateData(source, migrationData);
@@ -350,7 +339,7 @@ export class SpaceHolderItem extends Item {
       changed.system,
       { inplace: false },
     ) : this.system;
-    const tags = nextSystem?.itemTags ?? {};
+    const tags = nextSystem?.itemFunctions ?? {};
     const ammo = nextSystem?.weapon?.ammo;
     const isMag = !!(tags.isAmmo && ammo?.connector?.enabled);
     if (!isMag) return true;

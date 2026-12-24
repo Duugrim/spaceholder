@@ -30,8 +30,6 @@
       "Effects": "Effects",
       "Attributes": "Attributes",
       "Coverage": "Coverage",
-      "Modifiers": "Modifiers",
-      "Tags": "Tags",
       "Settings": "Settings",
       "Ammo": "Ammo",
       "Skills": "Skills"
@@ -62,6 +60,8 @@
         "combat_melee_blade_knife": "Knives",
         "combat_melee_blade_sword": "Swords",
         "combat_melee_blade_spear": "Spears",
+        "combat_melee_blunt": "Blunt",
+        "combat_melee_blunt_mace": "Maces",
         "combat_melee_thrown": "Thrown",
         "combat_melee_thrown_dart": "Darts",
         "combat_ranged": "Ranged",
@@ -77,10 +77,12 @@
         "combat_ranged_laser_smg": "SMGs",
         "combat_ranged_laser_shotgun": "Shotguns",
         "combat_ranged_laser_rifle": "Rifles",
+        "combat_ranged_laser_sniper": "Sniper rifles",
         "combat_ranged_laser_heavy": "Heavy",
         "combat_ranged_plasma": "Plasma",
         "combat_ranged_plasma_pistol": "Pistols",
         "combat_ranged_plasma_rifle": "Rifles",
+        "combat_ranged_plasma_sniper": "Sniper rifles",
         "combat_ranged_plasma_heavy": "Heavy",
         "combat_ranged_heavy": "Heavy weapons",
         "combat_ranged_heavy_rocket": "Rocket launchers",
@@ -89,16 +91,75 @@
         "physdev_heavy": "Heavy athletics"
       }
     },
-    "ItemTags": {
-      "SectionTitle": "Feature groups",
-      "Hint": "Select groups below, then click Apply to update tabs and mechanics. Until then, changes here are not saved. Disabled groups keep their data but do not apply.",
+    "ItemFunctions": {
+      "SectionTitle": "Item functions",
+      "Hint": "What the item can do. Every function has a tab.",
       "Armor": "Armor (coverage, equip/unequip)",
-      "Actions": "Actions (custom item actions)",
-      "Modifiers": "Modifiers (character stats)",
       "Weapon": "Weapon (lines, ammo blocks, fire modes)",
       "Ammo": "Ammo",
       "Container": "Container (nested inventory)",
-      "EmptyTabPlaceholder": "This tab is empty for now."
+      "EmptyTabPlaceholder": "This tab is empty for now.",
+      "Tab": "Functions"
+    },
+    "Anatomy": {
+      "Humanoid": "Human",
+      "Quadruped": "Quadruped",
+      "Arachnid": "Arachnid"
+    },
+    "Inspect": {
+      "Title": "Look at: {name}",
+      "Held": "In hands",
+      "Worn": "Worn",
+      "Nothing": "nothing",
+      "Wounds": "Wounds",
+      "NoWounds": "none seen",
+      "Dead": "No signs of life",
+      "Dying": "Dying",
+      "Bleeding": "Bleeding",
+      "Lost": "Lost: {parts}",
+      "Disabled": "Not working: {parts}",
+      "Wounded": "Wounded: {parts}",
+      "Description": "Description"
+    },
+    "Tags": {
+      "Title": "Tags",
+      "Add": "Add a tag",
+      "Placeholder": "new tag",
+      "Remove": "Remove",
+      "Off": "Switch off",
+      "On": "Switch on",
+      "SkillBranch": "Skill branch",
+      "NoBranch": "none",
+      "Names": {
+        "weapon": "weapon",
+        "armor": "armor",
+        "ammo": "ammo",
+        "container": "container",
+        "melee": "melee",
+        "ranged": "ranged",
+        "blade": "blade",
+        "knife": "knife",
+        "sword": "sword",
+        "spear": "spear",
+        "thrown": "thrown",
+        "dart": "dart",
+        "blunt": "blunt",
+        "mace": "mace",
+        "firearms": "firearm",
+        "laser": "laser",
+        "plasma": "plasma",
+        "heavy": "heavy",
+        "pistol": "pistol",
+        "smg": "SMG",
+        "shotgun": "shotgun",
+        "rifle": "rifle",
+        "sniper": "sniper",
+        "mg": "machine gun",
+        "rocket": "rocket",
+        "attack": "attack",
+        "reload": "reload",
+        "breaksMovement": "breaks movement"
+      }
     },
     "ItemContainer": {
       "Tab": "Container",
@@ -179,7 +240,9 @@
         "CritZoneSize": "Crit zone size",
         "CritZoneSizeHint": "Percent multiplier of the critical (purple) zone, applied after the flat bonus",
         "Readying": "Readying",
-        "ReadyingHint": "AP cost to enter combat readiness; disabled = no readying needed at all"
+        "ReadyingHint": "AP cost to enter combat readiness; disabled = no readying needed at all",
+        "AimSteps": "Aiming steps",
+        "AimStepsHint": "How many times in a row one can aim; 0 — not at all"
       },
       "Line": {
         "Title": "Attack lines",
@@ -193,12 +256,13 @@
         "AimingHint": "Base AP cost of attacking with this line",
         "Trigger": "Trigger (AP)",
         "TriggerHint": "AP cost of finishing the attack cycle",
+        "HipFire": "Can be shot from the hip",
         "EnergyMult": "Energy multiplier",
         "EnergyMultHint": "Percent multiplier of projectile energy AND damage (barrel length)",
         "Spread": "Spread",
         "SpreadHint": "Degrees; rolled independently from the aiming arc deviation",
         "Recoil": "Recoil",
-        "RecoilHint": "Placeholder — recoil is not calculated yet",
+        "RecoilHint": "Every shot takes steps of aiming away: all the recoil above 2 (at STR 100)",
         "EnterCost": "Enable (AP)",
         "EnterCostHint": "AP cost to switch into this line",
         "ExitCost": "Disable (AP)",
@@ -329,7 +393,9 @@
         "EffortShare": "Effort (% STR)",
         "EffortShareHint": "Share of the attacker's STR added to damage; 0 = fixed damage (energy preview at STR 100)",
         "Speed": "Speed",
-        "SpeedHint": "Placeholder — projectile speed is not used yet",
+        "SpeedHint": "Projectile speed, m/s; 0 — hits at once (laser). The slower it is, the harder to hit a target running across",
+        "Push": "Push",
+        "PushHint": "Empty — by the damage: a blow or a blast 1/10, a bullet or a blade 1/50. A standing man loses balance from a push above 6",
         "PayloadId": "Payload ID",
         "EnergyHint": "Projectile energy: damage × (armorPen/100)² × hardness, computed before the shot"
       },
@@ -444,6 +510,7 @@
         "Blocked": {
           "unknown": "The attack cannot be performed.",
           "noAttack": "Attack not found (line/mode).",
+          "offBalance": "Recover your balance first.",
           "noLine": "Attack line not found.",
           "noAmmo": "Not enough ammunition.",
           "noAmmoFound": "No compatible ammunition found.",
@@ -538,7 +605,6 @@
       "AttackDescription": "Description",
       "AttackEnabled": "Enabled",
       "AttackIsDefault": "Default attack",
-      "ModifiersSection": "Modifiers (add / multiply vs base)",
       "ModSubFeatures": "Features",
       "ModSubProjectile": "Projectile",
       "ModSubUsage": "Usage",
@@ -691,11 +757,11 @@
       "Chemical":    { "Label": "Chemical",    "Description": "Corrosives and reagents — mostly eats armour rather than transferring damage." }
     },
     "Degradation": {
-      "Reduction":    "Reduction (R × s)",
+      "Reduction": "Reduction (R × s)",
       "Distribution": "Distribution (split by s)",
-      "Chance":       "Chance (breach roll)",
-      "Bypass":       "Bypass (any wear → ignored)",
-      "Bastion":      "Bastion (full R until destroyed)"
+      "Chance": "Chance (breach roll)",
+      "Bypass": "Bypass (any wear → ignored)",
+      "Bastion": "Bastion (full R until destroyed)"
     },
     "Placeholder": {
       "Name": "Name"
@@ -767,6 +833,9 @@
       "SpeedUnitToggle": "m/s ↔ km/h",
       "BodyHeight": "Height, m",
       "SpeciesSpeed": "Species speed, m/s",
+      "BodyMass": "Body mass, kg",
+      "Footing": "Species footing",
+      "Stability": "Stability",
       "ApPerDistanceUnit": "AP per 1 distance",
       "Dexterity": "Dexterity",
       "ActionSpeed": "Action speed",
@@ -798,6 +867,8 @@
         "TravelSpeed": "Sustained march speed.",
         "BodyHeight": "Body height from the anatomy.",
         "SpeciesSpeed": "Combat speed of the species at AGI 100.",
+        "BodyMass": "Body mass of the species, without the gear.",
+        "Stability": "How hard it is to knock down, standing and with the gear. An ordinary man has 1.",
         "Dexterity": "Dexterity: mean of AGI and COR.",
         "ActionSpeed": "Action cost bonus from coordination. Movement is not affected.",
         "Reaction": "Reaction: geometric mean of AGI and PER.",
@@ -844,6 +915,7 @@
       "DyingOrgan": "Dying: {organ} ({part}) damaged",
       "DyingBleeding": "Dying: bleeding out, ~{minutes} min",
       "OrganVital": "vital",
+      "OrganVisible": "visible",
       "OrganHp": "Organ HP",
       "Anatomy": {
         "ManageTitle": "Manage anatomy",
@@ -863,8 +935,7 @@
         "NoGear": "No equipped items.",
         "NoCoverage": "No body zones configured on this item.",
         "NoMatchingParts": "No matching body parts on this character.",
-        "TagArmor": "Armor",
-        "TagModifiers": "Modifiers"
+        "TagArmor": "Armor"
       },
       "Anatomy3d": {
         "Title": "3D preview",
@@ -911,6 +982,35 @@
       "NameTagScale": {
         "Name": "Token name tag size (%)",
         "Hint": "Size of the name tag under a token on screen; it does not depend on the zoom of the map. 100% is the standard size. Applies only to your client."
+      }
+    },
+    "Cover": {
+      "Config": {
+        "Title": "Cover",
+        "Height": "Height, m",
+        "HeightHint": "Shields everything below from shots. 0 — not a cover."
+      },
+      "Take": {
+        "Label": "Take cover",
+        "Hint": "The cover is put on the side the character looks to. What is it made of?"
+      },
+      "Hide": {
+        "Label": "Hide",
+        "Already": "The character is already hidden"
+      },
+      "Through": "Through cover",
+      "PlacedName": "Cover",
+      "AlreadyThere": "There is a cover already: {name}",
+      "Presets": {
+        "wood": "Wood, 50 mm",
+        "brick": "Brick, 120 mm",
+        "concrete": "Concrete, 200 mm",
+        "steel": "Steel, 5 mm",
+        "ground": "Ground, trench"
+      },
+      "Log": {
+        "Through": "{target} · {part}: went through the cover «{cover}»",
+        "Stopped": "{target} · {part}: stopped by the cover «{cover}»"
       }
     },
     "Walls": {
@@ -967,7 +1067,7 @@
     },
     "AnatomySpecies": {
       "Title": "Species parameters",
-      "Hint": "Height and the species' combat speed (at AGI 100) belong to the anatomy and are saved with it in a world preset."
+      "Hint": "Height, combat speed (at AGI 100), mass and footing belong to the anatomy and are saved with it in a world preset."
     },
     "AnatomyGroups": {
       "Title": "Anatomy groups",
@@ -991,6 +1091,23 @@
         "l": "Depth",
         "ht": "Height"
       }
+    },
+    "Aim": {
+      "FromHip": "From the hip",
+      "HipFire": "not from the hip",
+      "OrganDialog": "More precisely — {name}",
+      "OrganDialogHint": "The organ becomes much likelier, if the bullet gets deep enough.",
+      "WholePart": "The whole part",
+      "Take": "Aim",
+      "Wait": "Wait",
+      "Aiming": "Aiming",
+      "Waiting": "Waiting",
+      "Steps": "aiming {steps}",
+      "NoWeapon": "no weapon in hands",
+      "Blocked": "not possible now",
+      "Full": "cannot aim any better",
+      "Dialog": "Where to aim — {name}",
+      "DialogHint": "A hit there becomes much likelier. Close the window not to aim."
     },
     "AimTarget": {
       "Title": "Aim target",
@@ -1105,6 +1222,7 @@
         "AimingTypeSimple": "Simple",
         "Damage": "Damage",
         "ShowInCombat": "Show in combat",
+        "BreaksMovement": "Breaks movement",
         "ShowInQuickbar": "Show in quickbar",
         "RequiresHolding": "Requires holding",
         "ShowInCombatShort": "Combat",
@@ -1158,6 +1276,20 @@
       "AttackMacro": {
         "Name": "Attack: {item}",
         "NameMode": "Attack: {item} ({mode})"
+      },
+      "Dodge": {
+        "Label": "Dodge",
+        "Already": "The character is already dodging"
+      },
+      "LieDown": {
+        "Label": "Lie down",
+        "Already": "The character is already lying"
+      },
+      "StandUp": {
+        "Label": "Stand up"
+      },
+      "RecoverBalance": {
+        "Label": "Recover balance"
       },
       "FreeAction": {
         "Label": "Free",
@@ -1286,6 +1418,11 @@
         "Organs": "Organs hit"
       },
       "Hit": {
+        "Push": "Push",
+        "PushOutcome": {
+          "offBalance": "Off balance",
+          "fall": "Knocked down"
+        },
         "Side": "Side of the hit",
         "SideValue": "{face} · {clock} o'clock",
         "Front": "in front",
@@ -1329,7 +1466,7 @@
         "Rays": "Rays",
         "Luck": "Arc",
         "Spread": "Spread",
-        "Passes": "Flew past"
+        "Passes": "On the way"
       }
     },
     "ActionChatJournal": {
@@ -1426,9 +1563,7 @@
         "Armor": "Armor",
         "Ammo": "Ammo",
         "Container": "Containers",
-        "Other": "Other",
-        "Actions": "Actions",
-        "Modifiers": "Modifiers"
+        "Other": "Other"
       },
       "KindFilter": "Item type",
       "Search": "Search",
@@ -1542,7 +1677,6 @@
       "ArmorByPartSection": "Armor by body part",
       "Equipped": "Equipped",
       "EquipToggleTooltip": "Toggle equip",
-      "ModifiersSection": "Character modifiers",
       "ForAnatomy": "For",
       "Anatomy": "Anatomy",
       "SelectAnatomy": "Select anatomy",
@@ -1564,40 +1698,6 @@
         "Empty": "No layers defined."
       }
     },
-    "Modifiers": {
-      "Abilities": "Core abilities",
-      "Derived": "Derived stats",
-      "Params": "Character parameters",
-      "ParamTargets": {
-        "Gravity": "Gravity acting on the character (1 = Earth)",
-        "AwarenessMult": "Passive awareness share of PER",
-        "WillMult": "Will multiplier on INT",
-        "TurnStarts": "Turn starts per round"
-      },
-      "Empty": "No modifiers configured",
-      "Target": "Target",
-      "Value": "Value",
-      "Mode": "Mode",
-      "ModeAdd": "Add",
-      "AbilitiesShort": {
-        "End": "END",
-        "Str": "STR",
-        "Agi": "AGI",
-        "Cor": "COR",
-        "Per": "PER",
-        "Int": "INT",
-        "Luc": "LUC"
-      },
-      "AbilitiesLong": {
-        "End": "Endurance",
-        "Str": "Strength",
-        "Agi": "Agility",
-        "Cor": "Coordination",
-        "Per": "Perception",
-        "Int": "Intellect",
-        "Luc": "Luck"
-      }
-    },
     "Effect": {
       "Source": "Source",
       "Toggle": "Toggle Effect",
@@ -1607,6 +1707,10 @@
       "Statuses": {
         "combatReady": "Combat Ready",
         "moving": "Moving",
+        "dodging": "Dodging",
+        "aiming": "Aiming",
+        "offBalance": "Off balance",
+        "prone": "Prone",
         "cover": "In Cover",
         "hidden": "Hidden Behind Cover"
       },
@@ -1950,6 +2054,7 @@
         "ResistanceStates": {
           "combatReady": "combat ready",
           "moving": "moving",
+          "dodging": "dodging",
           "cover": "in cover",
           "hidden": "hidden behind cover"
         },

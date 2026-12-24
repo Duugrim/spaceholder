@@ -442,7 +442,7 @@ async function _migrateEmbeddedContainerSubtreeToActor(fromActor, toActor, oldHo
     contents: [...normalizeItemContainerFields(oldHostItem.system).container.contents],
   });
   for (const d of descendants) {
-    if (!d.system?.itemTags?.isContainer) continue;
+    if (!d.system?.itemFunctions?.isContainer) continue;
     snapshots.push({
       oldId: d.id,
       contents: [...normalizeItemContainerFields(d.system).container.contents],
@@ -460,7 +460,7 @@ async function _migrateEmbeddedContainerSubtreeToActor(fromActor, toActor, oldHo
     delete obj._id;
     obj.system = obj.system ?? {};
     obj.system.containerHostId = newParentId;
-    if (obj.system.itemTags?.isContainer) {
+    if (obj.system.itemFunctions?.isContainer) {
       obj.system.container = { contents: [] };
     }
     const normalized = _normalizeItemDataForPile(obj, qty);
@@ -513,7 +513,7 @@ async function _transferEmbeddedItemToPileActor(fromItem, toActor, transferQty) 
 
   const next = sourceQty - qty;
   const descendants =
-    fromItem.type === 'item' && fromItem.system?.itemTags?.isContainer
+    fromItem.type === 'item' && fromItem.system?.itemFunctions?.isContainer
       ? orderedContainerDescendants(fromActor, fromItem.id)
       : [];
   const isFullHostTransfer = next <= 0 && descendants.length > 0;
@@ -558,7 +558,7 @@ async function _consumeSourceItem(dropData, quantity) {
   const dropQty = Math.max(1, _safeNumber(quantity, 1));
   const next = current - dropQty;
   if (next <= 0) {
-    if (source.type === 'item' && source.system?.itemTags?.isContainer) {
+    if (source.type === 'item' && source.system?.itemFunctions?.isContainer) {
       await releaseDirectContainerChildrenToRoot(source.parent, source.id);
     }
     await source.delete();
@@ -829,7 +829,7 @@ async function _splitItemAsGm(payload = {}, { requesterUserId } = {}) {
   if (sourceQty < 2) throw new Error('item cannot be split');
   if (
     fromItem.type === 'item' &&
-    fromItem.system?.itemTags?.isContainer &&
+    fromItem.system?.itemFunctions?.isContainer &&
     getActorItemIdsInContainer(fromActor, fromItem.id).size > 0
   ) {
     throw new Error('cannot split a non-empty container');

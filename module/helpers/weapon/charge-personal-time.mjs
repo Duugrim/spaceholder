@@ -43,8 +43,8 @@ function _applyTick(charge, seconds) {
 }
 
 function _tickItemCharge(item, seconds) {
-  if (!item || item.type !== 'item' || !item.system?.itemTags?.isAmmo) return null;
-  const weapon = normalizeWeaponV3(item.system?.weapon, item.system?.itemTags ?? {});
+  if (!item || item.type !== 'item' || !item.system?.itemFunctions?.isAmmo) return null;
+  const weapon = normalizeWeaponV3(item.system?.weapon, item.system?.itemFunctions ?? {});
   const charge = weapon.ammo?.charge;
   if (!_applyTick(charge, seconds)) return null;
   return {
@@ -65,7 +65,7 @@ export async function onPersonalTimeAdvancedChargeTick(actor, payload) {
 
   const updates = [];
   for (const item of actor.items ?? []) {
-    if (!item.system?.itemTags?.isAmmo) continue;
+    if (!item.system?.itemFunctions?.isAmmo) continue;
     const u = _tickItemCharge(item, seconds);
     if (u) updates.push(u);
   }

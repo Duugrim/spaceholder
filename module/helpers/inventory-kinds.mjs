@@ -1,6 +1,6 @@
 /**
  * What an inventory item is, for lists that show many items at once (the inventory tab of the character
- * sheet, the quick HUD inventory): the item's kinds by its function tags, the glyph composed from them (shown
+ * sheet, the quick HUD inventory): the item's kinds by its functions, the glyph composed from them (shown
  * instead of the item picture — a small picture says little, the preview shows the big one), and the
  * kind / name filter over a tree of rows.
  *
@@ -16,9 +16,6 @@ export const ALL_KINDS = 'all';
  */
 export const INVENTORY_KINDS = Object.freeze(['weapon', 'armor', 'ammo', 'container', 'other']);
 
-/** Function tags that add a badge to the glyph but are not filter kinds. */
-export const GLYPH_FUNCTIONS = Object.freeze(['actions', 'modifiers']);
-
 /** Icons of kinds and functions (the same as the item sheet tabs, a gun for weapons). */
 export const KIND_ICONS = Object.freeze({
   [ALL_KINDS]: 'fa-solid fa-layer-group',
@@ -27,8 +24,6 @@ export const KIND_ICONS = Object.freeze({
   ammo: 'fa-solid fa-bullseye',
   container: 'fa-solid fa-box-open',
   other: 'fa-solid fa-cube',
-  actions: 'fa-solid fa-bolt',
-  modifiers: 'fa-solid fa-dumbbell',
 });
 
 /** i18n keys of kinds and functions. */
@@ -39,8 +34,6 @@ export const KIND_LABEL_KEYS = Object.freeze({
   ammo: 'SPACEHOLDER.Inventory.Kinds.Ammo',
   container: 'SPACEHOLDER.Inventory.Kinds.Container',
   other: 'SPACEHOLDER.Inventory.Kinds.Other',
-  actions: 'SPACEHOLDER.Inventory.Kinds.Actions',
-  modifiers: 'SPACEHOLDER.Inventory.Kinds.Modifiers',
 });
 
 /** Badges of a glyph beyond its main icon. */
@@ -83,12 +76,12 @@ export function setInventoryDensity(density) {
 
 /** @returns {Record<string, unknown>} */
 function tagsOf(itemLike) {
-  const tags = itemLike?.system?.itemTags;
+  const tags = itemLike?.system?.itemFunctions;
   return tags && typeof tags === 'object' ? tags : {};
 }
 
 /**
- * @param {{ system?: { itemTags?: object } }|null|undefined} itemLike Item document or nested-storage snapshot
+ * @param {{ system?: { itemFunctions?: object } }|null|undefined} itemLike Item document or nested-storage snapshot
  * @returns {string[]} kinds of the item in `INVENTORY_KINDS` order; `['other']` when it has none
  */
 export function itemKinds(itemLike) {
@@ -102,21 +95,17 @@ export function itemKinds(itemLike) {
 }
 
 /**
- * Everything the item does: its kinds (without `other`), then the function tags.
- * @param {{ system?: { itemTags?: object } }|null|undefined} itemLike
+ * Everything the item does: its kinds without `other`.
+ * @param {{ system?: { itemFunctions?: object } }|null|undefined} itemLike
  * @returns {string[]}
  */
 export function itemFunctions(itemLike) {
-  const t = tagsOf(itemLike);
-  const functions = itemKinds(itemLike).filter((k) => k !== 'other');
-  if (t.isActions) functions.push('actions');
-  if (t.isModifiers) functions.push('modifiers');
-  return functions;
+  return itemKinds(itemLike).filter((k) => k !== 'other');
 }
 
 /**
  * The glyph of an item: the icon of its first function (a plain item gets a cube) and badges of the next ones.
- * @param {{ system?: { itemTags?: object } }|null|undefined} itemLike
+ * @param {{ system?: { itemFunctions?: object } }|null|undefined} itemLike
  * @param {(key: string) => string} [t] localize; the title stays empty without it
  * @returns {{ kind: string, icon: string, badges: Array<{ id: string, icon: string }>, title: string }}
  */

@@ -21,6 +21,8 @@
  * @property {string} source - "actor" | "item" | "system"
  * @property {string} [sourceItemName] - Owning item name when source === "item" (preview/UI)
  * @property {string} label - Localized label
+ * @property {Item} [item] - the item the action is made with: the action has its tags
+ * @property {string[]} [tags] - own tags of the action (`action-tags.mjs`); by default it stops a run
  * @property {string} [icon] - FontAwesome class, e.g. "fa-solid fa-person-walking"
  * @property {number} [apCost] - Action Points cost, evaluated at runtime if needed
  * @property {string} [description] - Optional detail text for compact chat log
@@ -35,6 +37,9 @@
  * @property {boolean} [skipPostCombatLog] - if true, `executeActorAction` skips AP log + combat journal after `run` (run handles it)
  * @property {boolean} [basic] - a simple action every item has (take off, drop…): listed only when favorited
  * @property {boolean} [uiOnly] - UI toggle, not a game action: `executeActorAction` runs it without AP, turn start or logging
+ * @property {(ctx: ActionContext)=>Promise<unknown>} [prepare] - asks what `run` needs before anything is paid; `null` calls the
+ *   action off, anything else gets to `run` as `ctx.prepared`
+ * @property {string} [grantsStatus] - id of the status `run` hangs on the actor (the action does not end its own status)
  * @property {number} [previewApCost] - AP shown in menus when `run` spends AP itself (descriptor `apCost` stays 0)
  */
  
@@ -76,8 +81,12 @@ function _normalizeAimingType(v) {
   return raw === "standard" ? "standard" : "simple";
 }
  
+import { aimPlan, prepareAim, takeAim } from '../aim-action.mjs';
+import { takeCover } from '../cover-tiles.mjs';
 import { ensureCharacterApSynced, getStoredActionPoints, spendAp } from './transaction-ledger.mjs';
-import { activeCombat, beginCombatAction, logCombatAction } from './combat-action-log.mjs';
+import { activeCombat, beginCombatAction, combatantForActor, logCombatAction } from './combat-action-log.mjs';
+import { STATUS_IDS, activeBlockers } from '../status-effects.mjs';
+import { hangStatus } from '../status-lifecycle.mjs';
 import { ABILITY_NORM, applyActionSpeedToCost } from '../derived-stats.mjs';
 import { getWeaponLineMode, listWeaponAttacks, resolveActiveWeaponAttack, AMMO_BLOCK_TYPES } from '../weapon/weapon-model.mjs';
 import {
@@ -112,6 +121,7 @@ import {
   getOrderedDirectChildItemIds,
   removeActorItemFromContainer,
 } from '../item-container.mjs';
+import { ACTION_TAGS, DEFAULT_ACTION_TAGS, LOAD_ONE_BY_ONE_TAGS, reloadTags } from '../action-tags.mjs';
 import { switchWeaponMode, previewModeSwitchAp } from '../weapon/attack-chain.mjs';
 import { findNearestPileDropPointWithinCells } from '../item-piles-sh/held-drop-resolve.mjs';
 import { lootErrorText } from '../item-piles-sh/loot-partner.mjs';
@@ -157,6 +167,9 @@ export function resolveActionToken(ctx, actor) {
 
 const SYSTEM_FREE_ACTION_ID = 'system.freeAction';
 const SYSTEM_FREE_ACTION_ICON = 'fa-solid fa-pen-to-square';
+const DODGE_ACTION_ID = 'system.dodge';
+export const AIM_ACTION_ID = 'system.aim';
+const DODGE_ACTION_ICON = 'fa-solid fa-person-falling';
 const ITEM_STANDARD_GROUP_KEY = 'SPACEHOLDER.ActionsSystem.ItemMenu.StandardGroup';
 const FAVORITE_ACTION_IDS_FLAG = 'favoriteActionIds';
 
@@ -436,6 +449,94 @@ function _buildSystemFreeAction(ctx) {
   };
 }
 
+/**
+ * An action that hangs a status of the system on the actor, for the combat only, or takes it off (offered while it
+ * is on, in the combat or not).
+ * @param {ActionContext} ctx
+ * @param {{ id: string, statusId: string, icon: string, labels: string, cost: string, takesOff?: boolean }} options
+ *   `labels`: lang key with `Label` and, for one that hangs, `Already`; `cost`: key of `CONFIG.SPACEHOLDER.actorActionAp`
+ * @returns {ActionDescriptor}
+ */
+function _buildStatusAction(ctx, { id, statusId, icon, labels, cost, takesOff = false }) {
+  const statuses = ctx.actor?.statuses ?? new Set();
+  const statusName = (key) => _t(CONFIG.statusEffects[key]?.name ?? key);
+  const blockers = takesOff ? [] : activeBlockers(statusId, statuses, CONFIG.statusEffects);
+  return {
+    id,
+    source: 'system',
+    label: _t(`${labels}.Label`),
+    icon,
+    apCost: Math.max(0, Math.floor(_num(CONFIG.SPACEHOLDER?.actorActionAp?.[cost], 0))),
+    ...(!takesOff && { grantsStatus: statusId }),
+    visible: (visibleCtx) => (takesOff
+      ? statuses.has(statusId)
+      : !!visibleCtx.inCombat && !!combatantForActor(visibleCtx.actor, visibleCtx.tokenDoc)),
+    enabled: () => statuses.has(statusId) === takesOff && blockers.length === 0,
+    disabledReason: () => (blockers.length
+      ? _t('SPACEHOLDER.Effect.Blocked', { status: statusName(statusId), blockers: blockers.map(statusName).join(', ') })
+      : _t(`${labels}.Already`)),
+    run: async (runCtx) => {
+      if (takesOff) await runCtx.actor.toggleStatusEffect(statusId, { active: false });
+      else await hangStatus(runCtx.actor, statusId);
+      return true;
+    },
+  };
+}
+
+/**
+ * «Dodge», «Hide» (keep down behind the cover), «Lie down» or «Stand up», «Recover balance».
+ * @param {ActionContext} ctx
+ * @returns {ActionDescriptor[]}
+ */
+const _buildStatusActions = (ctx) => [
+  { id: DODGE_ACTION_ID, statusId: STATUS_IDS.DODGING, icon: DODGE_ACTION_ICON, labels: 'SPACEHOLDER.ActionsSystem.Dodge', cost: 'dodge' },
+  { id: 'system.hide', statusId: STATUS_IDS.HIDDEN, icon: 'fa-solid fa-person-praying', labels: 'SPACEHOLDER.Cover.Hide', cost: 'hide' },
+  ctx.actor?.statuses?.has(STATUS_IDS.PRONE)
+    ? { id: 'system.standUp', statusId: STATUS_IDS.PRONE, icon: 'fa-solid fa-person', labels: 'SPACEHOLDER.ActionsSystem.StandUp', cost: 'standUp', takesOff: true }
+    : { id: 'system.lieDown', statusId: STATUS_IDS.PRONE, icon: 'fa-solid fa-person-arrow-down-to-line', labels: 'SPACEHOLDER.ActionsSystem.LieDown', cost: 'lieDown' },
+  { id: 'system.recoverBalance', statusId: STATUS_IDS.OFF_BALANCE, icon: 'fa-solid fa-scale-balanced', labels: 'SPACEHOLDER.ActionsSystem.RecoverBalance', cost: 'recoverBalance', takesOff: true },
+].map((options) => _buildStatusAction(ctx, options));
+
+/**
+ * «Take cover»: marks the map, so it costs nothing and ends nothing (`uiOnly`).
+ * @param {ActionContext} ctx
+ * @returns {ActionDescriptor}
+ */
+function _buildTakeCoverAction(ctx) {
+  return {
+    id: 'system.takeCover',
+    source: 'system',
+    label: _t('SPACEHOLDER.Cover.Take.Label'),
+    icon: 'fa-solid fa-shield-halved',
+    apCost: 0,
+    uiOnly: true,
+    visible: (visibleCtx) => !!visibleCtx.inCombat && !!visibleCtx.tokenDoc,
+    run: (runCtx) => takeCover(runCtx.tokenDoc ?? ctx.tokenDoc),
+  };
+}
+
+/**
+ * «Aim» at the only target of the user, or «Wait» for one: a step of aiming.
+ * @param {ActionContext} ctx
+ * @returns {ActionDescriptor}
+ */
+function _buildAimAction(ctx) {
+  const plan = aimPlan(ctx.actor);
+  return {
+    id: AIM_ACTION_ID,
+    source: 'system',
+    label: plan.label,
+    icon: 'fa-solid fa-crosshairs',
+    apCost: Math.max(0, Math.floor(_num(CONFIG.SPACEHOLDER?.actorActionAp?.aim, 0))),
+    grantsStatus: STATUS_IDS.AIMING,
+    visible: () => !!plan.weapon,
+    enabled: () => !plan.reason,
+    disabledReason: () => plan.reason,
+    prepare: (runCtx) => prepareAim(runCtx.actor),
+    run: (runCtx) => takeAim(runCtx.actor, runCtx.prepared),
+  };
+}
+
 function _coordinationValue(actor) {
   return _num(actor?.system?.abilities?.cor?.value, ABILITY_NORM);
 }
@@ -526,6 +627,7 @@ function _normalizeCustomActions(raw) {
         requiresHolding: !!a.requiresHolding,
         showInCombat: a.showInCombat !== undefined ? !!a.showInCombat : true,
         showInQuickbar: a.showInQuickbar !== undefined ? !!a.showInQuickbar : true,
+        breaksMovement: a.breaksMovement !== false,
       };
     })
     .filter(Boolean);
@@ -545,7 +647,7 @@ function _collectWearableToggleActions(actor, ctx) {
   const items = actor?.items ? Array.from(actor.items) : [];
   for (const item of items) {
     if (!item || item.type !== 'item') continue;
-    const isArmor = !!item.system?.itemTags?.isArmor;
+    const isArmor = !!item.system?.itemFunctions?.isArmor;
     const equipped = !!item.system?.equipped;
     const held = !!item.system?.held;
     const defaults = item.system?.defaultActions ?? {};
@@ -558,6 +660,8 @@ function _collectWearableToggleActions(actor, ctx) {
     const pushCommonItemActions = () => {
       actions.push({
         id: `item.${item.uuid}.drop`,
+        item,
+        tags: [],
         source: 'item',
         sourceItemName: item.name,
         label: _t('SPACEHOLDER.ActionsSystem.Wearable.Drop', { item: item.name }),
@@ -574,6 +678,8 @@ function _collectWearableToggleActions(actor, ctx) {
       });
       actions.push({
         id: `item.${item.uuid}.show`,
+        item,
+        tags: [],
         source: 'item',
         sourceItemName: item.name,
         label: _t('SPACEHOLDER.ActionsSystem.Wearable.Show', { item: item.name }),
@@ -592,6 +698,7 @@ function _collectWearableToggleActions(actor, ctx) {
     if (equipped && isArmor) {
       actions.push({
         id: `item.${item.uuid}.unequip`,
+        item,
         source: 'item',
         sourceItemName: item.name,
         label: _t('SPACEHOLDER.ActionsSystem.Wearable.Unequip', { item: item.name }),
@@ -616,6 +723,7 @@ function _collectWearableToggleActions(actor, ctx) {
       if (isArmor) {
         actions.push({
           id: `item.${item.uuid}.equip`,
+          item,
           source: 'item',
           sourceItemName: item.name,
           label: _t('SPACEHOLDER.ActionsSystem.Wearable.Equip', { item: item.name }),
@@ -635,6 +743,8 @@ function _collectWearableToggleActions(actor, ctx) {
       }
       actions.push({
         id: `item.${item.uuid}.stow`,
+        item,
+        tags: [],
         source: 'item',
         sourceItemName: item.name,
         label: _t('SPACEHOLDER.ActionsSystem.Wearable.Stow', { item: item.name }),
@@ -657,6 +767,8 @@ function _collectWearableToggleActions(actor, ctx) {
 
     actions.push({
       id: `item.${item.uuid}.hold`,
+      item,
+      tags: [],
       source: 'item',
       sourceItemName: item.name,
       label: _t('SPACEHOLDER.ActionsSystem.Wearable.Hold', { item: item.name }),
@@ -693,6 +805,7 @@ function _collectCustomActions(actor, ctx) {
   for (const a of actorActions) {
     out.push({
       id: `actor.custom.${a.id}`,
+      tags: a.breaksMovement ? DEFAULT_ACTION_TAGS : [],
       source: 'actor',
       label: a.name,
       icon: 'fa-solid fa-bolt',
@@ -724,11 +837,12 @@ function _collectCustomActions(actor, ctx) {
  
   const items = actor?.items ? Array.from(actor.items) : [];
   for (const item of items) {
-    if (item?.type === 'item' && !item.system?.itemTags?.isActions) continue;
     const itemActions = _normalizeCustomActions(item?.system?.actions);
     for (const a of itemActions) {
       out.push({
         id: `item.${item.uuid}.custom.${a.id}`,
+        item,
+        tags: a.breaksMovement ? DEFAULT_ACTION_TAGS : [],
         source: 'item',
         sourceItemName: item.name,
         label: `${item.name}: ${a.name}`,
@@ -1112,7 +1226,7 @@ function _groupWeaponInteractActions(actions) {
 }
 
 function _weaponLineCount(item) {
-  if (!item?.system?.itemTags?.isWeapon) return 0;
+  if (!item?.system?.itemFunctions?.isWeapon) return 0;
   return (getWeaponData(item).lines ?? []).length;
 }
 
@@ -1414,7 +1528,7 @@ async function _showWeaponInteractMenu(actor, weaponItem, interactActions, ctx) 
 }
 
 function _collectAmmoChargeIntoActions(actor, item, ctx) {
-  if (!item?.system?.itemTags?.isAmmo) return [];
+  if (!item?.system?.itemFunctions?.isAmmo) return [];
   const weaponTargets = findCompatibleWeaponLoadTargets(actor, item).map((t) => ({
     ...t,
     targetKind: 'weapon',
@@ -1429,6 +1543,8 @@ function _collectAmmoChargeIntoActions(actor, item, ctx) {
   const isMag = !!item.system?.weapon?.ammo?.connector?.enabled;
   return [{
     id: `item.${item.uuid}.chargeInto`,
+    item,
+    tags: isMag ? [ACTION_TAGS.RELOAD] : LOAD_ONE_BY_ONE_TAGS,
     source: 'item',
     sourceItemName: item.name,
     label: _t('SPACEHOLDER.WeaponV3.Interact.ChargeInto'),
@@ -1453,8 +1569,8 @@ function _collectAmmoChargeIntoActions(actor, item, ctx) {
       if (target.targetKind === 'magazine' && target.magazineItem) {
         const free = Math.max(1, Number(target.free) || 1);
         const qty = Math.min(free, Math.max(1, Number(item.system?.quantity) || 1));
-        if (!target.magazineItem.system?.itemTags?.isContainer) {
-          await target.magazineItem.update({ 'system.itemTags.isContainer': true }, { render: false });
+        if (!target.magazineItem.system?.itemFunctions?.isContainer) {
+          await target.magazineItem.update({ 'system.itemFunctions.isContainer': true }, { render: false });
         }
         const moved = await moveQtyIntoMagazineContainer(actor, target.magazineItem, item, qty);
         if (!moved?.ok) {
@@ -1560,7 +1676,7 @@ function _collectItemInteractActions(actor, item, ctx) {
   interactActions.push(..._collectMagazineUnloadActions(actor, item, ctx));
   interactActions.push(..._buildAttachedItemDetachAction(actor, item, ctx));
 
-  if (item?.system?.itemTags?.isWeapon) {
+  if (item?.system?.itemFunctions?.isWeapon) {
     interactActions.push(..._buildWeaponModeActions(actor, item));
     interactActions.push(..._collectWeaponAmmoActions(actor, item));
   }
@@ -1603,7 +1719,7 @@ function _collectWeaponAmmoActions(actor, item) {
  * @returns {ActionDescriptor[]}
  */
 export function collectWeaponQuickActions(actor, item, ctx) {
-  if (!actor || !item?.system?.itemTags?.isWeapon) return [];
+  if (!actor || !item?.system?.itemFunctions?.isWeapon) return [];
   const activeLineId = resolveActiveWeaponAttack(getWeaponData(item)).lineId;
   return _collectWeaponAmmoActions(actor, item).filter((a) => {
     if (!a.hudQuick || a.submenuKind) return false;
@@ -1647,13 +1763,15 @@ export async function openWeaponInteractMenu(actor, item, partialCtx = {}) {
  * @returns {ActionDescriptor[]}
  */
 function _collectMagazineUnloadActions(actor, item, ctx) {
-  if (!item?.system?.itemTags?.isAmmo) return [];
+  if (!item?.system?.itemFunctions?.isAmmo) return [];
   if (!item.system?.weapon?.ammo?.connector?.enabled) return [];
   const childIds = getOrderedDirectChildItemIds(actor, item.id);
   if (!childIds.length) return [];
   const ammoGroup = _t('SPACEHOLDER.WeaponV3.Interact.AmmoGroup');
   return [{
     id: `item.${item.uuid}.unloadRounds`,
+    item,
+    tags: [],
     source: 'item',
     sourceItemName: item.name,
     label: _t('SPACEHOLDER.WeaponV3.Interact.UnloadRounds'),
@@ -1781,7 +1899,7 @@ function _collectWeaponDetachCandidates(actor, item) {
       for (const it of actor?.items ?? []) {
         if (String(it.system?.containerHostId ?? '') !== item.id) continue;
         if (seen.has(it.id)) continue;
-        if (!it.system?.itemTags?.isAmmo) continue;
+        if (!it.system?.itemFunctions?.isAmmo) continue;
         seen.add(it.id);
         next.push({
           item: it,
@@ -1843,7 +1961,7 @@ async function _runWeaponDetach(actor, weaponItem, candidate) {
  */
 function _buildWeaponDetachSubmenu(actor, item) {
   const out = [];
-  if (!item?.system?.itemTags?.isWeapon) return out;
+  if (!item?.system?.itemFunctions?.isWeapon) return out;
 
   const collect = () => _collectWeaponDetachCandidates(actor, item);
   const submenuItems = collect();
@@ -1851,6 +1969,8 @@ function _buildWeaponDetachSubmenu(actor, item) {
   const ammoGroup = _t('SPACEHOLDER.WeaponV3.Interact.AmmoGroup');
   out.push({
     id: `item.${item.uuid}.detachMenu`,
+    item,
+    tags: [],
     source: 'item',
     sourceItemName: item.name,
     label: _t('SPACEHOLDER.WeaponV3.Interact.DetachMenu'),
@@ -1882,11 +2002,13 @@ function _buildWeaponDetachSubmenu(actor, item) {
 function _buildAttachedItemDetachAction(actor, item, ctx) {
   const hostId = String(item?.system?.containerHostId ?? '').trim();
   const weapon = hostId ? actor?.items?.get?.(hostId) : null;
-  if (!weapon?.system?.itemTags?.isWeapon) return [];
+  if (!weapon?.system?.itemFunctions?.isWeapon) return [];
   const findCandidate = () => _collectWeaponDetachCandidates(actor, weapon).find((c) => c.item?.id === item.id) ?? null;
   if (!findCandidate()) return [];
   return [{
     id: `item.${item.uuid}.detachFromWeapon`,
+    item,
+    tags: [],
     source: 'item',
     sourceItemName: item.name,
     label: _t('SPACEHOLDER.WeaponV3.Interact.DetachItem', { item: item.name }),
@@ -1912,7 +2034,7 @@ function _buildAttachedItemDetachAction(actor, item, ctx) {
  */
 function _buildWeaponBoltActions(actor, item) {
   const out = [];
-  if (!item?.system?.itemTags?.isWeapon) return out;
+  if (!item?.system?.itemFunctions?.isWeapon) return out;
 
   const collect = () => {
     const w = getWeaponData(item);
@@ -1944,6 +2066,8 @@ function _buildWeaponBoltActions(actor, item) {
     const only = targets[0];
     out.push({
       id: `item.${item.uuid}.weaponBolt`,
+      item,
+      tags: [],
       source: 'item',
       sourceItemName: item.name,
       label: _t('SPACEHOLDER.WeaponV3.BlockActions.Bolt'),
@@ -1981,6 +2105,8 @@ function _buildWeaponBoltActions(actor, item) {
 
   out.push({
     id: `item.${item.uuid}.weaponBoltMenu`,
+    item,
+    tags: [],
     source: 'item',
     sourceItemName: item.name,
     label: _t('SPACEHOLDER.WeaponV3.Interact.BoltMenu'),
@@ -2022,7 +2148,7 @@ function _buildWeaponBoltActions(actor, item) {
  */
 function _buildWeaponEmptyAction(actor, item) {
   const out = [];
-  if (!item?.system?.itemTags?.isWeapon) return out;
+  if (!item?.system?.itemFunctions?.isWeapon) return out;
 
   const listEmptyable = () => {
     const w = getWeaponData(item);
@@ -2049,6 +2175,8 @@ function _buildWeaponEmptyAction(actor, item) {
 
   out.push({
     id: `item.${item.uuid}.weaponEmpty`,
+    item,
+    tags: [],
     source: 'item',
     sourceItemName: item.name,
     label: _t('SPACEHOLDER.WeaponV3.BlockActions.Empty'),
@@ -2103,6 +2231,8 @@ function _buildWeaponBlockActions(actor, item, line, block, opts = {}) {
     const actionLabel = labelData ? _t(labelKey, labelData) : _t(labelKey);
     out.push({
       id,
+      item,
+      tags: apKey === 'reload' ? reloadTags(block) : LOAD_ONE_BY_ONE_TAGS,
       source: 'item',
       sourceItemName: item.name,
       label: `${prefix}: ${actionLabel}`,
@@ -2193,6 +2323,8 @@ function _buildWeaponBlockActions(actor, item, line, block, opts = {}) {
       const apCost = block.apActions?.reload?.enabled ? Math.max(0, block.apActions.reload.value) : 0;
       out.push({
         id: `item.${item.uuid}.weaponBlock.${line.id}.${block.id}.charge`,
+        item,
+        tags: [ACTION_TAGS.RELOAD],
         source: 'item',
         sourceItemName: item.name,
         label: `${prefix}: ${_t('SPACEHOLDER.WeaponV3.Interact.Charge')}`,
@@ -2230,6 +2362,8 @@ function _buildWeaponBlockActions(actor, item, line, block, opts = {}) {
         : (block.apActions?.reload?.enabled ? Math.max(0, block.apActions.reload.value) : 0);
       out.push({
         id: `item.${item.uuid}.weaponBlock.${line.id}.${block.id}.charge`,
+        item,
+        tags: reloadTags(block),
         source: 'item',
         sourceItemName: item.name,
         label: `${prefix}: ${_t('SPACEHOLDER.WeaponV3.Interact.Charge')}`,
@@ -2314,7 +2448,7 @@ export function collectActorActions(actor, partialCtx = {}) {
   list = list.concat(_collectWearableToggleActions(actor, ctx));
   list = list.concat(_collectCustomActions(actor, ctx));
   if (actor?.type === 'character') {
-    list.push(_buildSystemFreeAction(ctx));
+    list.push(_buildSystemFreeAction(ctx), ..._buildStatusActions(ctx), _buildTakeCoverAction(ctx), _buildAimAction(ctx));
   }
 
   // ensure stable deterministic ordering (grouping later by UI)
@@ -2348,6 +2482,11 @@ export async function executeActorAction(actor, action, partialCtx = {}) {
     return (await action.run(ctx)) !== false;
   }
  
+  if (action.prepare) {
+    ctx.prepared = await action.prepare(ctx);
+    if (ctx.prepared === null) return false;
+  }
+
   const baseCost = Math.floor(_num(action.apCost, 0));
   const cost = getEffectiveActionCost(actor, baseCost);
   await ensureCharacterApSynced(actor);
@@ -2390,6 +2529,9 @@ export async function executeActorAction(actor, action, partialCtx = {}) {
     cost,
     transactionId,
     combatantHint: combatant,
+    item: action.item ?? null,
+    tags: action.tags,
+    grantsStatus: action.grantsStatus ?? '',
   });
 
   return true;
@@ -2413,7 +2555,7 @@ export function findActorAction(actor, actionId, partialCtx = {}) {
   if (general) return general;
 
   const item = Array.from(actor.items ?? []).find((i) => id.startsWith(`item.${i.uuid}.`));
-  if (!item?.system?.itemTags?.isWeapon) return null;
+  if (!item?.system?.itemFunctions?.isWeapon) return null;
   return collectWeaponQuickActions(actor, item, context).find((a) => String(a?.id ?? '') === id) ?? null;
 }
 

@@ -15,6 +15,7 @@ import {
   groupSlotRefs,
   isPartAlive,
   isVitalInner,
+  isVisibleInner,
   partTissue,
   partStructure,
   sanitizeInners,
@@ -175,6 +176,8 @@ for (const id of ['humanoid', 'quadruped', 'arachnid']) {
 }
 {
   const humanoid = JSON.parse(readFileSync(new URL('../../data/anatomy/humanoid.json', import.meta.url), 'utf8'));
+  const seen = Object.values(humanoid.bodyParts).flatMap((p) => p.inners ?? []).filter(isVisibleInner).map((o) => o.id).sort();
+  assert('humanoid: only the eyes and the ears are seen from outside', seen.join() === 'ears,eyes', seen.join());
   const vital = Object.values(humanoid.bodyParts).flatMap((p) => p.inners ?? []).filter(isVitalInner).map((o) => o.id).sort();
   assert('preset humanoid: the brain and the heart are vital, nothing else', vital.join() === 'brain,heart', vital);
 }

@@ -67,6 +67,7 @@ import {
   setInventoryDensity,
   syncKindFilterStrip,
 } from '../helpers/inventory-kinds.mjs';
+import { bindTagRow, tagRowContext } from '../helpers/tag-row.mjs';
 
 /**
  * Build a short human-readable summary of armor layers for a coverage
@@ -221,7 +222,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       item?.type === 'item' &&
       !item.isEmbedded &&
       item.parent?.documentName !== 'Actor' &&
-      !!item.system?.itemTags?.isContainer;
+      !!item.system?.itemFunctions?.isContainer;
     if (worldOrPackContainer) {
       const norm = normalizeItemContainerFields(item.system);
       if (norm.container.contents.length > 0) {
@@ -286,6 +287,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       }
       if (!factionBarColor) factionBarColor = this._getFactionColorCss(context.system) || '';
       context.factionColor = factionBarColor || null;
+      context.tagRow = tagRowContext(this.actor, { editable: this.isEditable });
       context.characterHeaderAccent = this._resolveCharacterHeaderAccentHex(factionBarColor, this.actor);
       context.characterDispositionLabel = game.i18n.localize(this._characterDispositionLabelKey(this.actor));
       context.characterDispositionIconClass = this._characterDispositionIconClass(this.actor);
@@ -925,9 +927,8 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     const rows = [];
 
     for (const item of wearables) {
-      const tags = item.system?.itemTags || {};
+      const tags = item.system?.itemFunctions || {};
       const isArmor = !!tags.isArmor;
-      const isModifiers = !!tags.isModifiers;
 
       const coveredParts = Array.isArray(item.system?.coveredParts) ? item.system.coveredParts : [];
       const bySlotRef = new Map();
@@ -960,7 +961,6 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         name: item.name,
         img: item.img || Item.DEFAULT_ICON,
         isArmor,
-        isModifiers,
         coverageLines,
         showNoCoverageHint: isArmor && coveredParts.length === 0,
         showNoMatchingPartsHint: isArmor && coveredParts.length > 0 && matchedCoverageCount === 0
@@ -1048,7 +1048,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
    * @returns {string[]}
    */
   _listWeaponHostedChildIds(weaponItem) {
-    const tags = weaponItem?.system?.itemTags ?? {};
+    const tags = weaponItem?.system?.itemFunctions ?? {};
     if (!(tags.isWeapon || tags.isMelee || tags.isRanged || tags.isThrown)) return [];
     const actor = this.actor;
     if (!actor) return [];
@@ -1137,7 +1137,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     if (!row) return empty;
 
     const system = row.system ?? {};
-    const tags = system.itemTags ?? {};
+    const tags = system.itemFunctions ?? {};
     const gauges = [];
     const horizontalGroups = [];
     const L = (key) => game.i18n?.localize?.(key) ?? key;
@@ -1249,11 +1249,11 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
    * Soft background + border for inventory cards from highlight tags
    * (weapon / ammo / container / armor). Multi-tag cards get equal slanted stripes.
    *
-   * @param {object|null|undefined} itemTags
+   * @param {object|null|undefined} itemFunctions
    * @returns {{ tagClass: string, tagStyle: string }}
    */
-  _buildInventoryRowTagVisual(itemTags) {
-    const tags = itemTags && typeof itemTags === 'object' ? itemTags : {};
+  _buildInventoryRowTagVisual(itemFunctions) {
+    const tags = itemFunctions && typeof itemFunctions === 'object' ? itemFunctions : {};
     /** @type {Record<string, { fill: string, border: string }>} */
     const palette = {
       weapon: { fill: 'rgba(176, 90, 82, 0.22)', border: 'rgba(176, 90, 82, 0.72)' },
@@ -1262,7 +1262,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       armor: { fill: 'rgba(90, 138, 158, 0.24)', border: 'rgba(90, 138, 158, 0.72)' },
     };
     /** Fixed visual order when several tags are on (the kind order of inventory lists). */
-    const kinds = itemKinds({ system: { itemTags: tags } }).filter((kind) => Object.hasOwn(palette, kind));
+    const kinds = itemKinds({ system: { itemFunctions: tags } }).filter((kind) => Object.hasOwn(palette, kind));
     if (!kinds.length) return { tagClass: '', tagStyle: '' };
 
     const n = kinds.length;
@@ -1323,7 +1323,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
      */
     const visitDocument = (item, depth, parentKey) => {
       if (!item || item.type !== 'item') return;
-      const tags = item.system?.itemTags || {};
+      const tags = item.system?.itemFunctions || {};
       const isWeapon = !!(tags.isWeapon || tags.isMelee || tags.isRanged || tags.isThrown);
       const isMagazine = !!(tags.isAmmo && normalizeAmmoConfig(item.system?.weapon?.ammo).connector?.enabled);
       // Live children: containers, magazines, and weapons (hosted ammo via containerHostId).
@@ -1352,7 +1352,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         canEdit: true,
         canDelete: true,
         canHold: true,
-        canEquipArmor: !!item.system?.itemTags?.isArmor,
+        canEquipArmor: !!item.system?.itemFunctions?.isArmor,
         canDropContainer: !!tags.isContainer || isWeapon || isMagazine,
         canDropWeaponAmmo: isWeapon,
         hasChildren,
@@ -1383,7 +1383,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       const key = `nested:${hostItem.id}:${path.join('/')}`;
       const hasChildren = storageChildren.length > 0;
       const meta = makeInventoryMeta(item);
-      const tagVisual = this._buildInventoryRowTagVisual(item.system?.itemTags);
+      const tagVisual = this._buildInventoryRowTagVisual(item.system?.itemFunctions);
       rows.push({
         ...meta,
         item,
@@ -1981,6 +1981,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       macro: String(action?.macro ?? ''),
       showInCombat: action?.showInCombat !== false,
       showInQuickbar: action?.showInQuickbar !== false,
+      breaksMovement: action?.breaksMovement !== false,
       modeLabelKey: ACTOR_ACTION_MODE_LABEL_KEYS[mode] || ACTOR_ACTION_MODE_LABEL_KEYS.chat,
     };
     if (!keepId) normalized.id = '';
@@ -2003,6 +2004,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       macro: read('[name="macro"]')?.value ?? '',
       showInCombat: !!read('[name="showInCombat"]')?.checked,
       showInQuickbar: !!read('[name="showInQuickbar"]')?.checked,
+      breaksMovement: !!read('[name="breaksMovement"]')?.checked,
     }, { keepId: true });
 
     if (!next.name) {
@@ -2096,6 +2098,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
   async _onRender(context, options) {
     await super._onRender(context, options);
     const el = this.element;
+    bindTagRow(el, this.actor);
 
     // Profile image: open avatar file picker on click
     // (в ActorSheetV2 data-edit="img" не всегда обрабатывается автоматически)
@@ -2884,7 +2887,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     ev.stopPropagation();
     await removeActorItemFromContainer(this.actor, host, doc.id);
     // Weapons are not always isContainer — still clear containerHostId + runtime refs.
-    const hostTags = host.system?.itemTags ?? {};
+    const hostTags = host.system?.itemFunctions ?? {};
     const isWeaponHost = !!(hostTags.isWeapon || hostTags.isMelee || hostTags.isRanged || hostTags.isThrown);
     if (isWeaponHost || String(doc.system?.containerHostId ?? '').trim() === hostId) {
       const { unparentActorItemFromHost } = await import('../helpers/item-weapon-host.mjs');
@@ -2911,7 +2914,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     const hostItem = actor.items.get(hostId);
     if (!hostItem) return;
 
-    const hostTags = hostItem.system?.itemTags ?? {};
+    const hostTags = hostItem.system?.itemFunctions ?? {};
     const hostAmmo = normalizeAmmoConfig(hostItem.system?.weapon?.ammo);
     const isWeaponHost = !!(hostTags.isWeapon || hostTags.isMelee || hostTags.isRanged || hostTags.isThrown);
     const isMagazineHost = !!(hostTags.isAmmo && hostAmmo.connector?.enabled);
@@ -2969,7 +2972,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       }
       if (doc.id === hostId) return;
       const droppedAmmo = normalizeAmmoConfig(doc.system?.weapon?.ammo);
-      if (!doc.system?.itemTags?.isAmmo || droppedAmmo.connector?.enabled) {
+      if (!doc.system?.itemFunctions?.isAmmo || droppedAmmo.connector?.enabled) {
         ui.notifications?.warn?.(L('SPACEHOLDER.WeaponV3.BlockActions.Failed') ?? 'Could not load.');
         return;
       }
@@ -2978,7 +2981,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         return;
       }
       if (!hostTags.isContainer) {
-        await hostItem.update({ 'system.itemTags.isContainer': true }, { render: false });
+        await hostItem.update({ 'system.itemFunctions.isContainer': true }, { render: false });
       }
       const cap = Math.max(0, Number(hostAmmo.capacity) || 0);
       if (cap > 0) {

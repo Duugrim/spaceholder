@@ -13,6 +13,46 @@ import { WALL_KIND, WALL_SIDE } from './wall-spans.mjs';
 const TEMPLATE = 'systems/spaceholder/templates/wall-shot-config.hbs';
 const PANEL_CLASS = 'spaceholder-wall-shot-config';
 
+/**
+ * Choices for a material select.
+ * @param {string} current slug that is set now; one the world does not know is kept and marked
+ * @returns {{ id: string, name: string, selected: boolean }[]}
+ */
+export function materialOptions(current) {
+  const ids = materialsManager.listMaterialIds();
+  const options = ids.map((id) => ({
+    id,
+    name: materialsManager.getMaterial(id)?.name || id,
+    selected: id === current,
+  }));
+  if (current && !ids.includes(current)) {
+    options.push({ id: current, name: game.i18n.format('SPACEHOLDER.Walls.Config.MaterialMissing', { id: current }), selected: true });
+  }
+  return options;
+}
+
+/**
+ * Put a panel into a core config sheet, after its first fieldset; a panel that is there already is replaced.
+ * @param {HTMLElement} root
+ * @param {string} html
+ * @param {string} panelClass
+ * @returns {HTMLElement|null} the panel
+ */
+export function insertConfigPanel(root, html, panelClass) {
+  const wrap = document.createElement('div');
+  wrap.innerHTML = html;
+  const panel = wrap.firstElementChild;
+  if (!panel) return null;
+  const existing = root.querySelector(`.${panelClass}`);
+  const anchor = root.querySelector('fieldset');
+  const footer = root.querySelector('footer') || root.querySelector('.form-footer');
+  if (existing) existing.replaceWith(panel);
+  else if (anchor) anchor.insertAdjacentElement('afterend', panel);
+  else if (footer) footer.insertAdjacentElement('beforebegin', panel);
+  else root.appendChild(panel);
+  return panel;
+}
+
 let _installed = false;
 
 /** Hook the Wall Config sheet (call from `init`). */
@@ -29,44 +69,14 @@ async function _onRenderWallConfig(app, formEl) {
 
     const raw = app?.document?.flags?.[WALL_FLAG_SCOPE]?.[WALL_FLAG_KEY] ?? {};
     const material = String(raw.material ?? '').trim();
-    const ids = materialsManager.listMaterialIds();
-    const materials = ids.map((id) => ({
-      id,
-      name: materialsManager.getMaterial(id)?.name || id,
-      selected: id === material,
-    }));
-    if (material && !ids.includes(material)) {
-      materials.push({
-        id: material,
-        name: game.i18n.format('SPACEHOLDER.Walls.Config.MaterialMissing', { id: material }),
-        selected: true,
-      });
-    }
-
     const html = await foundry.applications.handlebars.renderTemplate(TEMPLATE, {
       material,
-      materials,
+      materials: materialOptions(material),
       isSolid: raw.kind === WALL_KIND.SOLID,
       thickness: Number(raw.thickness) > 0 ? Number(raw.thickness) : 0,
     });
-    const wrap = document.createElement('div');
-    wrap.innerHTML = html;
-    const panel = wrap.firstElementChild;
+    const panel = insertConfigPanel(root, html, PANEL_CLASS);
     if (!panel) return;
-
-    const existing = root.querySelector(`.${PANEL_CLASS}`);
-    if (existing) {
-      existing.replaceWith(panel);
-    } else {
-      const anchor = root.querySelector('fieldset');
-      if (anchor) {
-        anchor.insertAdjacentElement('afterend', panel);
-      } else {
-        const footer = root.querySelector('footer') || root.querySelector('.form-footer');
-        if (footer) footer.insertAdjacentElement('beforebegin', panel);
-        else root.appendChild(panel);
-      }
-    }
 
     // A solid wall needs a direction (the open side); otherwise it is treated as thin.
     const kindSelect = panel.querySelector('select[name="flags.spaceholder.wall.kind"]');

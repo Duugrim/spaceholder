@@ -17,7 +17,7 @@ tags:
 | Все формулы (чистые функции, без Foundry) | `module/helpers/derived-stats.mjs`; тест — `node module/helpers/derived-stats.test.mjs` |
 | Сбор входов и запись в `system.derivedStats` | `SpaceHolderActor._prepareDerivedCharacterStats` (`module/documents/actor.mjs`) |
 | Скорость вида и рост | анатомия: `speedMps`, `heightM` → `system.speedMps`, `system.heightM` |
-| Поправки (`gravity`, `awarenessMult`, `willMult`, `turnStarts`) | `system.params` (`DEFAULT_PARAMS`), цели модификаторов — `CONFIG.SPACEHOLDER.characterModifierTargets.params` |
+| Поправки (`gravity`, `awarenessMult`, `willMult`, `turnStarts`) | `system.params` (`DEFAULT_PARAMS`) |
 | Стоимость действий от координации | `getEffectiveActionCost` (`action-service.mjs`) → `applyActionSpeedToCost` |
 | Макс. ОД | `getMaxApFromAbilities` (`transaction-ledger.mjs`) — единственная копия правила |
 | Урон ближнего боя от силы | `effortShare` в записи урона (`weapon/damage-profile.mjs`), подставляется в `aiming-manager.mjs` |
@@ -40,6 +40,7 @@ tags:
 | `carryWeight` | `liftWeight × END / (END + 100)` кг — без штрафа |
 | `loadKg`, `loadFactor` | вес всех `item` у актёра; штраф скорости: 1 до `carry`, линейно до ×0.5 на `lift`, выше `lift` — 0 (`CONFIG.SPACEHOLDER.encumbrance.enabled`) |
 | `combatSpeed` | `speedMps × AGI/100 × Γv(γ) × loadFactor` м/с, `Γv = √min(γ, 1/γ)` |
+| `stability` | стоя, с нагрузкой: `(massKg + loadKg) / 80 × footing × γ` ([[STABILITY]]) |
 | `sprintSpeed` | `2 × combatSpeed` |
 | `travelSpeed` / `travelSpeedKmh` | `min(7/15 × speedMps × √(END/100), speedMps × AGI/100) × Γv × loadFactor` |
 | `speedApPerMeter` → `system.speed` | `movementApTimeSlice / max(minDist, combatSpeed × slice / AP_PER_SECOND)` |
@@ -62,7 +63,7 @@ tags:
 
 ## Модификаторы
 
-Предметы и эффекты складываются в `system.abilities.*.value` и `system.params.*` до расчёта производных. Прямо в `derivedStats` писать нельзя: объект пересоздаётся после модификаторов. Идентификаторы целей — `CONFIG.SPACEHOLDER.characterModifierTargets`; старый `abilities.dex` в предметах читается как `abilities.agi`.
+Эффекты складываются в `system.abilities.*.value` и `system.params.*` до расчёта производных. Прямо в `derivedStats` писать нельзя: объект пересоздаётся после модификаторов.
 
 ## Урон ближнего боя
 

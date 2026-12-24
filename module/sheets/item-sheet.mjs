@@ -35,6 +35,8 @@ import {
   normalizeAmmoConfig,
   resolveModeCritEffect,
 } from '../helpers/weapon/weapon-model.mjs';
+import { entryDamageAtEffort } from '../helpers/weapon/damage-profile.mjs';
+import { pushOfDamage } from '../helpers/stability.mjs';
 import { CRIT_EFFECT_LIST } from '../helpers/hit-quality.mjs';
 import {
   TRAJECTORY_KINDS,
@@ -58,6 +60,8 @@ import {
   setWorldContainerContentsOrder,
   wouldCreateItemContainerCycle,
 } from '../helpers/item-container.mjs';
+import { bindTagRow, tagRowContext } from '../helpers/tag-row.mjs';
+import { getSkillNode, getSkillPath } from '../helpers/skills/skills-tree.mjs';
 
 /**
  * Build a short human-readable summary of armor layers for a coverage entry.
@@ -89,8 +93,7 @@ const ITEM_SHEET_TAB_META = Object.freeze({
   attributes: { icon: 'fas fa-sliders', labelKey: 'SPACEHOLDER.Tabs.Attributes' },
   actions: { icon: 'fas fa-bolt', labelKey: 'SPACEHOLDER.ActionsSystem.UI.ActionsTab' },
   effects: { icon: 'fas fa-wand-magic-sparkles', labelKey: 'SPACEHOLDER.Tabs.Effects' },
-  tags: { icon: 'fas fa-tags', labelKey: 'SPACEHOLDER.Tabs.Tags' },
-  modifiers: { icon: 'fas fa-dumbbell', labelKey: 'SPACEHOLDER.Tabs.Modifiers' },
+  functions: { icon: 'fas fa-gear', labelKey: 'SPACEHOLDER.ItemFunctions.Tab' },
   weapon: { icon: 'fas fa-crosshairs', labelKey: 'SPACEHOLDER.WeaponV3.Tab' },
   ammo: { icon: 'fas fa-bullseye', labelKey: 'SPACEHOLDER.Tabs.Ammo' },
   container: { icon: 'fas fa-box-open', labelKey: 'SPACEHOLDER.ItemContainer.Tab' },
@@ -430,6 +433,7 @@ export class SpaceHolderBaseItemSheet extends foundry.applications.api.Handlebar
     context.itemImgSrc = String(rawImg ?? '').trim() ? rawImg : defIcon;
 
     const itemType = String(this.item?.type ?? 'item');
+    if (itemType === 'item') context.tagRow = tagRowContext(this.item, { editable: this.isEditable });
     context.itemHeaderAccent = this._resolveItemHeaderAccentHex(itemType);
     const typeLabelKey = ITEM_TYPE_LABEL_KEYS[itemType] || ITEM_TYPE_LABEL_KEYS.item;
     context.itemTypeLabel = game.i18n?.localize?.(typeLabelKey) ?? itemType;
@@ -505,6 +509,7 @@ export class SpaceHolderBaseItemSheet extends foundry.applications.api.Handlebar
       requiresHolding: !!action?.requiresHolding,
       showInCombat: action?.showInCombat !== false,
       showInQuickbar: action?.showInQuickbar !== false,
+      breaksMovement: action?.breaksMovement !== false,
       modeLabelKey: ITEM_ACTION_MODE_LABEL_KEYS[mode] || ITEM_ACTION_MODE_LABEL_KEYS.chat,
     };
     if (!keepId) normalized.id = '';
@@ -531,6 +536,7 @@ export class SpaceHolderBaseItemSheet extends foundry.applications.api.Handlebar
       requiresHolding: !!read('[name="requiresHolding"]')?.checked,
       showInCombat: !!read('[name="showInCombat"]')?.checked,
       showInQuickbar: !!read('[name="showInQuickbar"]')?.checked,
+      breaksMovement: !!read('[name="breaksMovement"]')?.checked,
     }, { keepId: true });
 
     if (!next.name) {
@@ -758,6 +764,8 @@ export class SpaceHolderBaseItemSheet extends foundry.applications.api.Handlebar
     this._bindDescriptionProseMirrorRefresh();
 
     if (!this.isEditable) return;
+
+    bindTagRow(this.element, this.item);
 
     // Имя: надёжно пишем в документ на blur/change (submitOnChange + this.form не всегда совпадают с this.element)
     this.element.querySelectorAll('input[name="name"]').forEach((input) => {
@@ -1017,7 +1025,7 @@ export class SpaceHolderItemSheet_Material extends SpaceHolderBaseItemSheet {
 }
 
 /**
- * Item sheet (gear: anatomy coverage, equip, modifiers, optional roll formula).
+ * Item sheet (gear: anatomy coverage, equip, optional roll formula).
  */
 export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
   static PARTS = { body: { root: true, template: 'systems/spaceholder/templates/item/item-wearable-sheet.hbs' } };
@@ -1037,9 +1045,8 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
         { id: 'ammo' },
         { id: 'attributes' },
         { id: 'actions' },
-        { id: 'modifiers' },
         { id: 'container' },
-        { id: 'tags' },
+        { id: 'functions' },
       ],
       initial: 'description',
     },
@@ -1051,33 +1058,27 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
 
     const system = context.system || {};
 
-    // itemTags: булевы флаги групп механик (см. template.json / migrateData)
-    const rawTags = system.itemTags && typeof system.itemTags === 'object' ? system.itemTags : {};
-    system.itemTags = {
+    // itemFunctions: булевы флаги групп механик (см. template.json / migrateData)
+    const rawTags = system.itemFunctions && typeof system.itemFunctions === 'object' ? system.itemFunctions : {};
+    system.itemFunctions = {
       isArmor: !!rawTags.isArmor,
-      isActions: !!rawTags.isActions,
-      isModifiers: !!rawTags.isModifiers,
       isWeapon: !!(rawTags.isWeapon || rawTags.isMelee || rawTags.isRanged || rawTags.isThrown),
       isAmmo: !!rawTags.isAmmo,
       isContainer: !!rawTags.isContainer,
     };
-    context.hasArmorTag = system.itemTags.isArmor;
-    context.hasActionsTag = system.itemTags.isActions;
-    context.hasModifiersTag = system.itemTags.isModifiers;
-    context.hasWeaponTag = system.itemTags.isWeapon;
-    context.hasAmmoTag = system.itemTags.isAmmo;
-    context.hasContainerTag = system.itemTags.isContainer;
+    context.hasArmorTag = system.itemFunctions.isArmor;
+    context.hasWeaponTag = system.itemFunctions.isWeapon;
+    context.hasAmmoTag = system.itemFunctions.isAmmo;
+    context.hasContainerTag = system.itemFunctions.isContainer;
 
-    const allowedTabs = new Set(['description', 'tags']);
-    if (system.itemTags.isArmor) allowedTabs.add('attributes');
-    if (system.itemTags.isActions) allowedTabs.add('actions');
-    if (system.itemTags.isModifiers) allowedTabs.add('modifiers');
+    const allowedTabs = new Set(['description', 'actions', 'functions']);
+    if (system.itemFunctions.isArmor) allowedTabs.add('attributes');
     if (context.hasWeaponTag) allowedTabs.add('weapon');
-    if (system.itemTags.isAmmo) allowedTabs.add('ammo');
-    if (system.itemTags.isContainer) allowedTabs.add('container');
+    if (system.itemFunctions.isAmmo) allowedTabs.add('ammo');
+    if (system.itemFunctions.isContainer) allowedTabs.add('container');
     const currentTab = this._activeTabPrimary ?? this.tabGroups?.primary ?? 'description';
     if (!allowedTabs.has(currentTab)) {
-      this._activeTabPrimary = 'tags';
+      this._activeTabPrimary = 'functions';
     }
 
     const selectedAnatomyId = String(system.anatomyId ?? '').trim() || null;
@@ -1212,26 +1213,12 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       .filter(Boolean)
       .sort((a, b) => a.partName.localeCompare(b.partName, game.i18n?.lang || 'en'));
 
-    // Targets для модификаторов (используется на вкладке Modifiers)
-    const cfgTargets = CONFIG.SPACEHOLDER?.characterModifierTargets || {};
-    context.modifierTargets = {
-      abilities: Array.isArray(cfgTargets.abilities) ? cfgTargets.abilities : [],
-      derived: Array.isArray(cfgTargets.derived) ? cfgTargets.derived : [],
-      params: Array.isArray(cfgTargets.params) ? cfgTargets.params : []
-    };
-
-    // Гарантируем наличие массивов модификаторов в системе предмета
-    system.modifiers = system.modifiers || {};
-    system.modifiers.abilities = Array.isArray(system.modifiers.abilities) ? system.modifiers.abilities : [];
-    system.modifiers.derived = Array.isArray(system.modifiers.derived) ? system.modifiers.derived : [];
-    system.modifiers.params = Array.isArray(system.modifiers.params) ? system.modifiers.params : [];
-
     // Layers are now per-coveredPart; the dialog opened via the
     // "wearable-coverage-layers" button handles material selection.
 
     // Вкладки оружия/боеприпаса v3: нормализованные данные + контекст для шаблона.
     system.storage = normalizeNestedStorage(system.storage);
-    system.weapon = migrateItemWeaponData(system.weapon, system.itemTags);
+    system.weapon = migrateItemWeaponData(system.weapon, system.itemFunctions);
     if (context.hasWeaponTag) {
       context.weaponV3 = this._buildWeaponV3Context(system.weapon);
       context.weaponV3.payloadOptions = await this._getActionPayloadOptions();
@@ -1252,7 +1239,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       // Magazines (ammo+container) use live actor-container children, same as bandoliers.
       // Nested storage is legacy; migrate when the item sits on an actor.
       context.containerUsesNestedStorage = false;
-      if (actor && context.hasAmmoTag && system.itemTags.isContainer) {
+      if (actor && context.hasAmmoTag && system.itemFunctions.isContainer) {
         const ammo = normalizeAmmoConfig(system.weapon?.ammo);
         if (ammo.connector?.enabled) {
           const cap = Math.max(0, Number(ammo.capacity) || 0);
@@ -1292,7 +1279,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
         context.containerLimitMaxWeight = icFields.container.limits.maxWeight;
         context.containerLimitItemsEnabled = icFields.container.limits.maxItems > 0;
         context.containerLimitWeightEnabled = icFields.container.limits.maxWeight > 0;
-        context.containerLimitItemsSourceAmmo = !!(context.hasAmmoTag && system.itemTags.isContainer
+        context.containerLimitItemsSourceAmmo = !!(context.hasAmmoTag && system.itemFunctions.isContainer
           && normalizeAmmoConfig(system.weapon?.ammo).connector?.enabled);
       }
       context.containerItemsFillPercent = context.containerLimitItemsEnabled
@@ -1311,13 +1298,11 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
     if (context.hasWeaponTag) wearableTabIds.push('weapon');
     if (context.hasAmmoTag) wearableTabIds.push('ammo');
     if (context.hasArmorTag) wearableTabIds.push('attributes');
-    if (context.hasActionsTag) wearableTabIds.push('actions');
-    if (context.hasModifiersTag) wearableTabIds.push('modifiers');
+    wearableTabIds.push('actions');
     if (context.hasContainerTag) wearableTabIds.push('container');
-    wearableTabIds.push('tags');
+    wearableTabIds.push('functions');
     context.sheetPrimaryTabs = buildItemSheetPrimaryTabs(wearableTabIds, {
       attributes: { icon: 'fas fa-shield-halved', labelKey: 'SPACEHOLDER.Tabs.Coverage' },
-      tags: { icon: 'fas fa-gear', labelKey: 'SPACEHOLDER.Tabs.Settings' },
     });
     context.itemHeaderInlineQuantity = true;
 
@@ -1511,7 +1496,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
    * @param {object} nextWeapon
    */
   async _setWeaponData(nextWeapon) {
-    const merged = migrateItemWeaponData(nextWeapon, this.item.system.itemTags);
+    const merged = migrateItemWeaponData(nextWeapon, this.item.system.itemFunctions);
     const patch = { 'system.weapon': merged };
     const pending = this._getPendingNameFromForm();
     if (pending && pending !== String(this.item.name ?? '').trim()) {
@@ -1543,6 +1528,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
         index: i,
         path: `${basePath}.${i}`,
         energy: Math.round(computeProjectileEnergy(entry) * 100) / 100,
+        usualPush: Math.round(pushOfDamage({ ...entry, damage: entryDamageAtEffort(entry), push: null }) * 10) / 10,
       })),
     };
   }
@@ -1560,6 +1546,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       { label: L('SPACEHOLDER.WeaponV3.Ergo.CritZoneBonus'), display: _wv3FmtToggleable(ergo?.critZoneBonus) },
       { label: L('SPACEHOLDER.WeaponV3.Ergo.CritZoneSize'), display: _wv3FmtToggleable(ergo?.critZoneSize, '%') },
       { label: L('SPACEHOLDER.WeaponV3.Ergo.Readying'), display: _wv3FmtToggleable(ergo?.readying) },
+      { label: L('SPACEHOLDER.WeaponV3.Ergo.AimSteps'), display: String(ergo?.aimSteps ?? 0) },
     ];
   }
 
@@ -1572,6 +1559,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
     const rows = [
       { label: L('SPACEHOLDER.WeaponV3.Line.Aiming'), display: _wv3FmtNumber(line.aiming) },
       { label: L('SPACEHOLDER.WeaponV3.Line.Trigger'), display: _wv3FmtNumber(line.trigger) },
+      { label: L('SPACEHOLDER.WeaponV3.Line.HipFire'), display: _wv3FmtBool(!!line.hipFire) },
       {
         label: L('SPACEHOLDER.WeaponV3.Trajectory.Kind'),
         display: kind === TRAJECTORY_KINDS.COMPLEX
@@ -1688,8 +1676,29 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
   }
 
   /**
+   * Branches of the skill tree a weapon can be put in, grouped by class.
+   * @param {string} selected id of the chosen branch
+   * @param {(key: string) => string} L
+   */
+  _buildWeaponSkillGroups(selected, L) {
+    const groups = [];
+    const collect = (node) => {
+      const leaves = (node.children ?? []).filter((child) => !child.children?.length);
+      if (leaves.length) {
+        groups.push({
+          label: getSkillPath(node.id).slice(1).map(({ labelKey }) => L(labelKey)).join(' → '),
+          options: leaves.map((leaf) => ({ value: leaf.id, label: L(leaf.labelKey), selected: leaf.id === selected })),
+        });
+      }
+      (node.children ?? []).forEach(collect);
+    };
+    collect(getSkillNode('combat'));
+    return groups;
+  }
+
+  /**
    * Контекст вкладки «Оружие» (v3): эргономика, линии, блоки, режимы.
-   * Вкладка — статичное отображение; input'ы только в диалогах редактирования.
+   * Вкладка — статичное отображение; input'ы только в диалогах редактирования, кроме ветки навыков.
    * @param {object} weapon normalized v3 weapon
    */
   _buildWeaponV3Context(weapon) {
@@ -1805,6 +1814,9 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
     return {
       ergonomics: weapon.ergonomics,
       ergoRows: this._buildWeaponV3ErgoRows(weapon.ergonomics, L),
+      skillLabel: getSkillPath(weapon.skill).slice(1).map((node) => L(node.labelKey)).join(' → '),
+      skillGroup: getSkillPath(weapon.skill).slice(1, -1).map((node) => L(node.labelKey)).join(' → '),
+      skillGroups: this._buildWeaponSkillGroups(weapon.skill, L),
       lines,
       state: weapon.state,
       blockTypeOptions,
@@ -1853,6 +1865,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       const n = Number(raw);
       return Number.isFinite(n) ? n : 0;
     }
+    if (dtype === 'OptionalNumber') return raw === '' || !Number.isFinite(Number(raw)) ? null : Number(raw);
     if (dtype === 'Int') {
       const n = Math.floor(Number(raw));
       return Number.isFinite(n) ? n : 0;
@@ -1973,15 +1986,14 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
   }
 
   /**
-   * Структурные операции вкладок v3 (`data-waction`) с немедленным сохранением.
-   * @param {string} action
+   * Структурные операции вкладок v3 (`data-waction`) с немедленным сохранением; без `action` сохраняет только поля.
+   * @param {string} [action]
    * @param {DOMStringMap} ds dataset кнопки
    */
-  async _handleWeaponV3Action(action, ds) {
+  async _handleWeaponV3Action(action = '', ds = {}) {
     const w = this._getWeaponData();
-    const root = this.element?.querySelector?.('[data-sh-weapon-v3-root]');
-    if (root) this._applyWeaponV3FormFromRoot(root, w);
-    if (!this._mutateWeaponV3Draft(action, ds, w)) return;
+    this._applyWeaponV3FormFromRoot(this.element, w);
+    if (action && !this._mutateWeaponV3Draft(action, ds, w)) return;
     await this._setWeaponData(w);
   }
 
@@ -2126,15 +2138,41 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
   }
 
   /**
-   * Делегированные обработчики вкладки «Оружие» (v3).
-   * Вкладка read-only: структурные кнопки + открытие диалогов редактирования.
+   * Поля v3 без `name`: фокус после перерисовки возвращает `_bindWeaponV3Listeners` по `data-wpath`, иначе
+   * Tab терял бы поле.
+   * @inheritDoc
+   */
+  _preSyncPartState(partId, newElement, priorElement, state) {
+    super._preSyncPartState(partId, newElement, priorElement, state);
+    const path = priorElement.querySelector(':focus')?.dataset.wpath;
+    if (path) this._weaponV3FocusPath = path;
+  }
+
+  /**
+   * Делегированные обработчики вкладок «Оружие» и «Боеприпас» (v3): структурные кнопки, открытие диалогов
+   * редактирования; поля есть только у боеприпаса и сохраняются сразу.
    */
   _bindWeaponV3Listeners() {
     const el = this.element;
     if (!el || !this.isEditable) return;
+    if (this._weaponV3FocusPath) {
+      // Вкладка становится видимой уже после отрисовки.
+      const field = el.querySelector(`[data-wpath="${this._weaponV3FocusPath}"]`);
+      requestAnimationFrame(() => field?.focus());
+    }
+    this._weaponV3FocusPath = '';
     for (const root of el.querySelectorAll('[data-sh-weapon-v3-root]')) {
       if (root.dataset.shWeaponV3Bound === '1') continue;
       root.dataset.shWeaponV3Bound = '1';
+
+      root.addEventListener('change', (ev) => {
+        if (ev.target?.matches?.('[data-sh-weapon-skill]')) {
+          ev.stopPropagation();
+          void this.item.update({ 'system.weapon.skill': ev.target.value });
+          return;
+        }
+        if (ev.target?.closest?.('[data-wpath]')) void this._handleWeaponV3Action();
+      });
 
       root.addEventListener('click', async (ev) => {
         const dlgBtn = ev.target?.closest?.('[data-wdialog]');
@@ -2163,7 +2201,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
    * @returns {boolean}
    */
   _usesNestedStorageContainer() {
-    const tags = this.item?.system?.itemTags ?? {};
+    const tags = this.item?.system?.itemFunctions ?? {};
     return !!(tags.isAmmo && tags.isContainer);
   }
 
@@ -2180,7 +2218,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
    * @returns {boolean}
    */
   _isLooseAmmoForNestedContainer(itemLike) {
-    const tags = itemLike?.system?.itemTags ?? {};
+    const tags = itemLike?.system?.itemFunctions ?? {};
     if (!tags.isAmmo) return false;
     const ammo = normalizeAmmoConfig(itemLike?.system?.weapon?.ammo);
     return !ammo.connector.enabled;
@@ -2234,7 +2272,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
    * edits the shared weight limit for them.
    */
   async _openItemContainerLimitsDialog() {
-    if (!this.isEditable || !this.item?.system?.itemTags?.isContainer) return;
+    if (!this.isEditable || !this.item?.system?.itemFunctions?.isContainer) return;
     const DialogV2 = foundry?.applications?.api?.DialogV2;
     if (!DialogV2?.wait) return;
 
@@ -2472,7 +2510,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
    * Вкладка «Контейнер»: DnD, создание, извлечение, синхронизация.
    */
   _bindItemContainerListeners() {
-    if (!this.item?.system?.itemTags?.isContainer) return;
+    if (!this.item?.system?.itemFunctions?.isContainer) return;
     if (this._usesNestedStorageContainer()) {
       this._bindNestedStorageContainerListeners();
       return;
@@ -2897,9 +2935,9 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
   }
 
   /**
-   * Поля без привязки к FormData (теги — `data-sh-item-tag`; анатомия/покрытие — диалог и PIXI-редактор):
+   * Поля без привязки к FormData (теги — `data-sh-item-function`; анатомия/покрытие — диалог и PIXI-редактор):
    * при submitOnChange вложенный `system` приходит без них → DataModel подставляет дефолты и затирает данные.
-   * Подмешиваем снимок с документа, как для `itemTags`.
+   * Подмешиваем снимок с документа, как для `itemFunctions`.
    * @param {object} [data]
    */
   _preserveWearableGearSubmitFields(data) {
@@ -2913,11 +2951,9 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
     if (!hasNestedSystem && !hasFlatSystem) return;
 
     const itemSys = this.item?.system ?? {};
-    const src = itemSys.itemTags;
+    const src = itemSys.itemFunctions;
     const tagSnap = {
       isArmor: !!(src && src.isArmor),
-      isActions: !!(src && src.isActions),
-      isModifiers: !!(src && src.isModifiers),
       isWeapon: !!(src && src.isWeapon),
       isAmmo: !!(src && src.isAmmo),
       isContainer: !!(src && src.isContainer),
@@ -2958,7 +2994,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
     }
 
     if (hasNestedSystem) {
-      data.system.itemTags = { ...tagSnap };
+      data.system.itemFunctions = { ...tagSnap };
       data.system.anatomyId = anatomyId;
       data.system.coveredParts = coveredParts;
       data.system.storage = storageSnap;
@@ -2968,7 +3004,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
         data.system.weapon = weaponSnap;
       }
     }
-    data['system.itemTags'] = { ...tagSnap };
+    data['system.itemFunctions'] = { ...tagSnap };
     data['system.anatomyId'] = anatomyId;
     data['system.coveredParts'] = coveredParts;
     data['system.storage'] = storageSnap;
@@ -2986,7 +3022,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
   }
 
   /**
-   * Теги правятся локально; одна кнопка «Применить» пишет `system.itemTags` и перерисовывает вкладки.
+   * Теги правятся локально; одна кнопка «Применить» пишет `system.itemFunctions` и перерисовывает вкладки.
    * @inheritDoc
    */
   async _onRender(context, options) {
@@ -3001,7 +3037,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
     // In v14, letting their `change` event reach the form (submitOnChange) produces an
     // empty diff which then crashes Foundry's `cleanData` on a near-empty change object.
     // Stop the change/input/click events so the form does not auto-submit on toggle.
-    const tagCheckboxes = this.element?.querySelectorAll?.('input[type="checkbox"][data-sh-item-tag]') ?? [];
+    const tagCheckboxes = this.element?.querySelectorAll?.('input[type="checkbox"][data-sh-item-function]') ?? [];
     for (const cb of tagCheckboxes) {
       if (cb.dataset.spaceholderTagBound === '1') continue;
       cb.dataset.spaceholderTagBound = '1';
@@ -3012,7 +3048,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       cb.addEventListener('input', swallow);
     }
 
-    const btn = this.element?.querySelector?.('[data-action="sh-item-tags-apply"]');
+    const btn = this.element?.querySelector?.('[data-action="sh-item-functions-apply"]');
     if (btn && !btn.dataset.spaceholderTagsApplyBound) {
       btn.dataset.spaceholderTagsApplyBound = '1';
       btn.addEventListener('click', async (ev) => {
@@ -3020,18 +3056,16 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
         ev.stopPropagation();
         const root = this.element;
         const readTag = (key) => {
-          const input = root.querySelector(`input[type="checkbox"][data-sh-item-tag="${key}"]`);
+          const input = root.querySelector(`input[type="checkbox"][data-sh-item-function="${key}"]`);
           return !!input?.checked;
         };
-        const itemTags = {
+        const itemFunctions = {
           isArmor: readTag('isArmor'),
-          isActions: readTag('isActions'),
-          isModifiers: readTag('isModifiers'),
           isWeapon: readTag('isWeapon'),
           isAmmo: readTag('isAmmo'),
           isContainer: readTag('isContainer'),
         };
-        const patch = { 'system.itemTags': itemTags };
+        const patch = { 'system.itemFunctions': itemFunctions };
         const pending = this._getPendingNameFromForm();
         if (pending && pending !== String(this.item.name ?? '').trim()) {
           patch.name = pending;
@@ -3041,16 +3075,16 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
           const cur = Math.max(0, Math.floor(Number(this.item.system?.quantity ?? 1)));
           if (pendingQty !== cur) patch['system.quantity'] = pendingQty;
         }
-        this._wearableApplyingItemTags = true;
+        this._wearableApplyingItemFunctions = true;
         try {
           await this.item.update(patch);
         } catch (e) {
-          console.error('SpaceHolder | itemTags apply failed:', e);
+          console.error('SpaceHolder | itemFunctions apply failed:', e);
           return;
         } finally {
-          this._wearableApplyingItemTags = false;
+          this._wearableApplyingItemFunctions = false;
         }
-        this._activeTabPrimary = 'tags';
+        this._activeTabPrimary = 'functions';
         await this.render(false);
       });
     }
@@ -3059,21 +3093,19 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
 }
 
 /**
- * Submit формы (submitOnChange) иногда присылает вложенный `change.system` с `itemTags: все false`, хотя в документе
- * теги включены; чекбоксы тегов не в FormData. Пока лист выставляет `_wearableApplyingItemTags` (кнопка «Применить» тегов),
+ * Submit формы (submitOnChange) иногда присылает вложенный `change.system` с `itemFunctions: все false`, хотя в документе
+ * теги включены; чекбоксы тегов не в FormData. Пока лист выставляет `_wearableApplyingItemFunctions` (кнопка «Применить» тегов),
  * восстановление не делаем — иначе сброс тегов через «Применить» откатывается.
  * @param {Item} item
  * @param {object} change
  * @returns {boolean}
  */
-function fixSpuriousWearableItemTagsWipe(item, change) {
+function fixSpuriousWearableItemFunctionsWipe(item, change) {
   if (item?.type !== 'item' || !change) return false;
-  if (item.sheet?._wearableApplyingItemTags) return false;
-  const cur = item.system?.itemTags;
+  if (item.sheet?._wearableApplyingItemFunctions) return false;
+  const cur = item.system?.itemFunctions;
   const curAny = cur && (
     cur.isArmor ||
-    cur.isActions ||
-    cur.isModifiers ||
     cur.isWeapon ||
     cur.isAmmo ||
     cur.isContainer
@@ -3081,38 +3113,34 @@ function fixSpuriousWearableItemTagsWipe(item, change) {
   if (!curAny) return false;
 
   if (change.system && typeof change.system === 'object' && !Array.isArray(change.system)) {
-    const inc = change.system.itemTags;
+    const inc = change.system.itemFunctions;
     if (!inc || typeof inc !== 'object') return false;
     const incAllFalse =
       !inc.isArmor &&
-      !inc.isActions &&
-      !inc.isModifiers &&
       !inc.isWeapon &&
       !inc.isAmmo &&
       !inc.isContainer;
     if (!incAllFalse) return false;
     const sysKeys = Object.keys(change.system);
-    const onlyItemTags = sysKeys.length === 1 && sysKeys[0] === 'itemTags';
-    if (onlyItemTags) return false;
-    change.system.itemTags = foundry.utils.duplicate(cur);
+    const onlyItemFunctions = sysKeys.length === 1 && sysKeys[0] === 'itemFunctions';
+    if (onlyItemFunctions) return false;
+    change.system.itemFunctions = foundry.utils.duplicate(cur);
     return true;
   }
 
-  const flatIt = change['system.itemTags'];
+  const flatIt = change['system.itemFunctions'];
   if (flatIt && typeof flatIt === 'object') {
     const incAllFalse =
       !flatIt.isArmor &&
-      !flatIt.isActions &&
-      !flatIt.isModifiers &&
       !flatIt.isWeapon &&
       !flatIt.isAmmo &&
       !flatIt.isContainer;
     if (!incAllFalse) return false;
     const flatSys = Object.keys(change).filter(
-      (k) => typeof k === 'string' && k.startsWith('system.') && k !== 'system.itemTags'
+      (k) => typeof k === 'string' && k.startsWith('system.') && k !== 'system.itemFunctions'
     );
     if (flatSys.length === 0) return false;
-    change['system.itemTags'] = foundry.utils.duplicate(cur);
+    change['system.itemFunctions'] = foundry.utils.duplicate(cur);
     return true;
   }
 
@@ -3204,7 +3232,7 @@ if (!globalThis.__spaceholderWearableItemPreUpdate) {
   globalThis.__spaceholderWearableItemPreUpdate = true;
   Hooks.on('preUpdateItem', (item, change, _options, _userId) => {
     if (item?.type !== 'item') return;
-    fixSpuriousWearableItemTagsWipe(item, change);
+    fixSpuriousWearableItemFunctionsWipe(item, change);
     fixSpuriousWearableCoverageWipe(item, change);
   });
 }

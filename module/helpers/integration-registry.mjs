@@ -3,7 +3,7 @@
  *
  * Nothing here names a package: a package fills the registries, the system asks them. They are plain data and
  * functions with no Foundry dependency, published as `game.spaceholder.integration`
- * (see `docs/code/reference/AZIMUTH_INTEGRATION.md` and AGENTS.md).
+ * (see `docs/code/reference/AZIMUTH_INTEGRATION.md` and `docs/code/reference/PUBLIC_API.md`).
  * A provider that throws is logged and skipped, so one broken package cannot take down the host UI.
  */
 

@@ -7,23 +7,21 @@ import { resolveBodyTraversal } from '../helpers/damage/body-traversal-resolver.
 import { materialsManager, ensureLayerDefaults } from '../helpers/damage/materials-manager.mjs';
 import { describeInjury } from '../helpers/damage/injury-description.mjs';
 import { applyBodyState } from '../helpers/body-state.mjs';
+import { STATUS_EVENTS } from '../helpers/status-effects.mjs';
+import { endStatuses } from '../helpers/status-lifecycle.mjs';
+import { applyPush } from '../helpers/push.mjs';
+import { computeStability } from '../helpers/stability.mjs';
 import { normalizeSkillsData } from '../helpers/skills/skills.mjs';
 import { ABILITY_IDS, DEFAULT_PARAMS, abilityMod, computeDerivedStats } from '../helpers/derived-stats.mjs';
 import { AP_PER_SECOND } from '../helpers/weapon/weapon-model.mjs';
 import { snapshotParts } from '../helpers/weapon/hit-result.mjs';
 import {
   sanitizeAnatomyGroups,
-  DEFAULT_ANATOMY_HEIGHT_M,
-  DEFAULT_ANATOMY_SPEED_MPS,
+  speciesParamsOf,
   injuryCategoryForPart,
 } from '../helpers/anatomy-groups.mjs';
 import { buildProjectileApplications, composeProjectileApplications } from './item.mjs';
 import { hiddenActorTypes, withoutHiddenTypes } from '../helpers/integration-registry.mjs';
-
-/** Modifier target ids renamed over time → current id. */
-const LEGACY_MODIFIER_TARGET_IDS = Object.freeze({
-  'abilities.dex': 'abilities.agi',
-});
 
 function _sanitizeAimingArcSystemData(systemData) {
   if (!systemData || typeof systemData !== 'object') return;
@@ -142,7 +140,6 @@ export class SpaceHolderActor extends Actor {
     this._ensureParams(systemData);
 
     // Применяем модификаторы от экипированных надетых предметов к базовым значениям
-    this._applyWearableModifiers(systemData);
 
     this._prepareAbilityModifiers(systemData);
 
@@ -198,6 +195,10 @@ export class SpaceHolderActor extends Actor {
       ...derived,
       /** Совпадает с `getMaxApFromAbilities` / макс. ОД в бою. */
       maxApFromAbilities: getMaxApFromAbilities(this),
+      /** Standing still, with the load; the posture is counted when the actor is pushed (`push.mjs`). */
+      stability: computeStability({
+        massKg: systemData.massKg, footing: systemData.footing, loadKg: derived.loadKg, gravity: derived.gravity,
+      }),
     };
   }
 
@@ -332,70 +333,7 @@ export class SpaceHolderActor extends Actor {
       ...slotRefs,
       ...Object.values(bodyParts).map((p) => String(p?.id ?? '')).filter(Boolean),
     ]);
-    const h = Number(systemData.heightM);
-    if (!Number.isFinite(h) || h <= 0) {
-      systemData.heightM = DEFAULT_ANATOMY_HEIGHT_M;
-    }
-    const v = Number(systemData.speedMps);
-    if (!Number.isFinite(v) || v <= 0) {
-      systemData.speedMps = DEFAULT_ANATOMY_SPEED_MPS;
-    }
-  }
-
-  /**
-   * Применить модификаторы характеристик от экипированных wearable-предметов.
-   * Модификаторы влияют только на производные данные (runtime), не меняя сохранённый источник.
-   */
-  _applyWearableModifiers(systemData) {
-    if (this.type !== 'character') return;
-
-    const wearables = this.items.filter((i) => i.type === 'item' && i.system?.equipped);
-    if (!wearables.length) return;
-
-    const targetsCfg = CONFIG.SPACEHOLDER?.characterModifierTargets || {};
-    const allTargets = [
-      ...(targetsCfg.abilities || []),
-      ...(targetsCfg.derived || []),
-      ...(targetsCfg.params || [])
-    ];
-    if (!allTargets.length) return;
-
-    const sums = new Map();
-
-    for (const item of wearables) {
-      if (!item.system?.itemTags?.isModifiers) continue;
-      const mods = item.system?.modifiers || {};
-      const collect = (arr) => {
-        if (!Array.isArray(arr)) return;
-        for (const m of arr) {
-          const rawId = String(m?.targetId ?? m?.id ?? '').trim();
-          if (!rawId) continue;
-          // Items saved before the `dex` → `agi` rename still point at the old id.
-          const id = LEGACY_MODIFIER_TARGET_IDS[rawId] ?? rawId;
-          const mode = String(m?.mode || 'add').trim() || 'add';
-          if (mode !== 'add') continue;
-          const val = Number(m?.value ?? 0);
-          if (!Number.isFinite(val) || val === 0) continue;
-          sums.set(id, (sums.get(id) || 0) + val);
-        }
-      };
-      collect(mods.abilities);
-      collect(mods.derived);
-      collect(mods.params);
-    }
-
-    if (!sums.size) return;
-
-    for (const cfg of allTargets) {
-      const id = String(cfg.id ?? '').trim();
-      const path = String(cfg.path ?? '').trim();
-      if (!id || !path) continue;
-      const delta = sums.get(id);
-      if (!delta) continue;
-      const current = foundry.utils.getProperty(systemData, path);
-      const base = Number.isFinite(Number(current)) ? Number(current) : 0;
-      foundry.utils.setProperty(systemData, path, base + delta);
-    }
+    Object.assign(systemData, speciesParamsOf(systemData));
   }
 
   /**
@@ -617,6 +555,8 @@ export class SpaceHolderActor extends Actor {
    *   `addInjury` docstring for the accepted shape.
    * @param {string} [options.hitDirection='front'] - incoming face (`front`/`back`),
    *   typically from hit clock via `clockToHitFace`.
+   * @param {{id: string, weight: number}|null} [options.aimedOrgan] - organ of the part the shooter aimed at.
+   * @param {number} [options.push]            - how hard the hit pushes the body (`stability.mjs`).
    * @param {() => number} [options.random]    - injectable RNG.
    * @returns {Promise<{
    *   bodyDamage: Array<{type:string, amount:number}>,
@@ -642,6 +582,8 @@ export class SpaceHolderActor extends Actor {
     builderContext,
     source = '',
     hitDirection = 'front',
+    aimedOrgan = null,
+    push = 0,
     random
   } = {}) {
     const bodyParts = this.system?.health?.bodyParts || {};
@@ -667,15 +609,18 @@ export class SpaceHolderActor extends Actor {
       applications: package_,
       armorBySlot,
       resolveMaterial: (id) => materialsManager.getMaterial(id),
+      aimedOrgan,
       random
     });
 
     await this._persistTraversalArmorUpdates(traversal.armorUpdatesBySlot);
 
+    let wounded = false;
     for (const [partSlot, hits] of Object.entries(traversal.bodyDamageBySlot)) {
       if (!Array.isArray(hits) || !hits.length) continue;
       const totalAmount = Math.round(hits.reduce((sum, d) => sum + d.amount, 0) * 100);
       if (totalAmount <= 0) continue;
+      wounded = true;
       const dominant = hits.reduce((acc, d) => (d.amount > (acc?.amount ?? 0) ? d : acc), null);
       const innerHits = traversal.innerHitsBySlot?.[partSlot] ?? [];
       await this.addInjury({
@@ -688,8 +633,11 @@ export class SpaceHolderActor extends Actor {
         inners: innerHits.map((hit) => ({ id: hit.innerId, amount: Math.round(hit.amount * 100) }))
       });
     }
+    if (wounded) await endStatuses(this, STATUS_EVENTS.WOUND);
+    const pushed = await applyPush(this, push);
 
     return {
+      push: pushed,
       bodyDamage: traversal.bodyDamageBySlot[slotRef] ?? [],
       bodyDamageBySlot: traversal.bodyDamageBySlot,
       innerHitsBySlot: traversal.innerHitsBySlot,
@@ -767,7 +715,7 @@ export class SpaceHolderActor extends Actor {
    * @returns {Array<{itemId: string, coverageIdx: number, face: string, layers: Array<Object>}>}
    */
   _collectLayerSourcesForSlot(slotRef, face) {
-    const wearables = this.items?.filter?.((i) => i.type === 'item' && i.system?.equipped && i.system?.itemTags?.isArmor) ?? [];
+    const wearables = this.items?.filter?.((i) => i.type === 'item' && i.system?.equipped && i.system?.itemFunctions?.isArmor) ?? [];
     const sources = [];
     for (const item of wearables) {
       const coveredParts = Array.isArray(item.system?.coveredParts) ? item.system.coveredParts : [];
@@ -990,12 +938,7 @@ export class SpaceHolderActor extends Actor {
         delUpdate['delta.system.anatomy.type'] = anatomyId;
         delUpdate['delta.system.anatomy.groups'] = Array.isArray(anatomy.groups) ? anatomy.groups : [];
         delUpdate['delta.system.anatomy.rootRef'] = anatomy.root ?? '';
-        if (Number(anatomy.heightM) > 0) {
-          delUpdate['delta.system.heightM'] = anatomy.heightM;
-        }
-        if (Number(anatomy.speedMps) > 0) {
-          delUpdate['delta.system.speedMps'] = anatomy.speedMps;
-        }
+        for (const [key, value] of Object.entries(speciesParamsOf(anatomy, {}))) delUpdate[`delta.system.${key}`] = value;
         // Записываем bodyParts по ключам, чтобы избежать merge целого объекта в ActorDelta.
         for (const [slotRef, partData] of Object.entries(anatomy.bodyParts ?? {})) {
           delUpdate[`delta.system.health.bodyParts.${slotRef}`] = partData;
@@ -1020,12 +963,7 @@ export class SpaceHolderActor extends Actor {
           // Травмы привязаны к slotRef/uuid старой анатомии, очищаем при полной замене.
           'system.health.injuries': []
         };
-        if (Number(anatomy.heightM) > 0) {
-          update['system.heightM'] = anatomy.heightM;
-        }
-        if (Number(anatomy.speedMps) > 0) {
-          update['system.speedMps'] = anatomy.speedMps;
-        }
+        for (const [key, value] of Object.entries(speciesParamsOf(anatomy, {}))) update[`system.${key}`] = value;
         if (anatomy.grid && typeof anatomy.grid.width === 'number' && typeof anatomy.grid.height === 'number') {
           update['system.health.anatomyGrid'] = { width: anatomy.grid.width, height: anatomy.grid.height };
         }

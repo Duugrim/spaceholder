@@ -5,6 +5,8 @@
   "version": "3.3.0",
   "root": "head",
   "heightM": 1.75,
+  "massKg": 80,
+  "footing": 1,
   "speedMps": 3,
   "grid": {
     "width": 9,
@@ -110,7 +112,9 @@
           "occupancyPct": 8,
           "maxHp": 44,
           "bleed": 1,
-          "tags": []
+          "tags": [
+            "visible"
+          ]
         },
         {
           "id": "ears",
@@ -119,7 +123,9 @@
           "occupancyPct": 4,
           "maxHp": 53,
           "bleed": 1,
-          "tags": []
+          "tags": [
+            "visible"
+          ]
         },
         {
           "id": "brain",

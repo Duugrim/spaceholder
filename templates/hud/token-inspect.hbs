@@ -1,0 +1,45 @@
+{{!-- Осмотр чужого токена (`token-inspect.mjs`) --}}
+<div class="sh-inspect">
+  <header class="sh-inspect__head">
+    <img class="sh-inspect__portrait" src="{{img}}" alt="" />
+    <div>
+      <h2 class="sh-inspect__name">{{name}}</h2>
+      {{> "systems/spaceholder/templates/partials/sh-tag-row.hbs" row=tagRow}}
+    </div>
+  </header>
+
+  {{#each gear as |group|}}
+  <section class="sh-inspect__section">
+    <h3>{{group.label}}</h3>
+    <ul class="sh-inspect__list">
+      {{#each group.items as |item|}}
+      <li class="sh-inspect__item">
+        <img src="{{item.img}}" alt="" />
+        <span class="sh-inspect__item-name">{{item.name}}</span>
+        {{> "systems/spaceholder/templates/partials/sh-tag-row.hbs" row=item.tagRow}}
+      </li>
+      {{else}}
+      <li class="sh-inspect__state">{{localize 'SPACEHOLDER.Inspect.Nothing'}}</li>
+      {{/each}}
+    </ul>
+  </section>
+  {{/each}}
+
+  <section class="sh-inspect__section">
+    <h3>{{localize 'SPACEHOLDER.Inspect.Wounds'}}</h3>
+    <ul class="sh-inspect__list">
+      {{#each wounds as |line|}}
+      <li class="sh-inspect__state {{#if line.bad}}sh-inspect__state--bad{{/if}}">{{line.text}}</li>
+      {{else}}
+      <li class="sh-inspect__state">{{localize 'SPACEHOLDER.Inspect.NoWounds'}}</li>
+      {{/each}}
+    </ul>
+  </section>
+
+  {{#if description}}
+  <section class="sh-inspect__section">
+    <h3>{{localize 'SPACEHOLDER.Inspect.Description'}}</h3>
+    <div>{{{description}}}</div>
+  </section>
+  {{/if}}
+</div>

@@ -30,17 +30,16 @@ import {
   sanitizePartMaterial,
   sanitizeHeightFrac,
   sanitizeAnatomyGroups,
-  sanitizeHeightM,
-  sanitizeSpeedMps,
+  speciesParamsOf,
   stripDeprecatedPartFields,
   partSilhouette,
   defaultSilhouette,
   SILHOUETTE_CENTER_FIELDS,
   SILHOUETTE_SIZE_FIELDS,
-  DEFAULT_ANATOMY_HEIGHT_M,
-  DEFAULT_ANATOMY_SPEED_MPS,
   INNER_TAG_VITAL,
+  INNER_TAG_VISIBLE,
   isVitalInner,
+  isVisibleInner,
 } from './anatomy-groups.mjs';
 
 const DEFAULT_CELL_SIZE = 42;
@@ -71,6 +70,14 @@ const LEGACY_MATERIAL_CATEGORY_MAP = Object.freeze({
   other:      "biological",
   cybernetic: "bionic"
 });
+
+/** Tags of an organ as the lists show them: « · vital · visible». */
+function organTagsLabel(organ) {
+  return [[isVitalInner, "OrganVital"], [isVisibleInner, "OrganVisible"]]
+    .filter(([has]) => has(organ))
+    .map(([, key]) => ` · ${game.i18n.localize(`SPACEHOLDER.Health.${key}`)}`)
+    .join("");
+}
 
 function normalizeMaterialCategory(raw) {
   const v = String(raw ?? "").trim();
@@ -708,8 +715,8 @@ export class AnatomyEditor {
       const state = o.status && o.status !== "ok"
         ? ` · ${game.i18n.localize(`SPACEHOLDER.Health.OrganStatus.${o.status}`)}`
         : "";
-      const vital = isVitalInner(o) ? ` · ${game.i18n.localize("SPACEHOLDER.Health.OrganVital")}` : "";
-      li.textContent = `${o.displayName || o.name || o.id}${pct}${hp}${vital}${state}`;
+      const tags = organTagsLabel(o);
+      li.textContent = `${o.displayName || o.name || o.id}${pct}${hp}${tags}${state}`;
       list.appendChild(li);
     }
     container.appendChild(list);
@@ -1173,8 +1180,7 @@ export class AnatomyEditor {
         row.className = "anatomy-editor-panel-organ-row";
         const nameSpan = document.createElement("span");
         nameSpan.className = "anatomy-editor-panel-organ-name";
-        const vitalLabel = isVitalInner(o) ? ` · ${game.i18n.localize("SPACEHOLDER.Health.OrganVital")}` : "";
-        nameSpan.textContent = `${o.name || o.id} · ${o.occupancyPct || 0}% · HP ${o.maxHp || 0} · ${o.material || ""}${vitalLabel}`;
+        nameSpan.textContent = `${o.name || o.id} · ${o.occupancyPct || 0}% · HP ${o.maxHp || 0} · ${o.material || ""}${organTagsLabel(o)}`;
         row.appendChild(nameSpan);
         const removeBtn = document.createElement("button");
         removeBtn.type = "button";
@@ -1355,6 +1361,7 @@ export class AnatomyEditor {
         <div class="form-group"><label>${game.i18n.localize("SPACEHOLDER.Health.OrganHp")}</label><input type="number" id="ao-hp" value="10" min="0" style="width:100%;"/></div>
         <div class="form-group"><label>Материал</label><select id="ao-mat" style="width:100%;">${matOpts}</select></div>
         <div class="form-group"><label><input type="checkbox" id="ao-vital"/> ${game.i18n.localize("SPACEHOLDER.Health.OrganVital")}</label></div>
+        <div class="form-group"><label><input type="checkbox" id="ao-visible"/> ${game.i18n.localize("SPACEHOLDER.Health.OrganVisible")}</label></div>
       </div>`;
     await foundry.applications.api.DialogV2.wait({
       window: { title: "Добавить орган / слот", icon: "fa-solid fa-sitemap" },
@@ -1372,13 +1379,14 @@ export class AnatomyEditor {
             const name = (root.querySelector("#ao-name")?.value ?? "").trim() || slotKey;
             const occupancyPct = Math.max(0, Number(root.querySelector("#ao-pct")?.value) || 0);
             const maxHp = Math.max(0, Number(root.querySelector("#ao-hp")?.value) || 0);
-            const vital = Boolean(root.querySelector("#ao-vital")?.checked);
+            const tags = [["#ao-vital", INNER_TAG_VITAL], ["#ao-visible", INNER_TAG_VISIBLE]]
+              .filter(([box]) => root.querySelector(box)?.checked).map(([, tag]) => tag);
             const material = sanitizePartMaterial(root.querySelector("#ao-mat")?.value);
             const bodyParts = foundry.utils.deepClone(this.actor?.system?.health?.bodyParts ?? {});
             const part = bodyParts[partId];
             if (!part) return;
             const inners = innersFromPart(part);
-            inners.push({ id: slotKey, name, occupancyPct, material, maxHp, tags: vital ? [INNER_TAG_VITAL] : [] });
+            inners.push({ id: slotKey, name, occupancyPct, material, maxHp, tags });
             part.inners = sanitizeInners(inners);
             delete part.organs;
             await this.actor.update({ "system.health.bodyParts": bodyParts });
@@ -1509,7 +1517,7 @@ export class AnatomyEditor {
   }
 
   /**
-   * Species parameters of the anatomy: body height (m) and the combat speed of the species (m/s, at AGI 100).
+   * Species parameters of the anatomy (`SPECIES_DEFAULTS`): height, combat speed, mass, footing.
    * They live with the anatomy (a preset carries them), not on the character sheet.
    */
   async openSpeciesDialog() {
@@ -1517,20 +1525,27 @@ export class AnatomyEditor {
     const L = (key) => game.i18n.localize(key);
     const src = this.actor._source?.system ?? {};
     const prep = this.actor.system ?? {};
-    const height = sanitizeHeightM(src.heightM ?? prep.heightM, DEFAULT_ANATOMY_HEIGHT_M);
-    const speed = sanitizeSpeedMps(src.speedMps ?? prep.speedMps, DEFAULT_ANATOMY_SPEED_MPS);
+    const species = speciesParamsOf(src, speciesParamsOf(prep));
     await foundry.applications.api.DialogV2.wait({
       window: { title: L("SPACEHOLDER.AnatomySpecies.Title"), icon: "fa-solid fa-ruler-vertical" },
       position: { width: 360 },
       content: `
         <div class="anatomy-species-dialog">
           <div class="form-group">
-            <label for="sp-height">${L("SPACEHOLDER.Derived.BodyHeight")}</label>
-            <input id="sp-height" type="number" min="0.05" step="0.01" value="${height}"/>
+            <label for="sp-heightM">${L("SPACEHOLDER.Derived.BodyHeight")}</label>
+            <input id="sp-heightM" type="number" min="0.05" step="0.01" value="${species.heightM}"/>
           </div>
           <div class="form-group">
-            <label for="sp-speed">${L("SPACEHOLDER.Derived.SpeciesSpeed")}</label>
-            <input id="sp-speed" type="number" min="0.05" step="0.1" value="${speed}"/>
+            <label for="sp-speedMps">${L("SPACEHOLDER.Derived.SpeciesSpeed")}</label>
+            <input id="sp-speedMps" type="number" min="0.05" step="0.1" value="${species.speedMps}"/>
+          </div>
+          <div class="form-group">
+            <label for="sp-massKg">${L("SPACEHOLDER.Derived.BodyMass")}</label>
+            <input id="sp-massKg" type="number" min="0.05" step="1" value="${species.massKg}"/>
+          </div>
+          <div class="form-group">
+            <label for="sp-footing">${L("SPACEHOLDER.Derived.Footing")}</label>
+            <input id="sp-footing" type="number" min="0.05" step="0.1" value="${species.footing}"/>
           </div>
           <p class="notes">${L("SPACEHOLDER.AnatomySpecies.Hint")}</p>
         </div>`,
@@ -1547,10 +1562,10 @@ export class AnatomyEditor {
               return raw && Number.isFinite(Number(raw)) && Number(raw) > 0 ? Number(raw) : null;
             };
             const updates = {};
-            const h = read("#sp-height");
-            const v = read("#sp-speed");
-            if (h !== null) updates["system.heightM"] = h;
-            if (v !== null) updates["system.speedMps"] = v;
+            for (const key of Object.keys(species)) {
+              const value = read(`#sp-${key}`);
+              if (value !== null) updates[`system.${key}`] = value;
+            }
             if (Object.keys(updates).length) await this.actor.update(updates);
             this.render();
           }
@@ -1695,8 +1710,8 @@ export class AnatomyEditor {
       id,
       name,
       grid: grid ? { width: grid.width, height: grid.height } : null,
-      heightM: this.actor?.system?.heightM,
-      speedMps: this.actor?.system?.speedMps,
+      // The stored ones: a prepared one may carry an effect (dodging slows the actor down).
+      ...speciesParamsOf(this.actor?._source?.system, speciesParamsOf(this.actor?.system)),
       root: this.actor?.system?.anatomy?.rootRef,
       groups: this.actor?.system?.anatomy?.groups ?? [],
       bodyParts: foundry.utils.deepClone(bodyParts),

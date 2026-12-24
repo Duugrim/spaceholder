@@ -5,7 +5,7 @@
  *   weapon.ergonomics — modifiers for the character aiming arcs + readying
  *   weapon.lines[]    — attack lines: per-line params, ammo blocks, fire modes
  *   weapon.state      — runtime state (active line/mode, readiness)
- *   weapon.ammo       — ammo item config (when itemTags.isAmmo)
+ *   weapon.ammo       — ammo item config (when itemFunctions.isAmmo)
  *
  * "Attack" = line × mode; the list of attacks is derived, not stored.
  *
@@ -146,6 +146,7 @@ export const MODE_MODIFIER_PARAMS = Object.freeze([
   { id: 'ergo.aimPenalty', kind: 'toggleable', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.AimPenalty' },
   { id: 'ergo.critZoneBonus', kind: 'toggleable', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.CritZoneBonus' },
   { id: 'ergo.critZoneSize', kind: 'toggleable', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.CritZoneSize' },
+  { id: 'ergo.aimSteps', kind: 'plain', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.AimSteps' },
   { id: 'ergo.readying', kind: 'toggleable', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.Readying' },
   { id: 'damage.damage', kind: 'damage', labelKey: 'SPACEHOLDER.WeaponV3.Damage.Damage' },
   { id: 'damage.armorPen', kind: 'damage', labelKey: 'SPACEHOLDER.WeaponV3.Damage.ArmorPen' },
@@ -225,6 +226,7 @@ export function defaultErgonomics() {
     critZoneBonus: { enabled: false, value: 0 },
     critZoneSize: { enabled: false, value: 100 },
     readying: { enabled: true, value: 0 },
+    aimSteps: 1,
   };
 }
 
@@ -304,6 +306,7 @@ export function createWeaponLine(seed = {}) {
     payloadId: '',
     aiming: 0,
     trigger: 0,
+    hipFire: false,
     energyMult: { enabled: false, value: 100 },
     spread: { enabled: false, value: 0 },
     recoil: { enabled: false, value: 0 },
@@ -357,6 +360,7 @@ export function normalizeErgonomics(raw) {
     critZoneBonus: _toggleable(raw.critZoneBonus, { enabled: false, value: 0 }),
     critZoneSize: _toggleable(raw.critZoneSize, { enabled: false, value: 100 }),
     readying: _toggleable(raw.readying, { enabled: true, value: 0 }),
+    aimSteps: Math.max(0, shInt(raw.aimSteps, d.aimSteps, 0)),
   };
 }
 
@@ -503,6 +507,7 @@ export function normalizeWeaponLine(raw) {
     payloadId: shStr(raw.payloadId),
     aiming: Math.max(0, shNum(raw.aiming, 0)),
     trigger: Math.max(0, shNum(raw.trigger, 0)),
+    hipFire: _bool(raw.hipFire, false),
     energyMult: _toggleable(raw.energyMult, { enabled: false, value: 100 }),
     spread: _toggleable(raw.spread, { enabled: false, value: 0 }),
     recoil: _toggleable(raw.recoil, { enabled: false, value: 0 }),
@@ -525,7 +530,7 @@ function _normalizeWeaponState(raw) {
 }
 
 /**
- * Ammo item config (`weapon.ammo`, relevant when itemTags.isAmmo).
+ * Ammo item config (`weapon.ammo`, relevant when itemFunctions.isAmmo).
  * @param {unknown} raw
  * @returns {object}
  */
@@ -570,18 +575,20 @@ export function normalizeAmmoConfig(raw) {
  * shapes) is discarded — per refactor decision, old data is not migrated.
  *
  * @param {unknown} raw
- * @param {object} [itemTags]
+ * @param {object} [itemFunctions]
  * @returns {object}
  */
-export function normalizeWeaponV3(raw, itemTags = {}) {
+export function normalizeWeaponV3(raw, itemFunctions = {}) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const isV3 = Math.floor(Number(src.version) || 0) >= SH_WEAPON_VERSION;
   const base = isV3 ? src : {};
   const lines = Array.isArray(base.lines) ? base.lines.map(normalizeWeaponLine) : [];
-  const isWeapon = !!(itemTags?.isWeapon || itemTags?.isMelee || itemTags?.isRanged || itemTags?.isThrown);
+  const isWeapon = !!(itemFunctions?.isWeapon || itemFunctions?.isMelee || itemFunctions?.isRanged || itemFunctions?.isThrown);
   if (isWeapon && !lines.length) lines.push(createWeaponLine());
   return {
     version: SH_WEAPON_VERSION,
+    // Branch of the skill tree: the skill of the weapon and most of its tags (`tags.mjs`)
+    skill: shStr(base.skill),
     ergonomics: normalizeErgonomics(base.ergonomics),
     lines,
     state: _normalizeWeaponState(base.state),
@@ -735,6 +742,7 @@ export function resolveEffectiveAttackParams(weapon, lineId, modeId) {
       case 'ergo.critZoneBonus': _applyModToToggleable(effErgo.critZoneBonus, mod); break;
       case 'ergo.critZoneSize': _applyModToToggleable(effErgo.critZoneSize, mod); break;
       case 'ergo.readying': _applyModToToggleable(effErgo.readying, mod); break;
+      case 'ergo.aimSteps': effErgo.aimSteps = Math.max(0, Math.floor(_applyModToValue(effErgo.aimSteps, mod))); break;
       case 'damage.damage':
       case 'damage.armorPen':
       case 'damage.hardness':

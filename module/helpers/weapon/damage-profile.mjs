@@ -4,6 +4,7 @@
  */
 
 import { damageRatioForEnergyRatio } from '../damage/damage-resolver.mjs';
+import { pushOfDamage } from '../stability.mjs';
 
 const EPSILON = 1e-9;
 
@@ -46,6 +47,8 @@ export function defaultDamageEntry() {
     armorDamageFactor: 100,
     armorDamageReduction: 100,
     speed: 0,
+    // How hard it pushes (`stability.mjs`); null — by its damage.
+    push: null,
     payloadId: '',
   };
 }
@@ -391,6 +394,7 @@ export function normalizeDamageEntry(entry) {
     armorDamageFactor: Math.max(0, shInt(entry.armorDamageFactor, d.armorDamageFactor, 0)),
     armorDamageReduction: Math.max(0, shInt(entry.armorDamageReduction, d.armorDamageReduction, 0)),
     speed: Math.max(0, shNum(entry.speed, d.speed)),
+    push: entry.push == null || entry.push === '' ? null : Math.max(0, shNum(entry.push, 0)),
     payloadId: shStr(entry.payloadId, d.payloadId),
   };
 }
@@ -452,6 +456,7 @@ export function buildProjectileFromDamageEntries(entries, extras = {}) {
     speed: first.speed,
     payloadId: first.payloadId || shStr(extras.payloadId),
     energy: computeProjectileEnergy(first),
+    push: list.reduce((sum, e) => sum + pushOfDamage(e), 0),
     applications: damageEntriesToApplications(list),
     builderId: shStr(extras.builderId),
     falloff: normalizeFalloff(extras.falloff),

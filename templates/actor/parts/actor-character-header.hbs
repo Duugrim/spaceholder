@@ -59,6 +59,7 @@
       ><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
     {{/if}}
   </div>
+  {{> "systems/spaceholder/templates/partials/sh-tag-row.hbs" row=tagRow}}
   {{#if actionPointsCurrent}}
     <div class="sh-character-header__ap {{#if actionPointsCurrent.isSpent}}is-spent{{/if}}">
       <span

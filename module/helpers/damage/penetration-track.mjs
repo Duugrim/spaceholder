@@ -638,6 +638,9 @@ export function buildPenetrationTrack({ shotId, projectile = '', energy = null, 
   });
 }
 
+/** Name of a wall group: the thing the target hides behind (`event.cover`), nothing for the walls of the map. */
+const coverTitle = (events) => (events.every((event) => event?.cover) ? [...new Set(events.map((event) => event.cover))].join(', ') : '');
+
 /**
  * Assemble the track of one ray from what the shot met, in flight order: for every token the ray reached the
  * walls in front of it, then the body (armour, tissue); the walls the ray met that no token follows (the one
@@ -675,7 +678,7 @@ export function assembleRayTrack({ shotId, projectile = '', energy = null, hits 
     const before = Array.isArray(hit?.walls) ? hit.walls : [];
     for (const event of before) used.add(event);
     const stages = wallStages(before, names);
-    if (stages.length) groups.push({ kind: 'wall', at: before[0]?.entryPoint, stages });
+    if (stages.length) groups.push({ kind: 'wall', title: coverTitle(before), at: before[0]?.entryPoint, stages });
 
     const bodies = (Array.isArray(hit?.bodies) ? hit.bodies : []).flatMap((body) => bodyGroups(body.result, { ...body.names, target: body.names?.target ?? hit.title }));
     const [first] = bodies;
@@ -698,7 +701,7 @@ export function assembleRayTrack({ shotId, projectile = '', energy = null, hits 
   }
   const stray = (Array.isArray(walls) ? walls : []).filter((event) => !used.has(event));
   const strayStages = wallStages(stray, names);
-  if (strayStages.length) groups.push({ kind: 'wall', at: stray[0]?.entryPoint, stages: strayStages });
+  if (strayStages.length) groups.push({ kind: 'wall', title: coverTitle(stray), at: stray[0]?.entryPoint, stages: strayStages });
   return buildPenetrationTrack({ shotId, projectile, energy, groups });
 }
 

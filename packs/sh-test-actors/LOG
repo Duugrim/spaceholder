@@ -1,3 +1,15 @@
-2026/12/22-14:49:46.928 2fe8 Recovering log #486
-2026/12/22-14:49:46.932 2fe8 Delete type=0 #486
-2026/12/22-14:49:46.932 2fe8 Delete type=3 #484
+2026/12/24-23:55:42.632 606c Recovering log #530
+2026/12/24-23:55:42.641 606c Delete type=0 #530
+2026/12/24-23:55:42.641 606c Delete type=3 #529
+2026/12/24-23:55:42.644 2278 Level-0 table #534: started
+2026/12/24-23:55:42.647 2278 Level-0 table #534: 19123 bytes OK
+2026/12/24-23:55:42.648 2278 Delete type=0 #532
+2026/12/24-23:55:42.648 2278 Manual compaction at level-0 from '!actors!shcactshooter000' @ 72057594037927935 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at (end)
+2026/12/24-23:55:42.648 2278 Manual compaction at level-1 from '!actors!shcactshooter000' @ 72057594037927935 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at '!actors.items!shcactshooter000.eer000b833e03306' @ 989 : 1
+2026/12/24-23:55:42.649 2278 Compacting 1@1 + 1@2 files
+2026/12/24-23:55:42.651 2278 Generated table #535@1: 14 keys, 19123 bytes
+2026/12/24-23:55:42.651 2278 Compacted 1@1 + 1@2 files => 19123 bytes
+2026/12/24-23:55:42.653 2278 compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/12/24-23:55:42.653 2278 Delete type=2 #528
+2026/12/24-23:55:42.653 2278 Delete type=2 #534
+2026/12/24-23:55:42.653 2278 Manual compaction at level-1 from '!actors.items!shcactshooter000.eer000b833e03306' @ 989 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at (end)

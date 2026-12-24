@@ -31,12 +31,14 @@ export function isHitPickerOn() {
  * @param {string} args.title
  * @param {string} args.hint
  * @param {Array<{id: string, label: string}>} args.choices
+ * @param {string} [args.icon]
+ * @param {string} [args.cssClass]
  * @returns {Promise<string|null>} id of the choice; `null`: the window was closed
  */
-async function askChoice({ title, hint, choices }) {
+export async function askChoice({ title, hint, choices, icon = 'fa-solid fa-crosshairs', cssClass = 'spaceholder-hit-picker' }) {
   const choice = await foundry.applications.api.DialogV2.wait({
-    classes: ['spaceholder', 'spaceholder-hit-picker'],
-    window: { title, icon: 'fa-solid fa-crosshairs' },
+    classes: ['spaceholder', cssClass],
+    window: { title, icon },
     position: { width: 460 },
     content: `<p class="hint">${hint}</p>`,
     buttons: choices.map(({ id, label }) => ({ action: id, label })),
@@ -67,14 +69,16 @@ function partLabel(part, slot) {
  * Ask which body part a hit lands in.
  * @param {Actor} actor the target
  * @param {string[]} slots slotRefs of the parts that can be hit
- * @param {{crit?: boolean}} [options] `crit`: it is the shooter's crit that asks, not the GM's tool
+ * @param {{reason?: 'gm'|'crit'|'aim'}} [options] who asks: the GM's tool, the shooter's crit, the shooter taking aim
  * @returns {Promise<string|null>} slotRef; `null`: the window was closed
  */
-export function askHitPart(actor, slots, { crit = false } = {}) {
+export function askHitPart(actor, slots, { reason = 'gm' } = {}) {
   const bodyParts = actor.system?.health?.bodyParts ?? {};
-  const [title, hint] = crit
-    ? ['SPACEHOLDER.HitQuality.CritDialog', 'SPACEHOLDER.HitQuality.CritDialogHint']
-    : ['SPACEHOLDER.TokenControls.HitPickerTool.Dialog', 'SPACEHOLDER.TokenControls.HitPickerTool.DialogHint'];
+  const [title, hint] = {
+    crit: ['SPACEHOLDER.HitQuality.CritDialog', 'SPACEHOLDER.HitQuality.CritDialogHint'],
+    aim: ['SPACEHOLDER.Aim.Dialog', 'SPACEHOLDER.Aim.DialogHint'],
+    gm: ['SPACEHOLDER.TokenControls.HitPickerTool.Dialog', 'SPACEHOLDER.TokenControls.HitPickerTool.DialogHint'],
+  }[reason];
   return askChoice({
     title: game.i18n.format(title, { name: actor.name }),
     hint: game.i18n.localize(hint),

@@ -292,17 +292,20 @@ function passTissue(hit, { shellR, tissue }) {
 
 /**
  * Organs a wound hits: each organ separately, its share boosted by the cavity
- * (`1 − (1 − share)^(1 + energy / organCavityEnergy)`).
+ * (`1 − (1 − share)^(1 + energy / organCavityEnergy)`). The organ the shooter aimed at has the exponent `weight`
+ * times greater.
  * @returns {Array<object>} the organs hit
  */
-function rollOrgans(inners, cavityEnergy, model, chance) {
+function rollOrgans(inners, cavityEnergy, model, chance, aimed = null) {
   const out = [];
   const scale = Math.max(EPS, Number(model.organCavityEnergy) || DEFAULT_BODY_MODEL.organCavityEnergy);
   const power = 1 + Math.max(0, cavityEnergy) / scale;
   for (const inner of Array.isArray(inners) ? inners : []) {
     const share = Math.max(0, Math.min(1, (Number(inner?.occupancyPct) || 0) / 100));
     if (share <= 0) continue;
-    if (chance({ kind: 'organ', id: String(inner?.id ?? ''), chance: 1 - Math.pow(1 - share, power) })) out.push(inner);
+    const id = String(inner?.id ?? '');
+    const weight = aimed?.id === id ? Math.max(1, Number(aimed.weight) || 1) : 1;
+    if (chance({ kind: 'organ', id, chance: 1 - Math.pow(1 - share, power * weight) })) out.push(inner);
   }
   return out;
 }
@@ -346,6 +349,7 @@ function rollOrgans(inners, cavityEnergy, model, chance) {
  * @param {(id:string)=>Object} [args.resolveMaterial]
  * @param {()=>number} [args.random]
  * @param {Partial<typeof DEFAULT_BODY_MODEL>} [args.bodyModel]
+ * @param {{ id: string, weight: number }|null} [args.aimedOrgan] organ of the hit part the shooter aimed at
  * @param {(event: {kind: 'gap'|'organ', id: string, chance: number}) => boolean} [args.decide] where the hit lands:
  *   called for every location roll (an armour gap, an organ) with the chance of the event; returns whether it
  *   happens. Without it the rolls use `random`. The balance tool walks every branch with it.
@@ -369,6 +373,7 @@ export function resolveBodyTraversal({
   resolveMaterial,
   random,
   bodyModel,
+  aimedOrgan = null,
   decide
 } = {}) {
   const bodyParts = anatomy?.bodyParts && typeof anatomy.bodyParts === 'object' ? anatomy.bodyParts : {};
@@ -533,7 +538,7 @@ export function resolveBodyTraversal({
       const amount = share * ((reachedOrgans ? reachingDeposit : 0) + concussion);
       const type = reachedOrgans && reachingDeposit >= concussion && dominant ? dominant.type : 'concussive';
       if (amount > EPS) {
-        const organs = rollOrgans(part.inners, cavityEnergy, model, chance);
+        const organs = rollOrgans(part.inners, cavityEnergy, model, chance, external ? aimedOrgan : null);
         if (organs.length) innerHitsBySlot[slotRef] = organs.map((o) => ({ innerId: String(o.id ?? ''), amount, type }));
       }
     }

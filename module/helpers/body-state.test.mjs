@@ -3,7 +3,7 @@
  *   node module/helpers/body-state.test.mjs
  */
 
-import { applyBodyState, classifyOutcome, saturatedDamage, WOUND_OUTCOME_IDS } from './body-state.mjs';
+import { applyBodyState, classifyOutcome, saturatedDamage, WOUND_OUTCOME_IDS, visibleWounds } from './body-state.mjs';
 
 let failed = 0;
 function assert(label, cond, detail) {
@@ -128,6 +128,20 @@ const wound = (slotRef, amount, type = 'ballistic', inners) => ({ slotRef, amoun
   assert('the outcome reads the HP the body shows (saturated), and says the part does not work',
     out.why[0].includes(`${100 - parts.torso.currentHp}% HP`) && out.why[0].includes('не работает'), out.why);
   assert('bleeding still takes the raw wounds', state.bleeding.rate > 0.53 * 10 * 4 - 1e-6, state.bleeding);
+}
+
+{
+  const seen = visibleWounds({
+    dead: { dying: true }, bleeding: { rate: 1 },
+    bodyParts: {
+      arm: { name: 'Arm', lost: true, lostVia: null }, hand: { name: 'Hand', lost: true, lostVia: 'arm' },
+      leg: { name: 'Leg', disabled: true, currentHp: -3, effectiveMaxHp: 50 },
+      head: { name: 'Head', currentHp: 40, effectiveMaxHp: 50 }, chest: { name: 'Chest', currentHp: 90, effectiveMaxHp: 90 },
+    },
+  });
+  assert('what is seen of the wounds: each part once', seen.dying && seen.bleeding && !seen.dead
+    && [seen.lost, seen.disabled, seen.wounded].map((list) => list.join()).join('|') === 'Arm|Leg|Head', seen);
+  assert('nothing is seen on a healthy body', !visibleWounds({}).bleeding && !visibleWounds(null).wounded.length);
 }
 
 if (failed) {

@@ -9,11 +9,13 @@
  *
  *  - `blockedBy` — ids of statuses that forbid this one: it is not put on while one of them is on, and it comes
  *    off when one of them appears;
- *  - `endOn` — events ({@link STATUS_EVENTS}) that take the status off.
+ *  - `endOn` — events ({@link STATUS_EVENTS}) that take the status off; `tagEvent(<tag>)` — an action with that tag.
  *
  * The rules are pure functions below; `status-lifecycle.mjs` wires them to Foundry's hooks.
  * See `docs/code/reference/EFFECTS.md`.
  */
+
+import { ACTION_TAGS } from './action-tags.mjs';
 
 /** Status ids (`ActiveEffect#statuses`, `Actor#statuses`). */
 export const STATUS_IDS = Object.freeze({
@@ -21,10 +23,18 @@ export const STATUS_IDS = Object.freeze({
   COMBAT_READY: 'combatReady',
   /** The actor has run this round. */
   MOVING: 'moving',
+  /** The actor spends its attention on not being hit: hard to hit, slow, and shoots badly itself. */
+  DODGING: 'dodging',
   /** The actor stands in cover. */
   COVER: 'cover',
   /** The actor is wholly hidden behind cover. */
   HIDDEN: 'hidden',
+  /** The actor takes a deliberate aim, or waits for a target (`aim-steps.mjs`). */
+  AIMING: 'aiming',
+  /** A push or a recoil has thrown the actor off balance: it cannot attack until it recovers. */
+  OFF_BALANCE: 'offBalance',
+  /** The actor lies on the ground (Foundry's own id). */
+  PRONE: 'prone',
 });
 
 /** Foundry's own status ids the system rules refer to. */
@@ -35,17 +45,40 @@ export const CORE_STATUS_IDS = Object.freeze({
 
 /** Events that can take a status off (`endOn`). */
 export const STATUS_EVENTS = Object.freeze({
+  /** The actor began to aim: to shoot it has to look out. */
+  AIM: 'aim',
   /** The token's position changed. */
   MOVE: 'move',
   /** The token's facing changed. */
   TURN: 'turn',
-  /** The actor took an action in combat other than moving (any of them, until actions get tags). */
+  /** The actor took an action in combat other than moving (any of them). */
   ACTION: 'action',
+  /** The same, but the action was not an attack (reloading, taking a weapon in hand, healing…). */
+  NON_ATTACK_ACTION: 'nonAttackAction',
+  /** The actor was knocked down. */
+  FALL: 'fall',
+  /** The actor was wounded. */
+  WOUND: 'wound',
+  /** The actor's turn began. */
+  TURN_START: 'turnStart',
   /** A new combat round began. */
   ROUND_START: 'roundStart',
   /** The combat is over (or the actor left it). */
   COMBAT_END: 'combatEnd',
 });
+
+/**
+ * The event «an action with this tag was taken» (`tags.mjs`).
+ * @param {string} tag
+ * @returns {string}
+ */
+export const tagEvent = (tag) => `tag:${tag}`;
+
+/** Part of its combat speed a dodging actor moves at. */
+export const DODGING_SPEED_MULT = 0.3;
+
+/** Part of its combat speed a crawling actor moves at. */
+export const PRONE_SPEED_MULT = 1 / 3;
 
 /** Actor types that fight and so can carry combat statuses (the token HUD hides them on other types). */
 const COMBATANT_ACTOR_TYPES = ['character'];
@@ -55,7 +88,7 @@ const SYSTEM_STATUS_ORDER = -100;
 
 const defineStatus = (definition) => Object.freeze({
   ...definition,
-  hud: Object.freeze({ actorTypes: Object.freeze([...COMBATANT_ACTOR_TYPES]) }),
+  hud: definition.hud ?? Object.freeze({ actorTypes: Object.freeze([...COMBATANT_ACTOR_TYPES]) }),
   ...(definition.blockedBy && { blockedBy: Object.freeze([...definition.blockedBy]) }),
   ...(definition.endOn && { endOn: Object.freeze([...definition.endOn]) }),
 });
@@ -70,14 +103,22 @@ export const SPACEHOLDER_STATUS_EFFECTS = Object.freeze([
     id: STATUS_IDS.COMBAT_READY,
     name: 'SPACEHOLDER.Effect.Statuses.combatReady',
     img: 'icons/svg/combat.svg',
-    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS],
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS, STATUS_IDS.OFF_BALANCE],
     endOn: [STATUS_EVENTS.COMBAT_END],
   },
   {
     id: STATUS_IDS.MOVING,
     name: 'SPACEHOLDER.Effect.Statuses.moving',
     img: 'icons/svg/walk.svg',
-    endOn: [STATUS_EVENTS.ACTION, STATUS_EVENTS.ROUND_START, STATUS_EVENTS.COMBAT_END],
+    endOn: [tagEvent(ACTION_TAGS.BREAKS_MOVEMENT), STATUS_EVENTS.FALL, STATUS_EVENTS.ROUND_START, STATUS_EVENTS.COMBAT_END],
+  },
+  {
+    id: STATUS_IDS.DODGING,
+    name: 'SPACEHOLDER.Effect.Statuses.dodging',
+    img: 'icons/svg/wingfoot.svg',
+    system: { changes: [{ key: 'system.speedMps', type: 'multiply', value: DODGING_SPEED_MULT }] },
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS, STATUS_IDS.OFF_BALANCE, STATUS_IDS.PRONE],
+    endOn: [STATUS_EVENTS.NON_ATTACK_ACTION, STATUS_EVENTS.TURN_START, STATUS_EVENTS.COMBAT_END],
   },
   {
     id: STATUS_IDS.COVER,
@@ -89,7 +130,31 @@ export const SPACEHOLDER_STATUS_EFFECTS = Object.freeze([
     id: STATUS_IDS.HIDDEN,
     name: 'SPACEHOLDER.Effect.Statuses.hidden',
     img: 'icons/svg/invisible.svg',
-    endOn: [STATUS_EVENTS.MOVE],
+    endOn: [STATUS_EVENTS.MOVE, STATUS_EVENTS.AIM],
+  },
+  {
+    // Only its action hangs it: by hand it would have no steps.
+    id: STATUS_IDS.AIMING,
+    name: 'SPACEHOLDER.Effect.Statuses.aiming',
+    img: 'icons/svg/target.svg',
+    hud: false,
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS, STATUS_IDS.OFF_BALANCE],
+    endOn: [
+      STATUS_EVENTS.MOVE, STATUS_EVENTS.TURN, STATUS_EVENTS.NON_ATTACK_ACTION, STATUS_EVENTS.WOUND, STATUS_EVENTS.COMBAT_END,
+    ],
+  },
+  {
+    id: STATUS_IDS.OFF_BALANCE,
+    name: 'SPACEHOLDER.Effect.Statuses.offBalance',
+    img: 'icons/svg/daze.svg',
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS],
+    endOn: [STATUS_EVENTS.TURN_START, STATUS_EVENTS.COMBAT_END],
+  },
+  {
+    id: STATUS_IDS.PRONE,
+    name: 'SPACEHOLDER.Effect.Statuses.prone',
+    img: 'icons/svg/falling.svg',
+    system: { changes: [{ key: 'system.speedMps', type: 'multiply', value: PRONE_SPEED_MULT }] },
   },
 ].map((definition, index) => defineStatus({ ...definition, order: SYSTEM_STATUS_ORDER + index })));
 
@@ -194,6 +259,8 @@ export function tokenChangeEvents(changes) {
   const events = [];
   if (!changes || typeof changes !== 'object') return events;
   if (Object.hasOwn(changes, 'x') || Object.hasOwn(changes, 'y')) events.push(STATUS_EVENTS.MOVE);
-  if (Object.hasOwn(changes, 'rotation')) events.push(STATUS_EVENTS.TURN);
+  const turned = Object.hasOwn(changes, 'rotation')
+    || changes.flags?.spaceholder?.tokenpointerDirection !== undefined;
+  if (turned) events.push(STATUS_EVENTS.TURN);
   return events;
 }

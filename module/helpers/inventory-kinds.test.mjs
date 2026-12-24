@@ -32,7 +32,7 @@ function assert(label, cond, detail) {
   }
 }
 
-const item = (tags = {}, name = 'x') => ({ name, system: { itemTags: tags } });
+const item = (tags = {}, name = 'x') => ({ name, system: { itemFunctions: tags } });
 
 // ---------------------------------------------------------------------------------------------
 // Kinds and functions
@@ -47,10 +47,8 @@ assert('a magazine is ammo and container, ammo first',
   itemKinds(item({ isAmmo: true, isContainer: true })).join() === 'ammo,container');
 assert('kinds follow strip order whatever the tag order',
   itemKinds(item({ isContainer: true, isArmor: true, isWeapon: true })).join() === 'weapon,armor,container');
-assert('actions / modifiers are not kinds (an item with only them is «other»)',
-  itemKinds(item({ isActions: true, isModifiers: true })).join() === 'other');
-assert('functions = kinds without «other» + actions + modifiers',
-  itemFunctions(item({ isArmor: true, isModifiers: true, isActions: true })).join() === 'armor,actions,modifiers');
+assert('an item without functions is «other»', itemKinds(item({})).join() === 'other');
+assert('functions = kinds without «other»', itemFunctions(item({ isArmor: true })).join() === 'armor');
 assert('a plain item has no functions', itemFunctions(item()).length === 0);
 
 // ---------------------------------------------------------------------------------------------
@@ -65,10 +63,8 @@ assert('glyph title names every function', vest.title === '<Armor> · <Container
 const plain = buildItemGlyph(item(), t);
 assert('a plain item gets a cube and no badges', plain.kind === 'other' && plain.icon.includes('cube') && plain.badges.length === 0);
 assert('a plain item is titled «other»', plain.title === '<Other>', plain.title);
-const medkit = buildItemGlyph(item({ isActions: true }), t);
-assert('an item with only actions shows the actions icon', medkit.kind === 'actions' && medkit.icon.includes('bolt'), medkit);
-const all = buildItemGlyph(item({ isWeapon: true, isAmmo: true, isContainer: true, isActions: true }), t);
-assert('at most two badges', all.badges.length === 2 && all.badges.map((b) => b.id).join() === 'ammo,container', all.badges);
+const all = buildItemGlyph(item({ isWeapon: true, isAmmo: true, isContainer: true, isArmor: true }), t);
+assert('at most two badges', all.badges.length === 2 && all.badges.map((b) => b.id).join() === 'armor,ammo', all.badges);
 assert('the title still names all four', all.title.split(' · ').length === 4, all.title);
 assert('without a localizer the title is empty', buildItemGlyph(item({ isWeapon: true })).title === '');
 

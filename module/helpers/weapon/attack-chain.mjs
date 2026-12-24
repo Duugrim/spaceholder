@@ -38,6 +38,11 @@ import {
   spendAp,
 } from '../actions/transaction-ledger.mjs';
 import { beginCombatAction, logCombatAction } from '../actions/combat-action-log.mjs';
+import { DEFAULT_ACTION_TAGS, reloadTags } from '../action-tags.mjs';
+import { shootsFromHip } from '../hip-fire.mjs';
+import { keepAimFor } from '../aim-action.mjs';
+import { STATUS_IDS } from '../status-effects.mjs';
+import { activeStatusIds } from '../status-lifecycle.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from '../hud-selection.mjs';
 import { ABILITY_NORM, applyActionSpeedToCost } from '../derived-stats.mjs';
 
@@ -112,6 +117,7 @@ function _t(key, data = undefined) {
  * @property {string} label - localized display label
  * @property {number} apCost
  * @property {string} [blockId] - for reload/bolt steps
+ * @property {string[]} [tags] - own tags of the step as an action; none: it does not stop a run
  */
 
 /**
@@ -176,6 +182,7 @@ export function buildAttackChain({ actor, weaponItem, lineId, modeId }) {
   const weapon = getWeaponData(weaponItem);
   const { line, mode } = getWeaponLineMode(weapon, lineId, modeId);
   if (!line || !mode) return { ok: false, reason: 'noAttack', steps: [], totalAp: 0, weapon };
+  if (activeStatusIds(actor).has(STATUS_IDS.OFF_BALANCE)) return { ok: false, reason: 'offBalance', steps: [], totalAp: 0, weapon };
 
   const eff = resolveEffectiveAttackParams(weapon, lineId, modeId);
   const steps = [];
@@ -214,6 +221,7 @@ export function buildAttackChain({ actor, weaponItem, lineId, modeId }) {
         label: _t('SPACEHOLDER.WeaponV3.Chain.Reload'),
         apCost: Math.max(0, block.apActions.reload.value),
         blockId: block.id,
+        tags: reloadTags(block),
       });
     } else if (blockInfo.reason === 'needBolt') {
       steps.push({
@@ -225,11 +233,13 @@ export function buildAttackChain({ actor, weaponItem, lineId, modeId }) {
     }
   }
 
-  // 4. Readying (изготовка → боеготовность).
+  // 4. Readying (изготовка → боеготовность); a shot from the hip does without it.
   const readying = eff?.ergonomics?.readying ?? weapon.ergonomics.readying;
-  if (readying?.enabled && !state.ready) {
+  const hipFire = shootsFromHip(actor, eff);
+  if (readying?.enabled && !state.ready && !hipFire) {
     steps.push({
       kind: 'ready',
+      tags: DEFAULT_ACTION_TAGS,
       label: _t('SPACEHOLDER.WeaponV3.Chain.Ready'),
       apCost: Math.max(0, readying.value),
     });
@@ -371,6 +381,9 @@ export async function confirmAttackChain({ actor, steps, totalAp, title = '' }) 
 /** Steps that are real actions worth a line in the combat log even when free (the rest is bookkeeping). */
 const LOGGED_FREE_STEPS = new Set(['hold', 'reload', 'bolt', 'ready']);
 
+/** Steps that leave the aim of the shooter alone; a change of the line of fire loses it (`keepAimFor`). */
+const AIM_KEEPING_STEPS = new Set(['ready', 'exitMode', 'enterMode', 'enterLine']);
+
 /** The icon of a chain step in the combat journal (FontAwesome classes). */
 export const STEP_ICONS = Object.freeze({
   hold: 'fa-solid fa-hand',
@@ -460,6 +473,10 @@ export async function executeAttackChain({ actor, weaponItem, token, lineId, mod
         cost: step.apCost,
         transactionId: paid.transactionId,
         combatantHint: combatant,
+        item: weaponItem,
+        tags: step.tags ?? [],
+        // Readying and a change of mode are part of the attack: they do not shake the aim.
+        grantsStatus: AIM_KEEPING_STEPS.has(step.kind) ? STATUS_IDS.AIMING : '',
       });
     }
 
@@ -487,6 +504,7 @@ export async function executeAttackChain({ actor, weaponItem, token, lineId, mod
         weapon.state.activeLineId = lineId;
         weapon.state.activeModeId = modeId;
         await persistWeaponData(weaponItem, weapon);
+        await keepAimFor(actor, { weaponUuid: weaponItem.uuid, lineId });
         if (step.apCost > 0 && !combatant) await _announceModeStep(actor, weaponItem, step);
         break;
       }
@@ -711,7 +729,7 @@ export async function runWeaponAttack({ actor, weaponItem, token, lineId, modeId
  * @returns {boolean}
  */
 export function canAttackWithItem(item) {
-  if (item?.type !== 'item' || !item.system?.itemTags?.isWeapon) return false;
+  if (item?.type !== 'item' || !item.system?.itemFunctions?.isWeapon) return false;
   const weapon = getWeaponData(item);
   return Array.isArray(weapon.lines) && weapon.lines.length > 0;
 }

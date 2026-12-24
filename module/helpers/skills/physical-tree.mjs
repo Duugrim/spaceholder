@@ -28,6 +28,9 @@ export const PHYSICAL_SKILL_TREES = Object.freeze([
         cls('combat.melee.blade.sword'),
         cls('combat.melee.blade.spear'),
       ]),
+      n('combat.melee.blunt', 2.5, {}, [
+        cls('combat.melee.blunt.mace'),
+      ]),
       n('combat.melee.thrown', 2.5, {}, [
         cls('combat.melee.thrown.dart'),
       ]),
@@ -46,11 +49,13 @@ export const PHYSICAL_SKILL_TREES = Object.freeze([
         cls('combat.ranged.laser.smg'),
         cls('combat.ranged.laser.shotgun'),
         cls('combat.ranged.laser.rifle'),
+        cls('combat.ranged.laser.sniper'),
         cls('combat.ranged.laser.heavy'),
       ]),
       n('combat.ranged.plasma', 2.5, {}, [
         cls('combat.ranged.plasma.pistol'),
         cls('combat.ranged.plasma.rifle'),
+        cls('combat.ranged.plasma.sniper'),
         cls('combat.ranged.plasma.heavy'),
       ]),
       n('combat.ranged.heavy', 2.5, {}, [

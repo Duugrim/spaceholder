@@ -29,6 +29,8 @@
       "speed": 1,
       "heightM": 1.75,
       "speedMps": 3,
+      "massKg": 80,
+      "footing": 1,
       "params": {
         "gravity": 1,
         "awarenessMult": 0.5,
@@ -160,15 +162,8 @@
           "showInQuickbar": false
         }
       },
-      "modifiers": {
-        "abilities": [],
-        "derived": [],
-        "params": []
-      },
-      "itemTags": {
+      "itemFunctions": {
         "isArmor": false,
-        "isActions": false,
-        "isModifiers": false,
         "isWeapon": false,
         "isAmmo": false,
         "isContainer": false

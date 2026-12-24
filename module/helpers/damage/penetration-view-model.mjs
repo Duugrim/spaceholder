@@ -410,7 +410,7 @@ export function buildPenetrationView(track, i18n = foundryLocalizer(), { entry =
     const foldedLanes = slots.map((s) => own.find((block) => block.present[s])?.foldedLanes[s] ?? first.foldedLanes[s]);
     const flow = multi ? flowOf(first.plainLanes, flowOf(foldedLanes)) : (first.model.flow ? { ...first.model.flow, folded: flowOf(foldedLanes) } : null);
     const hasStages = stages.length > 0;
-    const title = wall ? t(`${I18N}.Group.Wall`, 'Wall') : (raw.title || t(`${I18N}.Group.Body`, 'Target'));
+    const title = wall ? (raw.title || t(`${I18N}.Group.Wall`, 'Wall')) : (raw.title || t(`${I18N}.Group.Body`, 'Target'));
     // What the preview of a part says about whom it is.
     for (const part of parts) Object.assign(part, { multi, title, img: raw.img ?? '', icon: wall ? ICONS.wall : ICONS.body });
     return {

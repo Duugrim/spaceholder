@@ -270,6 +270,46 @@
                     <i class="{{t.icon}}" aria-hidden="true"></i>
                   </button>
                 {{/each}}
+                {{#if hipFire}}
+                  <button
+                    type="button"
+                    class="sh-token-quick-hud__aim-btn {{#if hipFire.active}}is-active{{/if}}"
+                    data-action="hip-fire"
+                    data-focus-scope="hip-fire"
+                    data-tooltip="{{hipFire.label}}"
+                    aria-label="{{hipFire.label}}"
+                    aria-pressed="{{#if hipFire.active}}true{{else}}false{{/if}}"
+                    {{#if hipFire.disabled}}disabled{{/if}}
+                  >
+                    <i class="fa-solid fa-person-running" aria-hidden="true"></i>
+                  </button>
+                {{/if}}
+                <button
+                  type="button"
+                  class="sh-token-quick-hud__aim-btn{{#unless hipFire}} sh-token-quick-hud__aim-btn--wide{{/unless}} {{#if throughCover}}is-active{{/if}}"
+                  data-action="through-cover"
+                  data-focus-scope="through-cover"
+                  data-tooltip="{{throughCoverLabel}}"
+                  aria-label="{{throughCoverLabel}}"
+                  aria-pressed="{{#if throughCover}}true{{else}}false{{/if}}"
+                >
+                  <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                </button>
+                {{#if aimButton}}
+                  <button
+                    type="button"
+                    class="sh-token-quick-hud__aim-btn sh-token-quick-hud__aim-btn--wide {{#if aimButton.active}}is-active{{/if}}"
+                    data-action="run-action"
+                    data-action-id="{{aimButton.id}}"
+                    data-focus-scope="aim-step"
+                    data-tooltip="{{aimButton.label}}"
+                    aria-label="{{aimButton.label}}"
+                    {{#if aimButton.disabled}}disabled{{/if}}
+                  >
+                    <i class="{{aimButton.icon}}" aria-hidden="true"></i>
+                    <span>{{aimButton.steps}}</span>
+                  </button>
+                {{/if}}
               </div>
             {{/if}}
             <div class="sh-token-quick-hud__selected-list">

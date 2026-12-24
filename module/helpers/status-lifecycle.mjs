@@ -4,27 +4,34 @@
  *  - **Combat ready** is hung at the start of an actor's turn (`spaceholder.combatTurnPicked`) unless it is
  *    already there or something in its `blockedBy` list (dead, unconscious, …) is on. A status in that list
  *    that appears later takes it off, and while one is on it cannot be hung at all, by hand too.
- *  - **Moving** is hung when a token of the running combat changes position.
+ *  - **Moving** is hung when a token of the running combat changes position; the path of the token is kept on it
+ *    (`movement-resistance.mjs`), an undone move takes its part away and the status with the last of them.
+ *  - **Dodging** is hung by its own action (`action-service.mjs`).
  *  - A status comes off on the events of its `endOn`: a token moved or turned, the actor took an action that
- *    is not a move (`spaceholder.combatActionTaken`), a new round began (`spaceholder.combatRoundStarted`),
- *    the combat is over or the actor left it.
+ *    is not a move (`spaceholder.combatActionTaken`; attacks and the tags of the action can be told apart), its turn began, a new round
+ *    began (`spaceholder.combatRoundStarted`), the combat is over or the actor left it.
  *
  * Moves are handled where they are made (the user who dragged the token owns the actor); everything that
  * hooks fire on every client is done by the active GM only. All steps are idempotent, so two GMs racing
  * leave the same state.
  */
 
+import { findCombatant } from './actions/combatant-lookup.mjs';
+import { movementTurnKey, segmentsOfMovement } from './movement-resistance.mjs';
 import {
   STATUS_EVENTS,
   STATUS_IDS,
   activeBlockers,
   endEventsOf,
   statusFitsActorType,
+  tagEvent,
   tokenChangeEvents,
 } from './status-effects.mjs';
 
 const FLAG_SCOPE = 'spaceholder';
 const FLAG_END_ON = 'endOn';
+const FLAG_MOVE_PATH = 'movePath';
+const FLAG_COMBAT_STATE = 'combatState';
 
 /** Statuses being hung right now, so two calls in a row do not hang one twice (`toggleStatusEffect` is async). */
 const _hanging = new Set();
@@ -72,15 +79,18 @@ export async function hangStatus(actor, statusId, registry = CONFIG.statusEffect
 /**
  * Take off the actor's effects that end on `event`.
  * @param {Actor|null|undefined} actor
- * @param {string} event {@link STATUS_EVENTS}
+ * @param {string|string[]} event {@link STATUS_EVENTS}, one or several that happened together
  * @param {object} [registry] `CONFIG.statusEffects`
+ * @param {{ keep?: string }} [options] `keep` — id of a status that stays whatever its rules say
  * @returns {Promise<number>} how many effects were removed
  */
-export async function endStatuses(actor, event, registry = CONFIG.statusEffects) {
+export async function endStatuses(actor, event, registry = CONFIG.statusEffects, { keep = '' } = {}) {
+  const events = [event].flat();
   const ids = [];
   for (const effect of actor?.effects ?? []) {
+    if (keep && effect.statuses?.has(keep)) continue;
     const ends = endEventsOf(effect.statuses, effect.getFlag?.(FLAG_SCOPE, FLAG_END_ON), registry);
-    if (ends.has(event)) ids.push(effect.id);
+    if (events.some((name) => ends.has(name))) ids.push(effect.id);
   }
   if (!ids.length) return 0;
   await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
@@ -132,6 +142,58 @@ export function isTokenInCombat(tokenDocument, combat) {
   return (combat.combatants?.contents ?? []).some((c) => String(c.tokenId ?? '') === String(tokenDocument?.id ?? ''));
 }
 
+/** The actor's own «moving» effect, if any. */
+const movingEffectOf = (actor) => [...(actor?.effects ?? [])]
+  .find((effect) => effect.active && effect.statuses?.has(STATUS_IDS.MOVING)) ?? null;
+
+/**
+ * The path a moving actor has run in its last turn.
+ * @param {Actor|null|undefined} actor
+ * @param {TokenDocument|null} [tokenDocument]
+ * @param {Combat|null|undefined} [combat]
+ * @returns {import('./movement-resistance.mjs').PathSegment[]|null} `null` when no path was recorded (the status
+ *   was hung by hand)
+ */
+export function movePathOf(actor, tokenDocument = null, combat = game.combat) {
+  const path = movingEffectOf(actor)?.getFlag?.(FLAG_SCOPE, FLAG_MOVE_PATH);
+  if (!Array.isArray(path)) return null;
+  const combatant = findCombatant(combat, actor, tokenDocument);
+  if (!combatant) return path;
+  const turn = movementTurnKey(combat.getFlag?.(FLAG_SCOPE, FLAG_COMBAT_STATE), combatant.id);
+  return path.filter((segment) => segment.turn === turn);
+}
+
+/** Path writes of an actor go one after another: each reads what the one before has written. */
+const _pathQueues = new WeakMap();
+
+/** @param {Actor} actor @param {() => Promise<unknown>} task */
+function queuePathWrite(actor, task) {
+  const next = (_pathQueues.get(actor) ?? Promise.resolve()).catch(() => {}).then(task);
+  _pathQueues.set(actor, next);
+  return next;
+}
+
+/** Hang «moving» and add the segments of a move to its path. */
+async function recordMove(actor, segments, registry) {
+  await hangStatus(actor, STATUS_IDS.MOVING, registry);
+  const effect = movingEffectOf(actor);
+  if (!effect?.setFlag) return;
+  const path = effect.getFlag(FLAG_SCOPE, FLAG_MOVE_PATH);
+  if (path && !segments.length) return;
+  await effect.setFlag(FLAG_SCOPE, FLAG_MOVE_PATH, [...(path ?? []), ...segments]);
+}
+
+/** Drop the segments of undone moves; «moving» comes off with the last of them. */
+async function forgetUndoneMoves(actor, keptMovementIds) {
+  const effect = movingEffectOf(actor);
+  const path = effect?.getFlag?.(FLAG_SCOPE, FLAG_MOVE_PATH);
+  if (!path?.length) return;
+  const kept = path.filter((segment) => keptMovementIds.has(segment.id));
+  if (kept.length === path.length) return;
+  if (kept.length) await effect.setFlag(FLAG_SCOPE, FLAG_MOVE_PATH, kept);
+  else await actor.deleteEmbeddedDocuments('ActiveEffect', [effect.id]);
+}
+
 /**
  * A token was updated: the statuses that end on its move / turn come off, and a move in the running combat
  * makes the actor «moving».
@@ -145,21 +207,50 @@ export async function handleTokenUpdate(tokenDocument, changes, options = {}, { 
   const events = tokenChangeEvents(changes);
   const actor = tokenDocument?.actor;
   if (!events.length || !actor) return events;
-  for (const event of events) await endStatuses(actor, event, registry);
-  if (events.includes(STATUS_EVENTS.MOVE) && options?.isUndo !== true && isTokenInCombat(tokenDocument, combat)) {
-    await hangStatus(actor, STATUS_IDS.MOVING, registry);
+
+  // Read the move before anything is awaited: the next one replaces `movement`, a picked turn changes the state.
+  let writePath = null;
+  if (events.includes(STATUS_EVENTS.MOVE) && isTokenInCombat(tokenDocument, combat)) {
+    if (options?.isUndo === true) {
+      const kept = new Set((tokenDocument.movementHistory ?? []).map((waypoint) => waypoint.movementId));
+      writePath = () => forgetUndoneMoves(actor, kept);
+    } else {
+      const combatant = findCombatant(combat, actor, tokenDocument);
+      const grid = tokenDocument.parent?.grid;
+      const segments = segmentsOfMovement(tokenDocument.movement, {
+        turn: movementTurnKey(combat.getFlag?.(FLAG_SCOPE, FLAG_COMBAT_STATE), combatant?.id, { forMove: true }),
+        metresPerPx: (Number(grid?.distance) || 1) / (Number(grid?.size) || 100),
+      });
+      writePath = () => recordMove(actor, segments, registry);
+    }
   }
+  for (const event of events) await endStatuses(actor, event, registry);
+  if (writePath) await queuePathWrite(actor, writePath);
   return events;
 }
 
 /**
- * The actor took an action in combat (anything but a move): the statuses that end on an action come off.
- * @param {{ actor?: Actor|null }} [action] payload of `spaceholder.combatActionTaken`
+ * The actor took an action in combat (anything but a move): the statuses that end on an action come off,
+ * except the one the action itself has just hung (`grantsStatus`).
+ * @param {{ actor?: Actor|null, kind?: 'action'|'attack', tags?: string[], grantsStatus?: string }} [action] payload of
+ *   `spaceholder.combatActionTaken`
  * @param {object} [registry]
  * @returns {Promise<number>} how many effects were removed
  */
-export function handleCombatAction({ actor = null } = {}, registry = CONFIG.statusEffects) {
-  return endStatuses(actor, STATUS_EVENTS.ACTION, registry);
+export function handleCombatAction({ actor = null, kind = 'action', tags = [], grantsStatus = '' } = {}, registry = CONFIG.statusEffects) {
+  const events = [STATUS_EVENTS.ACTION, ...tags.map(tagEvent)];
+  if (kind !== 'attack') events.push(STATUS_EVENTS.NON_ATTACK_ACTION);
+  return endStatuses(actor, events, registry, { keep: grantsStatus });
+}
+
+/**
+ * The actor's turn begins: what lasts until it comes off, combat readiness is hung.
+ * @param {Actor|null|undefined} actor
+ * @param {object} [registry] `CONFIG.statusEffects`
+ */
+export async function handleTurnStart(actor, registry = CONFIG.statusEffects) {
+  await endStatuses(actor, STATUS_EVENTS.TURN_START, registry);
+  await hangStatus(actor, STATUS_IDS.COMBAT_READY, registry);
 }
 
 /**
@@ -205,8 +296,7 @@ export function installStatusLifecycle() {
   // The turn starts: the picking GM's client fires this hook once per pick.
   Hooks.on('spaceholder.combatTurnPicked', (combat, { combatantId } = {}) => {
     if (!game.user?.isGM) return;
-    hangStatus(combat?.combatants?.get(combatantId)?.actor, STATUS_IDS.COMBAT_READY)
-      .catch(logFailure('hanging combat readiness'));
+    handleTurnStart(combat?.combatants?.get(combatantId)?.actor).catch(logFailure('updating statuses at turn start'));
   });
 
   Hooks.on('spaceholder.combatRoundStarted', (combat) => {

@@ -111,7 +111,9 @@
               "occupancyPct": 8,
               "maxHp": 44,
               "bleed": 1,
-              "tags": []
+              "tags": [
+                "visible"
+              ]
             },
             {
               "id": "ears",
@@ -120,7 +122,9 @@
               "occupancyPct": 4,
               "maxHp": 53,
               "bleed": 1,
-              "tags": []
+              "tags": [
+                "visible"
+              ]
             },
             {
               "id": "brain",
@@ -1262,21 +1266,15 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
+        "itemFunctions": {
           "isArmor": false,
-          "isActions": false,
-          "isModifiers": false,
           "isWeapon": true,
           "isAmmo": false,
           "isContainer": false
         },
         "weapon": {
           "version": 3,
+          "skill": "combat.ranged.firearms.shotgun",
           "ergonomics": {
             "overall": 130,
             "zones": {
@@ -1305,7 +1303,8 @@
             "readying": {
               "enabled": true,
               "value": 6
-            }
+            },
+            "aimSteps": 1
           },
           "lines": [
             {
@@ -1320,6 +1319,7 @@
               "payloadId": "",
               "aiming": 14,
               "trigger": 3,
+              "hipFire": true,
               "energyMult": {
                 "enabled": false,
                 "value": 100
@@ -1544,15 +1544,8 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
+        "itemFunctions": {
           "isArmor": false,
-          "isActions": false,
-          "isModifiers": false,
           "isWeapon": false,
           "isAmmo": true,
           "isContainer": false
@@ -1605,7 +1598,7 @@
                 "hardness": 1,
                 "armorDamageFactor": 100,
                 "armorDamageReduction": 100,
-                "speed": 0,
+                "speed": 400,
                 "payloadId": ""
               }
             ],
@@ -1729,15 +1722,8 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
+        "itemFunctions": {
           "isArmor": false,
-          "isActions": false,
-          "isModifiers": false,
           "isWeapon": false,
           "isAmmo": true,
           "isContainer": false
@@ -1790,7 +1776,7 @@
                 "hardness": 1,
                 "armorDamageFactor": 100,
                 "armorDamageReduction": 100,
-                "speed": 0,
+                "speed": 400,
                 "payloadId": ""
               }
             ],
@@ -1914,15 +1900,8 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
+        "itemFunctions": {
           "isArmor": false,
-          "isActions": false,
-          "isModifiers": false,
           "isWeapon": false,
           "isAmmo": true,
           "isContainer": false
@@ -1975,7 +1954,7 @@
                 "hardness": 1,
                 "armorDamageFactor": 100,
                 "armorDamageReduction": 100,
-                "speed": 0,
+                "speed": 400,
                 "payloadId": ""
               }
             ],
@@ -2180,15 +2159,8 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
-          "isArmor": true,
-          "isActions": false,
-          "isModifiers": false
+        "itemFunctions": {
+          "isArmor": true
         },
         "containerHostId": ""
       },

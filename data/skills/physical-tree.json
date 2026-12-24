@@ -42,6 +42,21 @@
               ]
             },
             {
+              "id": "combat.melee.blunt",
+              "weight": 2.5,
+              "labelKey": "SPACEHOLDER.Skills.Nodes.combat_melee_blunt",
+              "children": [
+                {
+                  "id": "combat.melee.blunt.mace",
+                  "weight": 4,
+                  "labelKey": "SPACEHOLDER.Skills.Nodes.combat_melee_blunt_mace",
+                  "children": [],
+                  "allowCustom": true,
+                  "customWeight": 5
+                }
+              ]
+            },
+            {
               "id": "combat.melee.thrown",
               "weight": 2.5,
               "labelKey": "SPACEHOLDER.Skills.Nodes.combat_melee_thrown",
@@ -156,6 +171,14 @@
                   "customWeight": 5
                 },
                 {
+                  "id": "combat.ranged.laser.sniper",
+                  "weight": 4,
+                  "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_laser_sniper",
+                  "children": [],
+                  "allowCustom": true,
+                  "customWeight": 5
+                },
+                {
                   "id": "combat.ranged.laser.heavy",
                   "weight": 4,
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_laser_heavy",
@@ -182,6 +205,14 @@
                   "id": "combat.ranged.plasma.rifle",
                   "weight": 4,
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_plasma_rifle",
+                  "children": [],
+                  "allowCustom": true,
+                  "customWeight": 5
+                },
+                {
+                  "id": "combat.ranged.plasma.sniper",
+                  "weight": 4,
+                  "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_plasma_sniper",
                   "children": [],
                   "allowCustom": true,
                   "customWeight": 5

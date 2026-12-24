@@ -992,88 +992,6 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   text-align: center;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
-.window-app.spaceholder .wearable-modifiers-block,
-.spaceholder .wearable-modifiers-block {
-  margin: 12px 0 0;
-  padding: 12px;
-  background: linear-gradient(135deg, var(--sh-surface-1), var(--sh-surface-2));
-  border: 1px solid var(--sh-border);
-  border-radius: var(--sh-radius-lg);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-}
-.window-app.spaceholder .wearable-modifiers-block > h3,
-.spaceholder .wearable-modifiers-block > h3 {
-  margin: 0 0 10px 0;
-  padding: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--sh-text-muted);
-}
-.window-app.spaceholder .wearable-modifiers-table,
-.spaceholder .wearable-modifiers-table {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border-radius: var(--sh-radius-md);
-  border: 1px solid var(--sh-border);
-}
-.window-app.spaceholder .wearable-modifiers-header,
-.spaceholder .wearable-modifiers-header {
-  display: grid;
-  grid-template-columns: 1fr 80px;
-  gap: 8px;
-  align-items: center;
-  padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.06);
-  border-bottom: 1px solid var(--sh-border);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--sh-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-.window-app.spaceholder .wearable-modifiers-header .col-target,
-.spaceholder .wearable-modifiers-header .col-target {
-  min-width: 0;
-}
-.window-app.spaceholder .wearable-modifiers-header .col-value,
-.spaceholder .wearable-modifiers-header .col-value {
-  text-align: center;
-}
-.window-app.spaceholder .wearable-modifiers-row,
-.spaceholder .wearable-modifiers-row {
-  display: grid;
-  grid-template-columns: 1fr 80px;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  background: var(--sh-surface-1);
-}
-.window-app.spaceholder .wearable-modifiers-row:last-child,
-.spaceholder .wearable-modifiers-row:last-child {
-  border-bottom: none;
-}
-.window-app.spaceholder .wearable-modifiers-row .col-target,
-.spaceholder .wearable-modifiers-row .col-target {
-  min-width: 0;
-}
-.window-app.spaceholder .wearable-modifiers-row .col-target select,
-.spaceholder .wearable-modifiers-row .col-target select {
-  width: 100%;
-  max-width: 220px;
-}
-.window-app.spaceholder .wearable-modifiers-row .col-value,
-.spaceholder .wearable-modifiers-row .col-value {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-}
-.window-app.spaceholder .wearable-modifiers-row .col-value input[type=number],
-.spaceholder .wearable-modifiers-row .col-value input[type=number] {
-  width: 56px;
-  text-align: center;
-}
 .window-app.spaceholder .wearable-coverage-management-container,
 .spaceholder .wearable-coverage-management-container {
   margin: 0;
@@ -1285,6 +1203,15 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   text-align: right;
   word-break: break-word;
   line-height: 1.25;
+}
+.window-app.spaceholder .sh-weapon-skill.spaceholder-aiming-arc-row,
+.spaceholder .sh-weapon-skill.spaceholder-aiming-arc-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.window-app.spaceholder .sh-weapon-skill.spaceholder-aiming-arc-row select,
+.spaceholder .sh-weapon-skill.spaceholder-aiming-arc-row select {
+  width: 100%;
 }
 .window-app.spaceholder .sh-weapon-attacks-toolbar,
 .spaceholder .sh-weapon-attacks-toolbar {
@@ -2001,22 +1928,13 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   --sh-sheet-frame-accent: #8a6fb1;
 }
 
-.window-app.spaceholder form:has(.sheet-body .tab[data-tab=tags].active),
-.spaceholder form:has(.sheet-body .tab[data-tab=tags].active) {
+.window-app.spaceholder form:has(.sheet-body .tab[data-tab=functions].active),
+.spaceholder form:has(.sheet-body .tab[data-tab=functions].active) {
   --sh-sheet-tab-accent: #aa7658;
 }
-.window-app.spaceholder.sheet .spaceholder-sheet-stack > .sheet-body:has(> .tab.active[data-tab=tags]),
-.spaceholder.sheet .spaceholder-sheet-stack > .sheet-body:has(> .tab.active[data-tab=tags]) {
+.window-app.spaceholder.sheet .spaceholder-sheet-stack > .sheet-body:has(> .tab.active[data-tab=functions]),
+.spaceholder.sheet .spaceholder-sheet-stack > .sheet-body:has(> .tab.active[data-tab=functions]) {
   --sh-sheet-frame-accent: #aa7658;
-}
-
-.window-app.spaceholder form:has(.sheet-body .tab[data-tab=modifiers].active),
-.spaceholder form:has(.sheet-body .tab[data-tab=modifiers].active) {
-  --sh-sheet-tab-accent: #5890a6;
-}
-.window-app.spaceholder.sheet .spaceholder-sheet-stack > .sheet-body:has(> .tab.active[data-tab=modifiers]),
-.spaceholder.sheet .spaceholder-sheet-stack > .sheet-body:has(> .tab.active[data-tab=modifiers]) {
-  --sh-sheet-frame-accent: #5890a6;
 }
 
 .window-app.spaceholder form:has(.sheet-body .tab[data-tab=items].active),
@@ -2254,13 +2172,9 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 .spaceholder nav.sheet-tabs.tabs .item[data-tab=settings] {
   --tab-accent: #8a6fb1;
 }
-.window-app.spaceholder nav.sheet-tabs.tabs .item[data-tab=tags],
-.spaceholder nav.sheet-tabs.tabs .item[data-tab=tags] {
+.window-app.spaceholder nav.sheet-tabs.tabs .item[data-tab=functions],
+.spaceholder nav.sheet-tabs.tabs .item[data-tab=functions] {
   --tab-accent: #aa7658;
-}
-.window-app.spaceholder nav.sheet-tabs.tabs .item[data-tab=modifiers],
-.spaceholder nav.sheet-tabs.tabs .item[data-tab=modifiers] {
-  --tab-accent: #5890a6;
 }
 .window-app.spaceholder nav.sheet-tabs.tabs .item[data-tab=items],
 .spaceholder nav.sheet-tabs.tabs .item[data-tab=items] {
@@ -2458,13 +2372,9 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 .spaceholder .sheet-body .tab .sh-tab-banner[data-tab=settings] {
   --banner-accent: #8a6fb1;
 }
-.window-app.spaceholder .sheet-body .tab .sh-tab-banner[data-tab=tags],
-.spaceholder .sheet-body .tab .sh-tab-banner[data-tab=tags] {
+.window-app.spaceholder .sheet-body .tab .sh-tab-banner[data-tab=functions],
+.spaceholder .sheet-body .tab .sh-tab-banner[data-tab=functions] {
   --banner-accent: #aa7658;
-}
-.window-app.spaceholder .sheet-body .tab .sh-tab-banner[data-tab=modifiers],
-.spaceholder .sheet-body .tab .sh-tab-banner[data-tab=modifiers] {
-  --banner-accent: #5890a6;
 }
 .window-app.spaceholder .sheet-body .tab .sh-tab-banner[data-tab=items],
 .spaceholder .sheet-body .tab .sh-tab-banner[data-tab=items] {
@@ -2798,41 +2708,41 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   margin: 0 0 16px 0;
   max-width: 220px;
 }
-.window-app.spaceholder .sh-item-tags-hint,
-.spaceholder .sh-item-tags-hint {
+.window-app.spaceholder .sh-item-functions-hint,
+.spaceholder .sh-item-functions-hint {
   margin: 0 0 12px 0;
   font-size: 12px;
   color: var(--sh-text-muted);
 }
-.window-app.spaceholder .sh-item-tags-list,
-.spaceholder .sh-item-tags-list {
+.window-app.spaceholder .sh-item-functions-list,
+.spaceholder .sh-item-functions-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-bottom: 16px;
 }
-.window-app.spaceholder .sh-item-tag-row,
-.spaceholder .sh-item-tag-row {
+.window-app.spaceholder .sh-item-function-row,
+.spaceholder .sh-item-function-row {
   display: flex;
   align-items: center;
   gap: 10px;
   font-weight: 600;
   cursor: pointer;
 }
-.window-app.spaceholder .sh-item-tag-row input,
-.spaceholder .sh-item-tag-row input {
+.window-app.spaceholder .sh-item-function-row input,
+.spaceholder .sh-item-function-row input {
   flex: 0 0 auto;
 }
-.window-app.spaceholder .sh-item-tags-apply-row,
-.spaceholder .sh-item-tags-apply-row {
+.window-app.spaceholder .sh-item-functions-apply-row,
+.spaceholder .sh-item-functions-apply-row {
   margin-top: 14px;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
 }
-.window-app.spaceholder .sh-item-tags-apply-btn,
-.spaceholder .sh-item-tags-apply-btn {
+.window-app.spaceholder .sh-item-functions-apply-btn,
+.spaceholder .sh-item-functions-apply-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2845,17 +2755,17 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   color: var(--sh-text);
   cursor: pointer;
 }
-.window-app.spaceholder .sh-item-tags-apply-btn:hover,
-.spaceholder .sh-item-tags-apply-btn:hover {
+.window-app.spaceholder .sh-item-functions-apply-btn:hover,
+.spaceholder .sh-item-functions-apply-btn:hover {
   background: color-mix(in srgb, var(--sh-accent) 32%, var(--sh-surface-3));
 }
-.window-app.spaceholder .sh-item-tags-apply-btn:focus-visible,
-.spaceholder .sh-item-tags-apply-btn:focus-visible {
+.window-app.spaceholder .sh-item-functions-apply-btn:focus-visible,
+.spaceholder .sh-item-functions-apply-btn:focus-visible {
   outline: 2px solid var(--sh-accent-strong);
   outline-offset: 2px;
 }
-.window-app.spaceholder .sh-item-tags-wearable-defaults,
-.spaceholder .sh-item-tags-wearable-defaults {
+.window-app.spaceholder .sh-item-functions-wearable-defaults,
+.spaceholder .sh-item-functions-wearable-defaults {
   margin-top: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--sh-border);
@@ -4901,10 +4811,6 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 .spaceholder .health-equipment-tag--armor {
   color: rgba(140, 180, 220, 0.95);
 }
-.window-app.spaceholder .health-equipment-tag--modifiers,
-.spaceholder .health-equipment-tag--modifiers {
-  color: rgba(200, 180, 120, 0.95);
-}
 .window-app.spaceholder .health-equipment-hint,
 .spaceholder .health-equipment-hint {
   margin: 6px 0 0;
@@ -6586,8 +6492,6 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   --sh-kind-color: #b4a8e8;
 }
 .spaceholder .sh-item-glyph--other,
-.spaceholder .sh-item-glyph--actions,
-.spaceholder .sh-item-glyph--modifiers,
 .spaceholder .sh-item-glyph--all {
   --sh-kind-color: var(--sh-text-muted);
 }
@@ -6686,6 +6590,137 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   box-shadow: 0 0 0 2px var(--sh-focus-ring);
   position: relative;
   z-index: 1;
+}
+
+.spaceholder .sh-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+}
+.spaceholder .sh-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 0;
+  height: 20px;
+  margin: 0;
+  padding: 0 7px;
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-sm);
+  background: var(--sh-surface-2, rgba(255, 255, 255, 0.07));
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.spaceholder .sh-tag--own {
+  border-style: dashed;
+}
+.spaceholder .sh-tag--add {
+  padding: 0 6px;
+  color: rgba(255, 255, 255, 0.55);
+}
+.spaceholder .sh-tag.is-off {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.spaceholder button.sh-tag:hover,
+.spaceholder button.sh-tag:focus-visible {
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+.spaceholder input[type=text].sh-tag-row__input {
+  flex: 0 0 auto;
+  width: 130px;
+  height: 20px;
+  min-height: 0;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.spaceholder input[type=text].sh-tag-row__input[hidden] {
+  display: none;
+}
+.spaceholder .sh-character-header .sh-tag-row,
+.spaceholder .sh-item-header .sh-tag-row {
+  position: absolute;
+  z-index: 3;
+  max-height: 66px;
+  overflow-y: auto;
+}
+.spaceholder .sh-character-header .sh-tag-row {
+  left: 264px;
+  right: 200px;
+  top: 48px;
+}
+.spaceholder .sh-item-header .sh-tag-row {
+  left: 244px;
+  right: 0;
+  top: 58px;
+}
+
+.spaceholder-inspect .sh-inspect {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+.spaceholder-inspect .sh-inspect__head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.spaceholder-inspect .sh-inspect__portrait {
+  flex: 0 0 auto;
+  width: 110px;
+  height: 110px;
+  object-fit: contain;
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-sm);
+}
+.spaceholder-inspect .sh-inspect__name {
+  margin: 0 0 6px;
+  border: none;
+  font-size: 22px;
+  font-weight: 700;
+}
+.spaceholder-inspect .sh-inspect__section h3 {
+  margin: 0 0 4px;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+}
+.spaceholder-inspect .sh-inspect__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.spaceholder-inspect .sh-inspect__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+.spaceholder-inspect .sh-inspect__item img {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border: none;
+}
+.spaceholder-inspect .sh-inspect__item-name {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+.spaceholder-inspect .sh-inspect__state {
+  color: rgba(255, 255, 255, 0.7);
+}
+.spaceholder-inspect .sh-inspect__state--bad {
+  color: #ff8a8a;
 }
 
 .window-app.spaceholder .inventory-panel,
@@ -8106,7 +8141,7 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 #spaceholder-token-quick-hud .sh-token-quick-hud__status,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__status {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   min-width: 0;
@@ -8803,6 +8838,10 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   border: 1px solid var(--sh-border);
   border-radius: 6px;
   background: var(--sh-border);
+}
+#spaceholder-token-quick-hud .sh-token-quick-hud__aim-btn--wide,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim-btn--wide {
+  grid-column: 1/-1;
 }
 #spaceholder-token-quick-hud .sh-token-quick-hud__aim-btn,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim-btn {

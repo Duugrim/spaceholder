@@ -44,21 +44,15 @@
         "showInQuickbar": false
       }
     },
-    "modifiers": {
-      "abilities": [],
-      "derived": [],
-      "params": []
-    },
-    "itemTags": {
+    "itemFunctions": {
       "isArmor": false,
-      "isActions": false,
-      "isModifiers": false,
       "isWeapon": true,
       "isAmmo": false,
       "isContainer": false
     },
     "weapon": {
       "version": 3,
+      "skill": "combat.melee.blunt.mace",
       "ergonomics": {
         "overall": 100,
         "zones": {
@@ -87,7 +81,8 @@
         "readying": {
           "enabled": true,
           "value": 5
-        }
+        },
+        "aimSteps": 0
       },
       "lines": [
         {
@@ -102,6 +97,7 @@
           "payloadId": "melee_sword_cut",
           "aiming": 10,
           "trigger": 3,
+          "hipFire": false,
           "energyMult": {
             "enabled": false,
             "value": 100

@@ -9,7 +9,9 @@
 import {
   HIT_RESISTANCE_STATES,
   computeHitResistance,
+  computeShotConfidence,
   createTokenJudge,
+  hitResistanceRange,
   judgeShot,
   normalizeHitResistanceMod,
   zoneConfidence,
@@ -37,11 +39,71 @@ assert('zones: unknown / missing counts as green',
 // --- resistance ------------------------------------------------------------------------------------
 assert('resistance: no state, no modifier → 0', computeHitResistance().value === 0);
 assert('resistance: combat ready → 1', computeHitResistance({ states: ['combatReady'] }).value === 1);
-assert('resistance: the table (combatReady 1, moving 2, cover 3, hidden 5)',
-  Object.entries({ combatReady: 1, moving: 2, cover: 3, hidden: 5 })
-    .every(([id, v]) => computeHitResistance({ states: [id] }).value === v && HIT_RESISTANCE_STATES[id] === v));
-assert('resistance: states do not add up, the highest counts',
-  computeHitResistance({ states: ['combatReady', 'cover', 'moving'] }).value === 3);
+assert('resistance: the table (combatReady 1, moving 2, dodging 3, cover 3; hidden has none)',
+  Object.entries({ combatReady: 1, moving: 2, dodging: 3, cover: 3, hidden: 0 })
+    .every(([id, v]) => computeHitResistance({ states: [id] }).value === v && (HIT_RESISTANCE_STATES[id] ?? 0) === v));
+assert('resistance: within a source the highest state counts',
+  computeHitResistance({ states: ['combatReady', 'moving'] }).value === 2
+  && computeHitResistance({ states: ['dodging', 'combatReady', 'moving'] }).value === 3
+  && computeHitResistance({ states: ['hidden', 'cover'] }).value === 3);
+assert('resistance: a lying man, from afar only', computeHitResistance({ states: ['prone'] }).value === 1
+  && computeHitResistance({ states: ['prone'], prone: 0 }).value === 0 && computeHitResistance({ states: ['prone'], cover: 2 }).value === 2
+  && Object.values(hitResistanceRange({ statuses: ['prone'], system: {} })).join() === '0,1');
+assert('resistance: movement and concealment add up',
+  computeHitResistance({ states: ['combatReady', 'cover'] }).value === 4
+  && computeHitResistance({ states: ['combatReady', 'moving', 'cover'] }).value === 5
+  && computeHitResistance({ states: ['dodging', 'cover'] }).value === 6);
+assert('resistance: only the states that count are named',
+  computeHitResistance({ states: ['cover', 'combatReady', 'moving'] }).states.join() === 'moving,cover');
+
+assert('resistance: what «moving» gives can come from the shot',
+  computeHitResistance({ states: ['moving'], moving: 4 }).value === 4
+  && computeHitResistance({ states: ['moving', 'cover'], moving: 1 }).value === 4
+  && computeHitResistance({ states: ['moving', 'dodging'], moving: 4 }).stateValues.moving === 4
+  && computeHitResistance({ states: ['moving', 'dodging'], moving: 1 }).states.join() === 'dodging'
+  && computeHitResistance({ states: ['combatReady', 'moving'], moving: 1 }).states.join() === 'moving');
+{
+  const range = (statuses, hasPath) => Object.values(hitResistanceRange({ statuses, system: {} }, hasPath)).join();
+  assert('range: a run depends on the shooter, the rest does not',
+    range(['moving'], true) === '1,4' && range(['moving'], false) === '2,2'
+    && range(['dodging', 'moving', 'cover'], true) === '6,7' && range(['cover'], true) === '3,3');
+}
+
+assert('resistance: a cover on the line of fire replaces the status',
+  computeHitResistance({ states: ['cover', 'moving'], cover: 0 }).value === 2
+  && computeHitResistance({ states: [], cover: 2 }).states.join() === 'cover'
+  && computeHitResistance({ states: ['cover'], cover: 1 }).value === 1);
+assert('range: a cover near by may hide or not',
+  Object.values(hitResistanceRange({ statuses: ['combatReady'], system: {} }, false, true)).join() === '1,4');
+{
+  const line = { share: 0.5, open: ['head'], hidden: { leg: [] } };
+  const mode = (zone, options = {}) => {
+    const verdict = createTokenJudge({
+      confidence: zoneConfidence(zone),
+      resistanceFor: (token, { cover } = {}) => computeHitResistance({ states: token.states, cover }),
+      coverFor: () => options.line ?? line,
+      throughCover: options.through,
+    })({ object: { states: ['moving'] } });
+    return verdict.pass ? 'miss' : `${verdict.cover.mode}${verdict.details.hard ? ' hard' : ''}`;
+  };
+  // Moving 2, in cover 2.
+  assert('cover: what a shot may hit', ['red', 'orange', 'yellow', 'green'].map((z) => mode(z)).join() === 'miss,any hard,any,open',
+    ['red', 'orange', 'yellow', 'green'].map((z) => mode(z)));
+  assert('cover: through it on purpose', mode('yellow', { through: true }) === 'hidden' && mode('red', { through: true }) === 'miss');
+  assert('cover: nothing in the open, nothing to choose', mode('purple', { line: { ...line, share: 1, open: [] } }) === 'hidden');
+}
+
+// --- the shooter's states --------------------------------------------------------------------------
+{
+  const green = computeShotConfidence('green', ['dodging', 'combatReady']);
+  assert('confidence: a dodging shooter loses 3, the reason is named',
+    green.value === 2 && green.states.length === 1 && green.states[0].id === 'dodging' && green.states[0].value === -3, green);
+  assert('confidence: other states of the shooter change nothing',
+    computeShotConfidence('yellow', ['moving', 'cover']).value === 3 && computeShotConfidence('red').value === 1);
+  assert('confidence: below zero misses a target that does not resist',
+    judgeShot(computeShotConfidence('orange', ['dodging']).value, 0) === 'miss'
+    && judgeShot(computeShotConfidence('yellow', ['dodging']).value, 0) === 'hard');
+}
 assert('resistance: unknown states are ignored', computeHitResistance({ states: ['bogus'] }).value === 0
   && computeHitResistance({ states: ['bogus', 'combatReady'] }).states.join() === 'combatReady');
 assert('resistance: the flat modifier adds to the base',
@@ -62,7 +124,9 @@ assert('verdict: greater hits, equal hits hard, lower misses',
   assert('table: combat ready — red is hard', row(['combatReady']) === 'hard hit hit hit hit', row(['combatReady']));
   assert('table: moving — orange is hard', row(['moving']) === 'miss hard hit hit hit', row(['moving']));
   assert('table: in cover — yellow is hard', row(['cover']) === 'miss miss hard hit hit', row(['cover']));
-  assert('table: hidden — green is hard', row(['hidden']) === 'miss miss miss hard hit', row(['hidden']));
+  assert('table: combat ready in cover — green is clean', row(['combatReady', 'cover']) === 'miss miss miss hit hit', row(['combatReady', 'cover']));
+  assert('table: moving in cover — green is hard', row(['moving', 'cover']) === 'miss miss miss hard hit', row(['moving', 'cover']));
+  assert('table: dodging in cover — purple is hard', row(['dodging', 'cover']) === 'miss miss miss miss hard', row(['dodging', 'cover']));
 }
 
 // --- the judge ---------------------------------------------------------------------------------------

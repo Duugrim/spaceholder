@@ -86,7 +86,7 @@ function _hitTitle(look, impact) {
   else if (look.aim === 'full') bits.push(_L(`${I18N}.Hit.Aim.full`, 'Full hit'));
   else if (look.aim === 'ramp') bits.push(_F(`${I18N}.Hit.Aim.ramp`, { percent: _percent(look.aimT) }, 'Glancing'));
   if (impact.hard) bits.push(_F(`${I18N}.Hit.Hard`, { why: impact.hard }, `Penalty: ${impact.hard}`));
-  if (impact.aim) bits.push(_F(`${I18N}.Hit.AimedAt`, { target: _L(`SPACEHOLDER.AimTarget.${impact.aim}`, impact.aim) }, impact.aim));
+  if (impact.aim) bits.push(_F(`${I18N}.Hit.AimedAt`, { target: impact.aimedPart || _L(`SPACEHOLDER.AimTarget.${impact.aim}`, impact.aim) }, impact.aim));
   switch (look.result) {
     case 'wound':
       bits.push(impact.body?.share === undefined
@@ -98,6 +98,7 @@ function _hitTitle(look, impact) {
     default:
       bits.push(_L(`${I18N}.Hit.Result.${look.result}`, look.result));
   }
+  if (impact.push?.outcome) bits.push(_L(`SPACEHOLDER.PenetrationView.Hit.PushOutcome.${impact.push.outcome}`, impact.push.outcome));
   return bits.join(' · ');
 }
 

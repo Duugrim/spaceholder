@@ -38,6 +38,16 @@
     line-height: 1.25;
   }
 
+  // Ветка навыков: имена длинные, поле во всю ширину
+  .sh-weapon-skill.spaceholder-aiming-arc-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+
+    select {
+      width: 100%;
+    }
+  }
+
   .sh-weapon-attacks-toolbar {
     display: flex;
     flex-direction: row;

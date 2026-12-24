@@ -23,6 +23,7 @@ import {
   registerSpaceholderStatusEffects,
   statusFitsActorType,
   tokenChangeEvents,
+  tagEvent,
 } from './status-effects.mjs';
 import { HIT_RESISTANCE_STATES } from './shot-confidence.mjs';
 
@@ -84,7 +85,7 @@ assert(
 );
 assert(
   'combat statuses are limited to actor types that fight',
-  SPACEHOLDER_STATUS_EFFECTS.every((s) => Array.isArray(s.hud?.actorTypes) && s.hud.actorTypes.length > 0),
+  SPACEHOLDER_STATUS_EFFECTS.every((s) => s.hud === false || Array.isArray(s.hud?.actorTypes) && s.hud.actorTypes.length > 0),
 );
 
 for (const code of ['en', 'ru']) {
@@ -124,7 +125,7 @@ assert(
 const events = Object.values(STATUS_EVENTS);
 assert(
   'every endOn of a definition is a known event',
-  SPACEHOLDER_STATUS_EFFECTS.every((s) => (s.endOn ?? []).every((e) => events.includes(e))),
+  SPACEHOLDER_STATUS_EFFECTS.every((s) => (s.endOn ?? []).every((e) => events.includes(e) || e === tagEvent('breaksMovement'))),
 );
 assert(
   'every state of the hit-resistance table is a defined status',
@@ -157,8 +158,9 @@ assert('actor types: a status without hud.actorTypes fits anyone', statusFitsAct
 
 const ends = (statusIds, own) => [...endEventsOf(statusIds, own, registry)].sort().join();
 assert('endOn: combat ready ends with the combat', ends(['combatReady']) === 'combatEnd');
-assert('endOn: moving ends on another action, with the round and with the combat', ends(['moving']) === 'action,combatEnd,roundStart');
-assert('endOn: cover and hidden end when the token moves', ends(['cover']) === 'move' && ends(['hidden']) === 'move');
+assert('endOn: moving ends on another action, with the round and with the combat', ends(['moving']) === 'combatEnd,fall,roundStart,tag:breaksMovement');
+assert('endOn: balance comes back with the turn', ends(['offBalance']) === 'combatEnd,turnStart' && ends(['prone']) === '');
+assert('endOn: cover and hidden end when the token moves, hidden also when it aims', ends(['cover']) === 'move' && ends(['hidden']) === 'aim,move');
 assert('endOn: an effect that is not a status carries its own list', ends([], ['move', 'turn']) === 'move,turn');
 assert('endOn: own list and statuses add up', ends(['cover'], ['turn']) === 'move,turn');
 assert('endOn: nothing for an unknown status or a bad own list', ends(['nope'], 'move') === '');
@@ -166,6 +168,7 @@ assert('endOn: nothing for an unknown status or a bad own list', ends(['nope'], 
 assert('token change: a position change is a move', tokenChangeEvents({ x: 10 }).join() === 'move' && tokenChangeEvents({ y: 0 }).join() === 'move');
 assert('token change: a facing change is a turn', tokenChangeEvents({ rotation: 90 }).join() === 'turn');
 assert('token change: both', tokenChangeEvents({ x: 1, rotation: 5 }).join() === 'move,turn');
+assert('token change: the pointer of the token turned', tokenChangeEvents({ flags: { spaceholder: { tokenpointerDirection: 0 } } }).join() === 'turn');
 assert('token change: anything else is neither', tokenChangeEvents({ name: 'A', hidden: true }).length === 0
   && tokenChangeEvents(null).length === 0 && tokenChangeEvents(undefined).length === 0);
 
@@ -183,7 +186,7 @@ assert('palette: fantasy and generic statuses leave the HUD', ['silence', 'curse
   .every((id) => palette.statusEffects[id].hud === false), hiddenNow);
 assert('palette: the ones with a meaning here stay', ['dead', 'unconscious', 'prone', 'bleeding', 'poison']
   .every((id) => palette.statusEffects[id].hud !== false), offered(palette));
-assert('palette: the system statuses are untouched', ids.every((id) => offered(palette).includes(id)));
+assert('palette: the system statuses are untouched', ids.every((id) => offered(palette).includes(id) || id === 'aiming'));
 assert('palette: only the registered ids are reported', [...hiddenNow].sort().join() === ['bless', 'curse', 'fly', 'silence', 'target', 'upgrade'].join(), hiddenNow);
 assert('palette: hidden statuses stay registered (effects that carry them still work)',
   palette.statusEffects.some((s) => s.id === 'curse'));

@@ -23,7 +23,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 900,
       "payloadId": ""
      }
     ],
@@ -53,7 +53,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 900,
       "payloadId": ""
      }
     ],
@@ -97,7 +97,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 440,
       "payloadId": ""
      }
     ],
@@ -127,7 +127,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 440,
       "payloadId": ""
      }
     ],
@@ -171,7 +171,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 890,
       "payloadId": ""
      }
     ],
@@ -201,7 +201,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 890,
       "payloadId": ""
      }
     ],
@@ -245,7 +245,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 400,
       "payloadId": ""
      }
     ],
@@ -275,7 +275,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 400,
       "payloadId": ""
      }
     ],
@@ -319,7 +319,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 450,
       "payloadId": ""
      }
     ],
@@ -349,7 +349,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 450,
       "payloadId": ""
      }
     ],
@@ -393,7 +393,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 920,
       "payloadId": ""
      }
     ],
@@ -423,7 +423,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 920,
       "payloadId": ""
      }
     ],
@@ -467,7 +467,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 715,
       "payloadId": ""
      }
     ],
@@ -497,7 +497,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 715,
       "payloadId": ""
      }
     ],
@@ -541,7 +541,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 715,
       "payloadId": ""
      }
     ],
@@ -571,7 +571,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 715,
       "payloadId": ""
      }
     ],
@@ -615,7 +615,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 830,
       "payloadId": ""
      }
     ],
@@ -645,7 +645,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 830,
       "payloadId": ""
      }
     ],
@@ -689,7 +689,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 370,
       "payloadId": ""
      }
     ],
@@ -719,7 +719,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 370,
       "payloadId": ""
      }
     ],
@@ -763,7 +763,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 500,
       "payloadId": ""
      }
     ],
@@ -793,7 +793,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 500,
       "payloadId": ""
      }
     ],
@@ -837,7 +837,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 100,
       "payloadId": ""
      }
     ],
@@ -867,7 +867,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 100,
       "payloadId": ""
      }
     ],
@@ -911,7 +911,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 100,
       "payloadId": ""
      }
     ],
@@ -941,7 +941,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 100,
       "payloadId": ""
      }
     ],
@@ -7533,7 +7533,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 370,
       "payloadId": ""
      }
     ],
@@ -7563,7 +7563,7 @@
       "hardness": 1,
       "armorDamageFactor": 100,
       "armorDamageReduction": 100,
-      "speed": 0,
+      "speed": 370,
       "payloadId": ""
      }
     ],

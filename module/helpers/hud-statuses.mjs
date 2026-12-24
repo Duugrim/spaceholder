@@ -8,8 +8,11 @@
 import { STATUS_IDS, activeBlockers, statusFitsActorType } from './status-effects.mjs';
 import { HIT_RESISTANCE_STATES } from './shot-confidence.mjs';
 
+/** Statuses with actions of their own. */
+const NOT_SWITCHES = [STATUS_IDS.AIMING, STATUS_IDS.OFF_BALANCE, STATUS_IDS.PRONE];
+
 /** Statuses the quick HUD offers as switches, in HUD order (the order of the system registry). */
-export const HUD_STATE_STATUS_IDS = Object.freeze(Object.values(STATUS_IDS));
+export const HUD_STATE_STATUS_IDS = Object.freeze(Object.values(STATUS_IDS).filter((id) => !NOT_SWITCHES.includes(id)));
 
 /**
  * @typedef {object} StatusChip

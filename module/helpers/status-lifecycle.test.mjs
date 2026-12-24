@@ -14,9 +14,11 @@ import {
   endStatuses,
   endStatusesInCombat,
   handleCombatAction,
+  handleTurnStart,
   handleTokenUpdate,
   hangStatus,
   isTokenInCombat,
+  movePathOf,
 } from './status-lifecycle.mjs';
 
 let failed = 0;
@@ -147,8 +149,8 @@ for (const blocker of ['dead', 'unconscious']) {
   assert('end: a move takes cover and hiding off, not the rest', (await endStatuses(a, 'move', registry)) === 2 && names(a) === 'combatReady,moving');
   assert('end: a new round takes «moving» off', (await endStatuses(a, 'roundStart', registry)) === 1 && names(a) === 'combatReady');
   assert('end: the end of the combat takes combat readiness off', (await endStatuses(a, 'combatEnd', registry)) === 1 && names(a) === '');
-  assert('end: an action takes «moving» off',
-    (await endStatuses(actor({ has: ['moving', 'cover', 'combatReady'] }), 'action', registry)) === 1);
+  assert('end: an action that breaks movement takes «moving» off',
+    (await endStatuses(actor({ has: ['moving', 'cover', 'combatReady'] }), 'tag:breaksMovement', registry)) === 1);
   assert('end: nothing to take off — no call', (await endStatuses(a, 'move', registry)) === 0 && a.log.at(-1) === 'delete:1');
 }
 {
@@ -166,8 +168,21 @@ for (const blocker of ['dead', 'unconscious']) {
 
 {
   const a = actor({ has: ['moving', 'cover', 'combatReady'] });
-  assert('action: it takes «moving» off and leaves cover and readiness', (await handleCombatAction({ actor: a }, registry)) === 1 && names(a) === 'combatReady,cover', names(a));
+  assert('action: it takes «moving» off and leaves cover and readiness', (await handleCombatAction({ actor: a, tags: ['breaksMovement'] }, registry)) === 1 && names(a) === 'combatReady,cover', names(a));
+  const dodger = actor({ has: ['moving', 'dodging'] });
+  await handleCombatAction({ actor: dodger, kind: 'attack', tags: ['breaksMovement'] }, registry);
+  assert('action: an attack takes «moving» off and leaves dodging', names(dodger) === 'dodging', names(dodger));
+  await handleCombatAction({ actor: dodger, tags: ['breaksMovement'], grantsStatus: 'dodging' }, registry);
+  assert('action: an action does not end the status it hangs', names(dodger) === 'dodging', names(dodger));
+  await handleCombatAction({ actor: dodger, tags: ['breaksMovement'] }, registry);
+  assert('action: any other action ends dodging', names(dodger) === '', names(dodger));
+  const next = actor({ has: ['dodging', 'cover'] });
+  await handleTurnStart(next, registry);
+  assert('turn start: dodging ends, combat readiness is hung, cover stays', names(next) === 'combatReady,cover', names(next));
   assert('action: no actor, nothing happens', (await handleCombatAction({}, registry)) === 0 && (await handleCombatAction(undefined, registry)) === 0);
+  const runner = actor({ has: ['moving'] });
+  await handleCombatAction({ actor: runner, tags: ['weapon', 'attack'] }, registry);
+  assert('action: without the tag it leaves «moving»', names(runner) === 'moving');
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -208,6 +223,44 @@ assert('combat: another token, a combat that has not started, no combat',
   const a = actor();
   await handleTokenUpdate(token('T1', a), { x: 5 }, { isUndo: true }, { combat: combatWith('T1'), registry });
   assert('undoing a move does not make the actor «moving»', names(a) === '');
+}
+{
+  // An effect that keeps flags, as the path of a move needs.
+  const flags = {};
+  const a = actor();
+  const plainToggle = a.toggleStatusEffect;
+  a.toggleStatusEffect = async (id, options) => {
+    await plainToggle(id, options);
+    const added = a.effects.at(-1);
+    added.getFlag = (scope, key) => flags[key];
+    added.setFlag = async (scope, key, value) => { flags[key] = value; };
+  };
+  const state = { round: 1, startedTurnsByCombatant: { C1: 0 }, activeTurn: null, turnPick: { active: true, eligibleCombatantIds: ['C1'] } };
+  const combat = { started: true, combatants: { contents: [{ id: 'C1', tokenId: 'T1' }] }, getFlag: () => state };
+  const move = (id, x, y, from) => ({
+    id: 'T1', actor: a, parent: { grid: { size: 100, distance: 1 } },
+    movement: { id, origin: from, passed: { waypoints: [{ x, y }] } },
+    movementHistory: [],
+  });
+  const context = { combat, registry };
+  await handleTokenUpdate(move('M1', 300, 0, { x: 0, y: 0 }), { x: 300 }, {}, context);
+  assert('path: not of this turn until the turn starts', movePathOf(a, { id: 'T1' }, combat).length === 0);
+  state.startedTurnsByCombatant.C1 = 1;
+  state.activeTurn = { combatantId: 'C1' };
+  assert('path: the move that starts a turn belongs to it', movePathOf(a, { id: 'T1' }, combat)[0]?.dx === 3, flags);
+  await Promise.all([
+    handleTokenUpdate(move('M2', 300, 200, { x: 300, y: 0 }), { y: 200 }, {}, context),
+    handleTokenUpdate(move('M3', 300, 100, { x: 300, y: 200 }), { y: 100 }, {}, context),
+  ]);
+  assert('path: moves at once are all kept', movePathOf(a, { id: 'T1' }, combat).map((s) => s.id).join() === 'M1,M2,M3', flags);
+  const undone = { ...move('U', 300, 0, { x: 300, y: 200 }), movementHistory: [{ movementId: 'M1' }] };
+  await handleTokenUpdate(undone, { y: 0 }, { isUndo: true }, context);
+  assert('path: an undone move takes its part away', movePathOf(a, { id: 'T1' }, combat).map((s) => s.id).join() === 'M1');
+  state.startedTurnsByCombatant.C1 = 2;
+  assert('path: the next turn starts from nothing', movePathOf(a, { id: 'T1' }, combat).length === 0);
+  await handleTokenUpdate({ ...undone, movementHistory: [] }, { x: 0 }, { isUndo: true }, context);
+  assert('path: with the last move undone the actor is not «moving»', names(a) === '');
+  assert('path: a status hung by hand has none', movePathOf(actor({ has: ['moving'] }), null, combat) === null);
 }
 {
   const a = actor({ has: ['cover'] });

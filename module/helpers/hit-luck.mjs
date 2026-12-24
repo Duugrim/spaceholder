@@ -60,12 +60,17 @@ export function clockToHitFace(clock) {
  *   stepFor: (collision: object) => ({ blocks: boolean, blockCollision?: object }|null),
  *   carryAt: (distance: number) => (object[]|null)
  * }|null} [wallPlan] optional wall penetration plan; without it every wall stops the walk
- * @param {{ judgeToken?: (collision: object) => ({ pass?: boolean, details?: object }|null) }} [options]
+ * @param {{
+ *   judgeToken?: (collision: object) => ({ pass?: boolean, details?: object, cover?: object }|null),
+ *   passCover?: (collision: object, cover: object) => ({ events?: object[], block?: object, details?: object }|null)
+ * }} [options]
  *   `judgeToken(collision)`: `{ pass: true }` flies past the token; `details` are merged into the
- *   collision's (or the pass record's) details
+ *   collision's (or the pass record's) details. `passCover(collision, verdict.cover)` runs the projectile through
+ *   the cover in front of the token: `block` — the cover stopped it, this is what it hit instead; `events` go into
+ *   `details.wallsBefore` and `details.coverEvents`
  * @returns {Array} collisions to record (possibly empty: the projectile flew past everything)
  */
-export function walkProjectileCollisions(collisions, onHit, passState, wallPlan = null, { judgeToken = null } = {}) {
+export function walkProjectileCollisions(collisions, onHit, passState, wallPlan = null, { judgeToken = null, passCover = null } = {}) {
   const reached = [];
   const firstOnly = onHit !== 'next';
   let walked = -Infinity;
@@ -77,6 +82,7 @@ export function walkProjectileCollisions(collisions, onHit, passState, wallPlan 
       break;
     }
     if (passState.passedTokens.has(collision.object)) continue;
+    let cover = null;
     if (typeof judgeToken === 'function') {
       const verdict = judgeToken(collision) ?? {};
       const details = verdict.details ? { ...collision.details, ...verdict.details } : collision.details;
@@ -86,6 +92,7 @@ export function walkProjectileCollisions(collisions, onHit, passState, wallPlan 
         continue;
       }
       collision.details = details;
+      cover = verdict.cover ?? null;
     }
     const carry = wallPlan?.carryAt?.(collision.distance) ?? null;
     if (carry) collision.details = { ...collision.details, carry };
@@ -93,6 +100,17 @@ export function walkProjectileCollisions(collisions, onHit, passState, wallPlan 
       .filter((event) => event.entryDistance > walked && event.entryDistance <= collision.distance + 1e-6);
     if (wallsBefore.length) collision.details = { ...collision.details, wallsBefore };
     if (Number.isFinite(collision.distance)) walked = collision.distance;
+    const met = cover ? passCover?.(collision, cover) : null;
+    if (met) {
+      const events = met.events ?? [];
+      const target = met.block ?? collision;
+      target.details = { ...target.details, ...met.details, coverEvents: events };
+      if (events.length) target.details.wallsBefore = [...(collision.details?.wallsBefore ?? []), ...events];
+      if (met.block) {
+        reached.push(met.block);
+        break;
+      }
+    }
     reached.push(collision);
     if (firstOnly) break;
   }
@@ -132,6 +150,8 @@ function carriedDamage(applications) {
  * @param {number} args.level the falloff level `exit` carries (share of the muzzle energy, 0–1)
  * @param {{ passedTokens: Set<any>, passedThrough: object[] }} args.passState per-shot state, mutated
  * @param {((collision: object) => ({ pass?: boolean, details?: object }|null))|null} [args.judgeToken]
+ * @param {((collision: object, cover: object, flight: { applications: object[], level: number }) => (object|null))|null} [args.passCover]
+ *   see {@link walkProjectileCollisions}; `flight` is what left the body
  * @param {(collisions: object[], applications: object[], level: number) => (object|null)} args.planWalls
  *   wall plan (`planWallPasses` result) for the walls among `collisions`; `null` — every wall stops
  * @param {(collision: object) => number} args.levelAt falloff level at a collision (0–1)
@@ -151,6 +171,7 @@ export async function followProjectileThroughBodies({
   level,
   passState,
   judgeToken = null,
+  passCover = null,
   planWalls,
   levelAt,
   scale,
@@ -166,11 +187,15 @@ export async function followProjectileThroughBodies({
     if (carriedDamage(applications) < MIN_CARRY_DAMAGE) return { hits, wallEvents, end: { reason: 'spent' } };
 
     const plan = planWalls?.(remaining, applications, currentLevel) ?? null;
-    const [next] = walkProjectileCollisions(remaining, 'stop', passState, plan, { judgeToken });
+    const [next] = walkProjectileCollisions(remaining, 'stop', passState, plan, {
+      judgeToken,
+      passCover: passCover && ((collision, cover) => passCover(collision, cover, { applications, level: currentLevel })),
+    });
     // Only the walls the projectile really met: not those behind the token it reaches.
     const limit = next ? next.distance : Infinity;
     if (plan?.events) wallEvents.push(...plan.events.filter((event) => event.entryDistance <= limit + 1e-6));
     if (!next) return { hits, wallEvents, end: { reason: 'range' } };
+    wallEvents.push(...(next.details?.coverEvents ?? []));
 
     hits.push(next);
     if (next.type !== 'token') return { hits, wallEvents, end: { reason: 'wall', collision: next } };

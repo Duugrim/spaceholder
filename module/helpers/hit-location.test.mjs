@@ -110,6 +110,15 @@ assert('nothing weighs anything: no part', pickWeightedPart({ a: 0 }) === null &
   assert('nothing left of the body: nothing is hit', pickHitParts(gone, { offset: 0, config: CONFIG }).slots.length === 0);
 }
 {
+  const at = (weight, only = null) => Array.from({ length: 400 }, () => pickHitParts(human, {
+    aim: 'center', aimedPart: { slot: 'leftHand', weight }, offset: 0.5, only, config: CONFIG,
+  }));
+  const share = (rolls) => rolls.filter(({ slots }) => slots[0] === 'leftHand').length / rolls.length;
+  assert('the part aimed at goes before the aim target', at(1)[0].atPart === true && pickHitParts(human, { aim: 'center', offset: 0, config: CONFIG }).atPart === false);
+  assert('it gets likelier with its weight, but is not certain', share(at(4)) < share(at(64)) && share(at(64)) < 1);
+  assert('hidden behind a cover it is not aimed at', at(64, ['head']).every(({ slots, atPart }) => slots[0] === 'head' && !atPart));
+}
+{
   const flat = body('humanoid', (parts) => { delete parts.neck.silhouette; });
   const rolls = new Set(Array.from({ length: 200 }, () => pickHitParts(flat, { offset: 1, config: CONFIG }).slots[0]));
   assert('a body without silhouettes: any of the parts aimed at, by chance', [...rolls].sort().join() === 'lowerTorso,upperTorso', [...rolls]);

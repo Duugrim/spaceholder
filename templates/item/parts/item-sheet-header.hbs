@@ -42,5 +42,6 @@
         <input name="name" type="text" value="{{item.name}}" placeholder="{{localize 'SPACEHOLDER.Placeholder.Name'}}"/>
       {{/if}}
     </h1>
+    {{#if tagRow}}{{> "systems/spaceholder/templates/partials/sh-tag-row.hbs" row=tagRow}}{{/if}}
   </div>
 </header>

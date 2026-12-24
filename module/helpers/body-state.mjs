@@ -190,3 +190,22 @@ export function classifyOutcome({ bodyParts, death, bleeding }, { hitSlot, damag
   if (total >= thresholds.graze) return result('graze');
   return result('stopped');
 }
+
+/**
+ * What can be seen of the state of a body: no numbers and no organs.
+ * @param {object|null|undefined} health `system.health` of a prepared actor
+ * @returns {{ dead: boolean, dying: boolean, bleeding: boolean, lost: string[], disabled: string[], wounded: string[] }}
+ *   names of parts; a part is in one list only, one lost with the part above it in none
+ */
+export function visibleWounds(health) {
+  const state = { dead: !!health?.dead?.dead, dying: false, bleeding: (Number(health?.bleeding?.rate) || 0) > 0, lost: [], disabled: [], wounded: [] };
+  state.dying = !state.dead && !!health?.dead?.dying;
+  for (const [slot, part] of Object.entries(health?.bodyParts ?? {})) {
+    const name = part.displayName || part.name || slot;
+    if (part.lost) {
+      if (!part.lostVia) state.lost.push(name);
+    } else if (part.disabled) state.disabled.push(name);
+    else if (part.currentHp < part.effectiveMaxHp) state.wounded.push(name);
+  }
+  return state;
+}

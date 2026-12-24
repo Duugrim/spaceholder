@@ -1,0 +1,30 @@
+<fieldset class="spaceholder-tile-cover-config">
+  <legend>{{localize "SPACEHOLDER.Cover.Config.Title"}}</legend>
+
+  <div class="form-group">
+    <label>{{localize "SPACEHOLDER.Cover.Config.Height"}}</label>
+    <div class="form-fields">
+      <input type="number" name="flags.spaceholder.cover.height" data-dtype="Number" min="0" step="any" value="{{height}}">
+    </div>
+    <p class="hint">{{localize "SPACEHOLDER.Cover.Config.HeightHint"}}</p>
+  </div>
+
+  <div class="form-group">
+    <label>{{localize "SPACEHOLDER.Walls.Config.Material"}}</label>
+    <div class="form-fields">
+      <select name="flags.spaceholder.cover.material">
+        <option value="" {{#unless material}}selected{{/unless}}>{{localize "SPACEHOLDER.Walls.Config.MaterialNone"}}</option>
+        {{#each materials}}
+        <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+        {{/each}}
+      </select>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>{{localize "SPACEHOLDER.Walls.Config.Thickness"}}</label>
+    <div class="form-fields">
+      <input type="number" name="flags.spaceholder.cover.thickness" data-dtype="Number" min="0" step="any" value="{{thickness}}">
+    </div>
+  </div>
+</fieldset>
