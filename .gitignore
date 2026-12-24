@@ -12,3 +12,6 @@ module/data/globalmaps/biome-config.json.orig
 # Balance tool: backups of the data files and generated exports
 tools/balance/data/.backups/
 tools/balance/exports/
+
+# Obsidian window layout
+docs/.obsidian/workspace.json
