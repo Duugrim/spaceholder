@@ -26,7 +26,7 @@ import {
   M, PALETTE, circle, createArt, distToPoly, g, line, linePath, makeRng, path as svgPath, place, pointInPoly, polyPath, rect, shade,
 } from './lib/map-art.mjs';
 import {
-  CAMPAIGN_CREATED, PROBE_GREY, SHOT, TIMES, bakePieces, campaignFolder, lightBox, namePieces, tintOver, traceWalls, wipeAdventure,
+  CAMPAIGN_CREATED, PROBE_GREY, SHOT, TIMES, bakePieces, campaignFolder, coverOf, lightBox, namePieces, tintOver, traceWalls, wipeAdventure,
 } from './lib/map-scene.mjs';
 import {
   CONTAINERS, CRATER, CUT, DORSAL, ENGINE, FORE_OUTLINE, GANG_POSTS, HEAP, HOLD_OUTLINE, HULK, MINES, PATROL_R, REGION_RANGE, RH, RIDGE_NW, RIDGE_S,
@@ -1121,6 +1121,7 @@ function buildScenes({ walls: planned, placed, probes, probeScale }) {
     sort,
     elevation: piece.level === 'hold' ? HOLD_BOTTOM : 0,
     levels: PIECE_LEVELS[piece.level],
+    cover: coverOf(piece.kind, sprite),
   }));
 
   // three levels: the hold under the ground, the ground with the decks, the top of the hull. The ground sees the top

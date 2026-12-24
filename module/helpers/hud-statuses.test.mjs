@@ -28,13 +28,13 @@ const ids = (chips) => chips.map((c) => c.id).join();
 // Which switches there are
 // ---------------------------------------------------------------------------------------------
 
-assert('switches are the system statuses, in registry order',
-  HUD_STATE_STATUS_IDS.join() === SPACEHOLDER_STATUS_EFFECTS.map((s) => s.id).join(), HUD_STATE_STATUS_IDS);
-assert('every switch gives resistance (the HUD states are the ones the shot reads)',
-  HUD_STATE_STATUS_IDS.every((id) => Object.hasOwn(HIT_RESISTANCE_STATES, id)));
+assert('switches are the system statuses, in registry order, «aiming» aside (it has its own action)',
+  HUD_STATE_STATUS_IDS.join() === SPACEHOLDER_STATUS_EFFECTS.map((s) => s.id).filter((id) => id !== STATUS_IDS.AIMING).join(), HUD_STATE_STATUS_IDS);
+assert('every switch gives resistance, «hidden» aside (the HUD states are the ones the shot reads)',
+  HUD_STATE_STATUS_IDS.every((id) => Object.hasOwn(HIT_RESISTANCE_STATES, id) || id === STATUS_IDS.HIDDEN));
 
 const character = buildStatusChips({ registry, actorType: 'character' });
-assert('a character gets all of them', character.length === SPACEHOLDER_STATUS_EFFECTS.length && ids(character) === HUD_STATE_STATUS_IDS.join(), ids(character));
+assert('a character gets all of them', character.length === HUD_STATE_STATUS_IDS.length && ids(character) === HUD_STATE_STATUS_IDS.join(), ids(character));
 assert('loot gets none (the statuses are for actors that fight)', buildStatusChips({ registry, actorType: 'loot' }).length === 0);
 assert('a status missing from the registry is skipped',
   ids(buildStatusChips({ registry: { moving: registry.moving }, actorType: 'character' })) === 'moving');
@@ -53,7 +53,7 @@ assert('a Set of ids works as well', buildStatusChips({ registry, actorType: 'ch
 const resistance = Object.fromEntries(character.map((c) => [c.id, c.resistance]));
 assert('resistance of a switch is the table of the shot', Object.entries(HIT_RESISTANCE_STATES)
   .every(([id, value]) => resistance[id] === value), resistance);
-assert('resistance numbers are 1, 2, 3, 3, 5 in HUD order', character.map((c) => c.resistance).join() === '1,2,3,3,5');
+assert('resistance numbers are 1, 2, 3, 3 and none in HUD order', character.map((c) => c.resistance).join() === '1,2,3,3,');
 
 const dead = buildStatusChips({ registry, actorType: 'character', activeIds: ['dead'] });
 const deadReady = dead.find((c) => c.id === STATUS_IDS.COMBAT_READY);

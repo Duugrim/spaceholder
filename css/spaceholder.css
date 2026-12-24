@@ -8804,6 +8804,10 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   border-radius: 6px;
   background: var(--sh-border);
 }
+#spaceholder-token-quick-hud .sh-token-quick-hud__aim-btn--wide,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim-btn--wide {
+  grid-column: 1/-1;
+}
 #spaceholder-token-quick-hud .sh-token-quick-hud__aim-btn,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__aim-btn {
   display: inline-flex;

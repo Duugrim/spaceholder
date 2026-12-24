@@ -35,6 +35,8 @@
  * @property {boolean} [skipPostCombatLog] - if true, `executeActorAction` skips AP log + combat journal after `run` (run handles it)
  * @property {boolean} [basic] - a simple action every item has (take off, drop…): listed only when favorited
  * @property {boolean} [uiOnly] - UI toggle, not a game action: `executeActorAction` runs it without AP, turn start or logging
+ * @property {(ctx: ActionContext)=>Promise<unknown>} [prepare] - asks what `run` needs before anything is paid; `null` calls the
+ *   action off, anything else gets to `run` as `ctx.prepared`
  * @property {string} [grantsStatus] - id of the status `run` hangs on the actor (the action does not end its own status)
  * @property {number} [previewApCost] - AP shown in menus when `run` spends AP itself (descriptor `apCost` stays 0)
  */
@@ -77,6 +79,8 @@ function _normalizeAimingType(v) {
   return raw === "standard" ? "standard" : "simple";
 }
  
+import { aimPlan, prepareAim, takeAim } from '../aim-action.mjs';
+import { takeCover } from '../cover-tiles.mjs';
 import { ensureCharacterApSynced, getStoredActionPoints, spendAp } from './transaction-ledger.mjs';
 import { activeCombat, beginCombatAction, combatantForActor, logCombatAction } from './combat-action-log.mjs';
 import { STATUS_IDS, activeBlockers } from '../status-effects.mjs';
@@ -161,6 +165,7 @@ export function resolveActionToken(ctx, actor) {
 const SYSTEM_FREE_ACTION_ID = 'system.freeAction';
 const SYSTEM_FREE_ACTION_ICON = 'fa-solid fa-pen-to-square';
 const DODGE_ACTION_ID = 'system.dodge';
+export const AIM_ACTION_ID = 'system.aim';
 const DODGE_ACTION_ICON = 'fa-solid fa-person-falling';
 const ITEM_STANDARD_GROUP_KEY = 'SPACEHOLDER.ActionsSystem.ItemMenu.StandardGroup';
 const FAVORITE_ACTION_IDS_FLAG = 'favoriteActionIds';
@@ -442,32 +447,82 @@ function _buildSystemFreeAction(ctx) {
 }
 
 /**
- * «Dodge»: spends AP and hangs the dodging status until the actor's next turn (rules of the status:
- * `status-effects.mjs`). Only in combat: outside of it there are no turns for the status to end on.
+ * An action that hangs a status of the system on the actor, for the combat only.
  * @param {ActionContext} ctx
+ * @param {{ id: string, statusId: string, icon: string, labels: string, cost: string }} options `labels`: lang
+ *   key with `Label` and `Already`; `cost`: key of `CONFIG.SPACEHOLDER.actorActionAp`
  * @returns {ActionDescriptor}
  */
-function _buildDodgeAction(ctx) {
-  const statusId = STATUS_IDS.DODGING;
+function _buildStatusAction(ctx, { id, statusId, icon, labels, cost }) {
   const statuses = ctx.actor?.statuses ?? new Set();
-  const statusName = (id) => _t(CONFIG.statusEffects[id]?.name ?? id);
+  const statusName = (key) => _t(CONFIG.statusEffects[key]?.name ?? key);
   const blockers = activeBlockers(statusId, statuses, CONFIG.statusEffects);
   return {
-    id: DODGE_ACTION_ID,
+    id,
     source: 'system',
-    label: _t('SPACEHOLDER.ActionsSystem.Dodge.Label'),
-    icon: DODGE_ACTION_ICON,
-    apCost: Math.max(0, Math.floor(_num(CONFIG.SPACEHOLDER?.actorActionAp?.dodge, 0))),
+    label: _t(`${labels}.Label`),
+    icon,
+    apCost: Math.max(0, Math.floor(_num(CONFIG.SPACEHOLDER?.actorActionAp?.[cost], 0))),
     grantsStatus: statusId,
     visible: (visibleCtx) => !!visibleCtx.inCombat && !!combatantForActor(visibleCtx.actor, visibleCtx.tokenDoc),
     enabled: () => !statuses.has(statusId) && blockers.length === 0,
     disabledReason: () => (blockers.length
       ? _t('SPACEHOLDER.Effect.Blocked', { status: statusName(statusId), blockers: blockers.map(statusName).join(', ') })
-      : _t('SPACEHOLDER.ActionsSystem.Dodge.Already')),
+      : _t(`${labels}.Already`)),
     run: async (runCtx) => {
       await hangStatus(runCtx.actor, statusId);
       return true;
     },
+  };
+}
+
+/**
+ * «Dodge» and «Hide» (keep down behind the cover).
+ * @param {ActionContext} ctx
+ * @returns {ActionDescriptor[]}
+ */
+const _buildStatusActions = (ctx) => [
+  { id: DODGE_ACTION_ID, statusId: STATUS_IDS.DODGING, icon: DODGE_ACTION_ICON, labels: 'SPACEHOLDER.ActionsSystem.Dodge', cost: 'dodge' },
+  { id: 'system.hide', statusId: STATUS_IDS.HIDDEN, icon: 'fa-solid fa-person-praying', labels: 'SPACEHOLDER.Cover.Hide', cost: 'hide' },
+].map((options) => _buildStatusAction(ctx, options));
+
+/**
+ * «Take cover»: marks the map, so it costs nothing and ends nothing (`uiOnly`).
+ * @param {ActionContext} ctx
+ * @returns {ActionDescriptor}
+ */
+function _buildTakeCoverAction(ctx) {
+  return {
+    id: 'system.takeCover',
+    source: 'system',
+    label: _t('SPACEHOLDER.Cover.Take.Label'),
+    icon: 'fa-solid fa-shield-halved',
+    apCost: 0,
+    uiOnly: true,
+    visible: (visibleCtx) => !!visibleCtx.inCombat && !!visibleCtx.tokenDoc,
+    run: (runCtx) => takeCover(runCtx.tokenDoc ?? ctx.tokenDoc),
+  };
+}
+
+/**
+ * «Aim» at the only target of the user, or «Wait» for one: a step of aiming.
+ * @param {ActionContext} ctx
+ * @returns {ActionDescriptor}
+ */
+function _buildAimAction(ctx) {
+  const plan = aimPlan(ctx.actor);
+  return {
+    id: AIM_ACTION_ID,
+    source: 'system',
+    label: plan.label,
+    icon: 'fa-solid fa-crosshairs',
+    apCost: Math.max(0, Math.floor(_num(CONFIG.SPACEHOLDER?.actorActionAp?.aim, 0))),
+    grantsStatus: STATUS_IDS.AIMING,
+    visible: () => !!plan.weapon,
+    enabled: () => !plan.reason,
+    disabledReason: () => plan.reason,
+    prepare: (runCtx) => prepareAim(runCtx.actor),
+    run: (runCtx) => takeAim(runCtx.actor, runCtx.prepared),
   };
 }
 
@@ -2349,7 +2404,7 @@ export function collectActorActions(actor, partialCtx = {}) {
   list = list.concat(_collectWearableToggleActions(actor, ctx));
   list = list.concat(_collectCustomActions(actor, ctx));
   if (actor?.type === 'character') {
-    list.push(_buildSystemFreeAction(ctx), _buildDodgeAction(ctx));
+    list.push(_buildSystemFreeAction(ctx), ..._buildStatusActions(ctx), _buildTakeCoverAction(ctx), _buildAimAction(ctx));
   }
 
   // ensure stable deterministic ordering (grouping later by UI)
@@ -2383,6 +2438,11 @@ export async function executeActorAction(actor, action, partialCtx = {}) {
     return (await action.run(ctx)) !== false;
   }
  
+  if (action.prepare) {
+    ctx.prepared = await action.prepare(ctx);
+    if (ctx.prepared === null) return false;
+  }
+
   const baseCost = Math.floor(_num(action.apCost, 0));
   const cost = getEffectiveActionCost(actor, baseCost);
   await ensureCharacterApSynced(actor);

@@ -1006,6 +1006,10 @@
     background: var(--sh-border);
   }
 
+  .sh-token-quick-hud__aim-btn--wide {
+    grid-column: 1 / -1;
+  }
+
   .sh-token-quick-hud__aim-btn {
     display: inline-flex;
     align-items: center;

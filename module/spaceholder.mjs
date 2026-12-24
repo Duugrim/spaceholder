@@ -40,6 +40,7 @@ import { ShotManager } from './helpers/shot-manager.mjs';
 import { InfluenceManager } from './helpers/influence-manager.mjs';
 
 import { installWallConfigHooks } from './helpers/walls/wall-config.mjs';
+import { installCoverConfigHooks } from './helpers/cover-tiles.mjs';
 import { registerShotTrailSettings } from './helpers/shot-trail.mjs';
 // Hotbar: faction selector (packages add their buttons and counters)
 import { hiddenActorTypes, tokenPointerOffTypes, createIntegrationApi } from './helpers/integration-registry.mjs';
@@ -83,6 +84,7 @@ import { installHackChatHooks } from './helpers/minigames/hack/hack-chat.mjs';
 import { installLockpickChatHooks } from './helpers/minigames/lockpick/lockpick-chat.mjs';
 import { installGmActions } from './helpers/gm-actions/index.mjs';
 import { installActorDeathSync } from './helpers/actor-death.mjs';
+import { installAimHooks } from './helpers/aim-action.mjs';
 import { installStatusLifecycle } from './helpers/status-lifecycle.mjs';
 import { MovementManager } from './helpers/actions/movement-manager.mjs';
 import { CombatSessionManager } from './helpers/combat/combat-session-manager.mjs';
@@ -252,6 +254,7 @@ Hooks.once('init', function () {
   
   // Wall config (shot penetration)
   installWallConfigHooks();
+  installCoverConfigHooks();
   // Install Token Pointer hooks
   installTokenPointerHooks();
   // Frame and pointer colour follow the faction
@@ -1000,6 +1003,7 @@ Hooks.once('ready', async function () {
   installGmActions();
   installActorDeathSync();
   installStatusLifecycle();
+  installAimHooks();
   (async () => {
     for (const a of game.actors ?? []) {
       if (a?.type !== "character" || !a.isOwner) continue;

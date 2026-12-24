@@ -12,6 +12,7 @@ import {
 import { layoutEffectStrip } from '../helpers/token-effect-strip.mjs';
 import { hitResistanceRange } from '../helpers/shot-confidence.mjs';
 import { movePathOf } from '../helpers/status-lifecycle.mjs';
+import { isByCover } from '../helpers/cover-tiles.mjs';
 import {
   NAMETAG,
   NAMETAG_SCALE,
@@ -401,7 +402,7 @@ export class SpaceHolderToken extends foundry.canvas.placeables.Token {
       overlay.anchor.set(0.5, 0.5);
     }
 
-    const resistance = hitResistanceRange(this.actor, !!movePathOf(this.actor, this.document)?.length);
+    const resistance = hitResistanceRange(this.actor, !!movePathOf(this.actor, this.document)?.length, isByCover(this.document));
     const layout = layoutEffectStrip({ count: icons.length, tokenWidth: roomWidth, uiScale: scale, badge: resistance.max > 0 });
     const plate = effects.bg.clear();
     for (const icon of icons) icon.visible = false;

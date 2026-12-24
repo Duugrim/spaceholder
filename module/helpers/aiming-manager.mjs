@@ -3,11 +3,13 @@
  * Управляет процессом прицеливания и создаёт выстрелы через shot-manager
  */
 import { setForcedAimingArcOverlay } from './aiming-arc-overlay.mjs';
+import { resolveAimingArcZones } from './aiming-arc-zones.mjs';
+import { aimOf, aimStepsOf, aimSway, aimedPartOn } from './aim-steps.mjs';
+import { keepAimFor, kickAim } from './aim-action.mjs';
 import {
   AP_PER_SECOND,
   FIRE_MODES,
   resolveModeCritEffect,
-  applyErgonomicsToArcs,
   applyDamageModifiers,
   buildProjectileFromDamageEntries,
   resolveEntriesEffort,
@@ -26,6 +28,8 @@ import {
 import { spendAp } from './actions/transaction-ledger.mjs';
 import { askHitPart, closeHitPicker, isHitPickerOn } from './hit-part-picker.mjs';
 import { getAimTarget, pickHitParts } from './hit-location.mjs';
+import { STATUS_EVENTS } from './status-effects.mjs';
+import { endStatuses } from './status-lifecycle.mjs';
 import { announceCombatAction, beginCombatAction } from './actions/combat-action-log.mjs';
 import { reportAttack } from './actions/attack-report.mjs';
 import { shotApCost } from './weapon/attack-chain.mjs';
@@ -136,7 +140,12 @@ function _wanderRadiusPx(actor) {
   const cfg = _aimingCfg();
   const ref = Math.max(0.001, Number(cfg.accuracyRefScore) || 100);
   const score = Math.max(1, _accuracyScore(actor));
-  return _gridSizePx() * (ref / score);
+  return _gridSizePx() * (ref / score) * aimSway(aimStepsOf(actor)).radius;
+}
+
+/** Time the aim takes to sway from one point to the next. */
+function _wanderDurationMs(actor) {
+  return Math.max(200, Number(_aimingCfg().wanderDurationMs) || 2000) * aimSway(aimStepsOf(actor)).time;
 }
 
 function _turnRateDegPerSec(ergo) {
@@ -158,54 +167,6 @@ function _randomPointInDisk(radius) {
   const t = Math.random() * Math.PI * 2;
   const r = rMax * Math.sqrt(Math.random());
   return { x: Math.cos(t) * r, y: Math.sin(t) * r };
-}
-
-function _resolveAimingArcConfig(actor, ergo = null) {
-  const cfg = CONFIG?.SPACEHOLDER?.aimingArc ?? {};
-  const standardZoneCount = Math.max(1, Number(cfg.standardZoneCount) || 4);
-  const defaults = Array.isArray(cfg.defaultZoneWeights) ? cfg.defaultZoneWeights : [5, 15, 25, 30];
-  const aimingArc = actor?.system?.aimingArc ?? {};
-  const legacyZones = Array.isArray(aimingArc.zoneHalfDegrees) ? aimingArc.zoneHalfDegrees : [];
-  const rawWeights = Array.isArray(aimingArc.zoneWeights) ? aimingArc.zoneWeights : [];
-  const purpleRaw = Number(aimingArc.purpleZoneDeg);
-  const defaultPurple = Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 0);
-  const legacyPurple = Number(legacyZones[0]);
-  const purpleZoneDeg = Number.isFinite(purpleRaw)
-    ? Math.max(0, purpleRaw)
-    : (Number.isFinite(legacyPurple) ? Math.max(0, legacyPurple) : defaultPurple);
-  const totalArcRaw = Number(aimingArc.totalArcDeg);
-  const defaultTotalArc = Math.max(0, Number(cfg.defaultTotalArcDeg) || 90);
-  const totalArcFromLegacy = legacyZones.slice(1).reduce((sum, val) => sum + Math.max(0, Number(val) || 0), 0);
-  const totalArcDeg = Number.isFinite(totalArcRaw)
-    ? Math.max(0, totalArcRaw)
-    : (totalArcFromLegacy > 0 ? totalArcFromLegacy : defaultTotalArc);
-  const weights = [];
-  const weightOffset = rawWeights.length >= standardZoneCount + 1 ? 1 : 0;
-  for (let i = 0; i < standardZoneCount; i += 1) {
-    const n = Number(rawWeights[i + weightOffset] ?? legacyZones[i + 1] ?? defaults[i] ?? 0);
-    weights.push(Number.isFinite(n) ? Math.max(0, n) : 0);
-  }
-  const deadRaw = Number(aimingArc.deadZoneDeg);
-  const deadZoneDeg = Number.isFinite(deadRaw)
-    ? Math.max(0, deadRaw)
-    : Math.max(0, Number(cfg.defaultDeadZoneDeg) || 0);
-
-  const arcs = applyErgonomicsToArcs(
-    { purpleZoneDeg, totalArcDeg, weights, deadZoneDeg },
-    ergo
-  );
-
-  const weightSum = arcs.weights.reduce((sum, w) => sum + w, 0);
-  const standardZones = [];
-  for (let i = 0; i < standardZoneCount; i += 1) {
-    const zone = weightSum > 0 ? (arcs.totalArcDeg * (arcs.weights[i] ?? 0)) / weightSum : 0;
-    standardZones.push(Math.max(0, Number(zone) || 0));
-  }
-  const zones = [arcs.purpleZoneDeg, ...standardZones];
-  const visiblePerSideDeg = Math.max(0, 180 - arcs.deadZoneDeg);
-  const zoneSum = zones.reduce((sum, z) => sum + Math.max(0, Number(z) || 0), 0);
-  const allowedPerSideDeg = Math.min(visiblePerSideDeg, zoneSum > 0 ? zoneSum : visiblePerSideDeg);
-  return { zones, visiblePerSideDeg, allowedPerSideDeg, deadZoneDeg: arcs.deadZoneDeg };
 }
 
 function _resolveAimingArcZoneIndex(deltaDeg, zones) {
@@ -273,7 +234,7 @@ function _stateReason(id, value, { signed = false } = {}) {
  * with what the shooter's states add (`computeShotConfidence`): the shot flies past a token whose hit resistance is greater, and hits it with a penalty when equal.
  */
 function _sampleShotLuck(token, lineDeg, ergo = null, clamped = false) {
-  const { zones } = _resolveAimingArcConfig(token?.actor, ergo);
+  const { zones } = resolveAimingArcZones(token?.actor, ergo);
   const pointerDeg = _pointerDeg(token);
   const deltaFromPointer = _normalizeAngleDeltaDeg(lineDeg, pointerDeg);
   const zoneIndex = clamped ? Math.max(4, zones.length - 1) : _resolveAimingArcZoneIndex(deltaFromPointer, zones);
@@ -281,6 +242,8 @@ function _sampleShotLuck(token, lineDeg, ergo = null, clamped = false) {
   const labelIndex = clamped ? 4 : zoneIndex;
   const confidence = computeShotConfidence(zone, token?.actor?.statuses);
   const reasons = confidence.states.map(({ id, value }) => _stateReason(id, value, { signed: true }));
+  const steps = aimStepsOf(token?.actor);
+  if (steps) reasons.push(game.i18n.format('SPACEHOLDER.Aim.Steps', { steps }));
   const zoneLabel = [game.i18n?.localize?.(_zoneKeyByIndex(labelIndex)) ?? zone, ...reasons].join(', ');
   return {
     zone,
@@ -437,6 +400,7 @@ export class AimingManager {
       return false;
     }
 
+    await keepAimFor(token.actor, { weaponUuid: weaponItem.uuid, lineId });
     this.startAiming(token, payload, {
       type: 'standard',
       autoRender: true,
@@ -467,6 +431,7 @@ export class AimingManager {
       if (!payload) return false;
       this.currentPayload = payload;
     }
+    await keepAimFor(this.currentToken?.actor, { weaponUuid: weaponItem.uuid, lineId });
     cfg.lineId = lineId;
     cfg.modeId = modeId;
     this.currentOptions.ergonomics = eff.ergonomics;
@@ -679,6 +644,7 @@ export class AimingManager {
     } else {
       this._startSimpleAiming();
     }
+    if (token.actor?.isOwner) void endStatuses(token.actor, STATUS_EVENTS.AIM);
     Hooks.callAll(AIMING_CHANGED_HOOK, { aiming: true, token });
   }
   
@@ -792,7 +758,7 @@ export class AimingManager {
   _initStandardState() {
     const pointerDeg = _pointerDeg(this.currentToken);
     const radius = _wanderRadiusPx(this.currentToken?.actor);
-    const duration = Math.max(200, Number(_aimingCfg().wanderDurationMs) || 2000);
+    const duration = _wanderDurationMs(this.currentToken?.actor);
     const from = { x: 0, y: 0 };
     const to = _randomPointInDisk(radius);
     this._standardState = {
@@ -849,6 +815,7 @@ export class AimingManager {
       state.toX = next.x;
       state.toY = next.y;
       state.wanderStartedAt = Date.now();
+      state.wanderDurationMs = _wanderDurationMs(token.actor);
       t = 0;
     } else {
       state.localX = state.fromX + (state.toX - state.fromX) * t;
@@ -867,7 +834,7 @@ export class AimingManager {
     const reticleY = mouse.y + state.localY;
     const desiredDeg = Math.atan2(reticleY - center.y, reticleX - center.x) * (180 / Math.PI);
     const pointerDeg = _pointerDeg(token);
-    const { allowedPerSideDeg } = _resolveAimingArcConfig(token.actor, this._aimingErgo);
+    const { allowedPerSideDeg } = resolveAimingArcZones(token.actor, this._aimingErgo);
     const clampedAim = _clampDesiredToArcs(pointerDeg, desiredDeg, allowedPerSideDeg);
     state.clamped = clampedAim.clamped;
     const rate = _turnRateDegPerSec(this._aimingErgo);
@@ -1191,6 +1158,9 @@ export class AimingManager {
     const passes = [];
     for (const pass of Array.isArray(shot?.passedThrough) ? shot.passedThrough : []) {
       passes.push(this._passLine(pass, shot.luck?.zoneLabel ?? shot.luck?.zone));
+    }
+    for (const { penetrated, ...note } of shot?.coverNotes ?? []) {
+      passes.push(game.i18n.format(`SPACEHOLDER.Cover.Log.${penetrated ? 'Through' : 'Stopped'}`, note));
     }
     const luck = shot?.luck
       ? { zone: shot.luck.zone, zoneLabel: shot.luck.zoneLabel, confidence: shot.luck.confidence, clamped: !!shot.luck.clamped }
@@ -1642,11 +1612,15 @@ export class AimingManager {
         this._broadcastShot(uid);
         uids.push(uid);
       }
+      // What this shot aimed at is settled before its recoil shakes the aim.
+      const aim = aimOf(actor);
+      await kickAim(actor, eff.line.recoil);
       const volleyImpacts = await this._resolveVolleyImpacts(uids, {
         projectile,
         weaponItem,
         ammoItem: firstRound,
         critEffect: resolveModeCritEffect(eff.mode),
+        aim,
         singleShot: eff.mode.fireMode === FIRE_MODES.SINGLE,
       }, { coneDegrees: multishot.enabled ? multishot.coneDegrees : 0 });
       this._showExtensions(uids);
@@ -1702,8 +1676,8 @@ export class AimingManager {
    *
    * @private
    * @param {string[]} shotUids
-   * @param {{projectile?: object, weaponItem?: Item, ammoItem?: Item, critEffect?: string, singleShot?: boolean, aimTarget?: string}} [shotContext]
-   *   `singleShot`: the trigger pull is a single shot, not a burst or auto fire; `aimTarget`: what the shooter
+   * @param {{projectile?: object, weaponItem?: Item, ammoItem?: Item, critEffect?: string, singleShot?: boolean, aimTarget?: string, aim?: object|null}} [shotContext]
+   *   `aim`: the aim the shot was fired with (`aim-steps.mjs`); `singleShot`: the trigger pull is a single shot, not a burst or auto fire; `aimTarget`: what the shooter
    *   aims at (`AIM_TARGETS`), the shooter's own choice when omitted
    * @param {{ coneDegrees?: number }} [volley] the fan of the volley (full angle)
    * @returns {Promise<object[][]>} the impacts of every ray, in the order of `shotUids`
@@ -1726,6 +1700,7 @@ export class AimingManager {
 
     const shooterActor = this.currentToken?.actor ?? null;
     const aimTarget = shotContext.aimTarget ?? getAimTarget(shooterActor);
+    const aim = shotContext.aim ?? aimOf(shooterActor);
     const injurySource = {
       attackerUuid: shooterActor?.uuid ?? null,
       attackerName: shooterActor?.name ?? this.currentToken?.name ?? null,
@@ -1761,7 +1736,8 @@ export class AimingManager {
     const byToken = new Map();
     for (const entry of entries) {
       const singlePhase = entry.applications.length === 1;
-      if (entry.isArea || uids.length < 2 || !singlePhase) {
+      // A pellet that went for a part of its own (a target in cover) makes its own wound.
+      if (entry.isArea || uids.length < 2 || !singlePhase || entry.hit.details?.partFixed) {
         wounds.push([entry]);
         continue;
       }
@@ -1782,7 +1758,7 @@ export class AimingManager {
 
     // 3. Apply. A bullet that leaves the body it wounded flies on and can hurt the next token on its line.
     for (const wound of wounds) {
-      const woundContext = { critEffect, singleBullet, aimTarget, builderContext, injurySource: { ...injurySource, shotUid: wound[0].uid } };
+      const woundContext = { critEffect, singleBullet, aimTarget, aim, builderContext, injurySource: { ...injurySource, shotUid: wound[0].uid } };
       const exit = await this._applyWound(wound, woundContext);
       if (wound.length === 1 && !wound[0].isArea) {
         await this._followThrough(wound[0], exit, { ...woundContext, shotManager, hitContext, perShot });
@@ -1892,22 +1868,23 @@ export class AimingManager {
    * (its pellets in a parallel phase); a blast spreads over several parts.
    * @private
    * @param {object[]} wound entries from {@link _resolveVolleyImpacts}
-   * @param {{critEffect: string, singleBullet?: boolean, aimTarget?: string, builderContext: object, injurySource: object}} ctx
+   * @param {{critEffect: string, singleBullet?: boolean, aimTarget?: string, aim?: object, builderContext: object, injurySource: object}} ctx
    *   `singleBullet`: the wound may stop to ask where it lands
    * @returns {Promise<object[]|null>} what left the body (`exitApplications`) when the wound is one hit of
    *   one bullet in one part and its result is known; otherwise `null` (a blast, a joined volley wound,
    *   damage that waits for the GM or failed)
    */
-  async _applyWound(wound, { critEffect, singleBullet = false, aimTarget, builderContext, injurySource }) {
+  async _applyWound(wound, { critEffect, singleBullet = false, aimTarget, aim, builderContext, injurySource }) {
     const [first, ...rest] = wound;
     const { targetActor, hit, quality, impact } = first;
     const blast = first.isArea && hit.details?.blast === true;
-    const asks = singleBullet && !first.isArea;
+    const asks = singleBullet && !first.isArea && !hit.details?.partFixed;
     const byGm = asks && isHitPickerOn();
     const byCrit = asks && !byGm && quality?.crit && critEffect === CRIT_EFFECTS.PICK_PART;
-    const chosen = byGm || byCrit ? await this._askHitPart(targetActor, { crit: byCrit }) : null;
+    const chosen = byGm || byCrit ? await this._askHitPart(targetActor, { reason: byCrit ? 'crit' : 'gm', only: hit.details?.onlyParts }) : null;
     if (chosen && byCrit) impact.picked = true;
-    const partIds = chosen ? [chosen] : this._pickHitParts(wound, { aimTarget, count: blast ? BLAST_PART_COUNT : 1 });
+    const aimedPart = first.isArea ? null : aimedPartOn(aim, hit.object?.document?.uuid);
+    const partIds = chosen ? [chosen] : this._pickHitParts(wound, { aimTarget, aimedPart, count: blast ? BLAST_PART_COUNT : 1 });
     if (!partIds.length) return null;
 
     let damageSpec;
@@ -1937,6 +1914,7 @@ export class AimingManager {
         const result = await this._applyDamage(targetActor, {
           partId,
           ...damageSpec,
+          aimedOrgan: partId === aimedPart?.slot ? aimedPart.organ : null,
           builderContext,
           source: injurySource,
           hitDirection,
@@ -1981,12 +1959,12 @@ export class AimingManager {
    * The GM (the testing tool) or the shooter (a crit) says which part a hit lands in.
    * @private
    * @param {Actor} targetActor
-   * @param {{crit: boolean}} options
+   * @param {{reason: 'crit'|'gm', only?: string[]}} options `only`: parts in the open of a target in cover
    * @returns {Promise<string|null>} slotRef; `null`: the window was closed, the hit lands by the usual rules
    */
-  async _askHitPart(targetActor, options) {
+  async _askHitPart(targetActor, { only = null, ...options }) {
     const bodyParts = targetActor.system?.health?.bodyParts ?? {};
-    const alive = Object.keys(bodyParts).filter((id) => isPartAlive(bodyParts[id]));
+    const alive = Object.keys(bodyParts).filter((id) => isPartAlive(bodyParts[id]) && (!only || only.includes(id)));
     return alive.length ? askHitPart(targetActor, alive, options) : null;
   }
 
@@ -1996,24 +1974,30 @@ export class AimingManager {
    * comes from its centre and lands all over the body.
    * @private
    * @param {object[]} wound entries from {@link _resolveVolleyImpacts}
-   * @param {{aimTarget?: string, count: number}} options
+   * @param {{aimTarget?: string, aimedPart?: {slot: string, name: string, weight: number}|null, count: number}} options
+   *   `aimedPart`: the part the shooter took aim at, instead of the aim target
    * @returns {string[]} slotRefs
    */
-  _pickHitParts(wound, { aimTarget, count }) {
+  _pickHitParts(wound, { aimTarget, aimedPart = null, count }) {
     const [{ targetActor, hit, isArea }] = wound;
     const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
     const place = isArea
       ? { offset: 1, clock: hit.details?.clock }
       : {
         aim: aimTarget,
+        aimedPart,
         // A blow with no centrality is a full hit.
         offset: 1 - mean(wound.map((entry) => entry.quality?.centrality ?? 1)),
         clock: hit.details?.viewClock ?? hit.details?.clock,
         lateral: mean(wound.map((entry) => Number(entry.hit.details?.lateral) || 0)),
       };
-    const { slots, aim, drift } = pickHitParts(targetActor, { ...place, count, config: getHitQualityConfig() });
+    const { slots, aim, drift, atPart } = pickHitParts(targetActor, {
+      ...place, count, only: isArea ? null : hit.details?.onlyParts ?? null, config: getHitQualityConfig(),
+    });
     if (!isArea) {
-      for (const entry of wound) Object.assign(entry.impact, { aim, drift: Math.round(drift * 100) / 100 });
+      for (const entry of wound) {
+        Object.assign(entry.impact, { aim, drift: Math.round(drift * 100) / 100, ...(atPart && { aimedPart: aimedPart.name }) });
+      }
     }
     return slots;
   }

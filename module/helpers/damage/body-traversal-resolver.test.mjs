@@ -182,6 +182,17 @@ const oneBody = (opts) => ({ bodyParts: { body: part('body', opts) } });
 }
 
 {
+  // Aimed at one of two alike organs: chance 1 − 0.9^4.69 ≈ 0.39 for the other, 1 − 0.9^(4.69 × 2.5) ≈ 0.71 for it.
+  const inners = [{ id: 'a', occupancyPct: 10 }, { id: 'b', occupancyPct: 10 }];
+  const hitsOf = (args) => {
+    const res = resolveBodyTraversal({ startSlotRef: 'body', resolveMaterial, random: rng(0.5), aimedOrgan: { id: 'b', weight: 2.5 }, anatomy: oneBody({ inners }), ...args });
+    return (res.innerHitsBySlot.body ?? []).map((h) => h.innerId).join();
+  };
+  assert('O7: the organ aimed at is likelier, the others are not', hitsOf({ applications: shot(100, 25) }) === 'b' && hitsOf({ applications: shot(100, 25), aimedOrgan: null }) === '');
+  assert('O7: aiming does not help a shallow wound', hitsOf({ applications: shot(100, 3.2), random: rng(0) }) === '');
+}
+
+{
   // Each organ separately: both are hit by a big cavity.
   const inners = [{ id: 'a', occupancyPct: 40 }, { id: 'b', occupancyPct: 40 }];
   const res = resolveBodyTraversal({ anatomy: oneBody({ inners }), startSlotRef: 'body', applications: shot(100, 25), resolveMaterial, random: rng(0.5) });

@@ -28,7 +28,7 @@ import {
   DOOR_STATE, FOG_MODE, LEVEL_ID, SENSE, levelDoc, sceneDoc, surfaceDoc, tileDoc, wallDoc, writeAdventure,
 } from './lib/sh-scene-builder.mjs';
 import {
-  CAMPAIGN_CREATED, PROBE_GREY, SHOT, TIMES, bakePieces, campaignFolder, lightBox, namePieces, tintOver, traceWalls, wipeAdventure,
+  CAMPAIGN_CREATED, PROBE_GREY, SHOT, TIMES, bakePieces, campaignFolder, coverOf, lightBox, namePieces, tintOver, traceWalls, wipeAdventure,
 } from './lib/map-scene.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1126,6 +1126,7 @@ function buildScenes({ walls: planned, placed, probes, probeScale, surfaces }) {
     height: sprite.height,
     tint: piece.lit ? '#ffffff' : tintOver(probes[time], probeScale, lightBox(piece, sprite)),
     sort,
+    cover: coverOf(piece.kind, sprite),
   }));
 
   // How the roofs show, the owner's pick from six trials: the street sees the roofs level, regions open it over a token,

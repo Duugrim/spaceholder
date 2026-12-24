@@ -111,7 +111,9 @@
               "occupancyPct": 8,
               "maxHp": 44,
               "bleed": 1,
-              "tags": []
+              "tags": [
+                "visible"
+              ]
             },
             {
               "id": "ears",
@@ -120,7 +122,9 @@
               "occupancyPct": 4,
               "maxHp": 53,
               "bleed": 1,
-              "tags": []
+              "tags": [
+                "visible"
+              ]
             },
             {
               "id": "brain",
@@ -1305,7 +1309,8 @@
             "readying": {
               "enabled": true,
               "value": 6
-            }
+            },
+            "aimSteps": 2
           },
           "lines": [
             {

@@ -179,7 +179,9 @@
         "CritZoneSize": "Crit zone size",
         "CritZoneSizeHint": "Percent multiplier of the critical (purple) zone, applied after the flat bonus",
         "Readying": "Readying",
-        "ReadyingHint": "AP cost to enter combat readiness; disabled = no readying needed at all"
+        "ReadyingHint": "AP cost to enter combat readiness; disabled = no readying needed at all",
+        "AimSteps": "Aiming steps",
+        "AimStepsHint": "How many times in a row one can aim; 0 — not at all"
       },
       "Line": {
         "Title": "Attack lines",
@@ -198,7 +200,7 @@
         "Spread": "Spread",
         "SpreadHint": "Degrees; rolled independently from the aiming arc deviation",
         "Recoil": "Recoil",
-        "RecoilHint": "Placeholder — recoil is not calculated yet",
+        "RecoilHint": "Every shot takes steps of aiming away: all the recoil above 2 (at STR 100)",
         "EnterCost": "Enable (AP)",
         "EnterCostHint": "AP cost to switch into this line",
         "ExitCost": "Disable (AP)",
@@ -844,6 +846,7 @@
       "DyingOrgan": "Dying: {organ} ({part}) damaged",
       "DyingBleeding": "Dying: bleeding out, ~{minutes} min",
       "OrganVital": "vital",
+      "OrganVisible": "visible",
       "OrganHp": "Organ HP",
       "Anatomy": {
         "ManageTitle": "Manage anatomy",
@@ -911,6 +914,35 @@
       "NameTagScale": {
         "Name": "Token name tag size (%)",
         "Hint": "Size of the name tag under a token on screen; it does not depend on the zoom of the map. 100% is the standard size. Applies only to your client."
+      }
+    },
+    "Cover": {
+      "Config": {
+        "Title": "Cover",
+        "Height": "Height, m",
+        "HeightHint": "Shields everything below from shots. 0 — not a cover."
+      },
+      "Take": {
+        "Label": "Take cover",
+        "Hint": "The cover is put on the side the character looks to. What is it made of?"
+      },
+      "Hide": {
+        "Label": "Hide",
+        "Already": "The character is already hidden"
+      },
+      "Through": "Through cover",
+      "PlacedName": "Cover",
+      "AlreadyThere": "There is a cover already: {name}",
+      "Presets": {
+        "wood": "Wood, 50 mm",
+        "brick": "Brick, 120 mm",
+        "concrete": "Concrete, 200 mm",
+        "steel": "Steel, 5 mm",
+        "ground": "Ground, trench"
+      },
+      "Log": {
+        "Through": "{target} · {part}: went through the cover «{cover}»",
+        "Stopped": "{target} · {part}: stopped by the cover «{cover}»"
       }
     },
     "Walls": {
@@ -991,6 +1023,21 @@
         "l": "Depth",
         "ht": "Height"
       }
+    },
+    "Aim": {
+      "OrganDialog": "More precisely — {name}",
+      "OrganDialogHint": "The organ becomes much likelier, if the bullet gets deep enough.",
+      "WholePart": "The whole part",
+      "Take": "Aim",
+      "Wait": "Wait",
+      "Aiming": "Aiming",
+      "Waiting": "Waiting",
+      "Steps": "aiming {steps}",
+      "NoWeapon": "no weapon in hands",
+      "Blocked": "not possible now",
+      "Full": "cannot aim any better",
+      "Dialog": "Where to aim — {name}",
+      "DialogHint": "A hit there becomes much likelier. Close the window not to aim."
     },
     "AimTarget": {
       "Title": "Aim target",
@@ -1333,7 +1380,7 @@
         "Rays": "Rays",
         "Luck": "Arc",
         "Spread": "Spread",
-        "Passes": "Flew past"
+        "Passes": "On the way"
       }
     },
     "ActionChatJournal": {
@@ -1612,6 +1659,7 @@
         "combatReady": "Combat Ready",
         "moving": "Moving",
         "dodging": "Dodging",
+        "aiming": "Aiming",
         "cover": "In Cover",
         "hidden": "Hidden Behind Cover"
       },

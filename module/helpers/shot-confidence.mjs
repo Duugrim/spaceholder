@@ -11,6 +11,7 @@
  * Pure rules, no Foundry globals: the shot manager supplies `resistanceFor(token)`.
  */
 
+import { COVER_MODE, COVER_RESISTANCE_RANGE, coverResistance } from './cover.mjs';
 import { normalizeLuckZone } from './hit-luck.mjs';
 import { MOVING_RESISTANCE_RANGE } from './movement-resistance.mjs';
 import { STATUS_IDS } from './status-effects.mjs';
@@ -50,9 +51,9 @@ export const HIT_RESISTANCE_GROUPS = Object.freeze({
   }),
   /** How much of the target is hidden. */
   concealment: Object.freeze({
+    // Hung by hand. With a cover on the line of fire the number depends on how much it hides: `cover.mjs`.
+    // «Hidden» has none: every bullet goes into the cover.
     [STATUS_IDS.COVER]: 3,
-    // Until bullets can meet the cover itself (card «Укрытия»); then a hidden target needs no number.
-    [STATUS_IDS.HIDDEN]: 5,
   }),
 });
 
@@ -94,15 +95,19 @@ export function normalizeHitResistanceMod(raw) {
 }
 
 /**
- * @param {{ states?: Iterable<string>, modifier?: unknown, moving?: number|null }} [args] ids of the actor's
- *   statuses (those not in {@link HIT_RESISTANCE_STATES} are ignored), the actor's flat modifier and what
- *   «moving» gives against this shot (none — the number of the table)
+ * @param {{ states?: Iterable<string>, modifier?: unknown, moving?: number|null, cover?: number|null }} [args]
+ *   ids of the actor's statuses (those not in {@link HIT_RESISTANCE_STATES} are ignored), the actor's flat modifier,
+ *   what «moving» and «in cover» give against this shot (none — the number of the table). `cover` counts whether
+ *   the status is on or not: 0 — not in cover
  * @returns {{ value: number, base: number, modifier: number, states: string[], stateValues: Record<string, number> }}
  *   `value` is never below 0; `states` are the ones that count, at most one of each source
  */
-export function computeHitResistance({ states = [], modifier = 0, moving = null } = {}) {
+export function computeHitResistance({ states = [], modifier = 0, moving = null, cover = null } = {}) {
   const active = new Set(states);
-  const valueOf = (id) => (id === STATUS_IDS.MOVING && moving != null ? moving : HIT_RESISTANCE_STATES[id]);
+  if (cover > 0) active.add(STATUS_IDS.COVER);
+  else if (cover === 0) active.delete(STATUS_IDS.COVER);
+  const ofShot = { [STATUS_IDS.MOVING]: moving, [STATUS_IDS.COVER]: cover };
+  const valueOf = (id) => ofShot[id] ?? HIT_RESISTANCE_STATES[id];
   const stateValues = {};
   for (const group of Object.values(HIT_RESISTANCE_GROUPS)) {
     // Of two equal ones the later in the table is named: a man running straight on is «moving», not just «ready».
@@ -117,27 +122,30 @@ export function computeHitResistance({ states = [], modifier = 0, moving = null 
 /**
  * How hard an actor is to hit right now: its statuses that count as states plus its flat modifier.
  * @param {{ statuses?: Iterable<string>, system?: { hitResistanceMod?: unknown } }|null|undefined} actor
- * @param {{ moving?: number|null }} [options] what «moving» gives against this shot
+ * @param {{ moving?: number|null, cover?: number|null }} [options] what «moving» and «in cover» give against this shot
  * @returns {ReturnType<typeof computeHitResistance>} an actor-less token has no resistance
  */
-export function hitResistanceOfActor(actor, { moving = null } = {}) {
+export function hitResistanceOfActor(actor, { moving = null, cover = null } = {}) {
   return computeHitResistance({
     states: actor?.statuses ?? [],
     modifier: actor?.system?.hitResistanceMod,
     moving,
+    cover,
   });
 }
 
 /**
- * The resistance to show without a shooter: what a moving target gives depends on who shoots, so it is a range.
+ * The resistance to show without a shooter: what a run and a cover give depends on who shoots, so it is a range.
  * @param {Parameters<typeof hitResistanceOfActor>[0]} actor
  * @param {boolean} [hasPath] the target has run this turn
+ * @param {boolean} [byCover] there is a cover by the target: it may hide it from the shooter or not
  * @returns {{ min: number, max: number }} equal when it does not depend on the shot
  */
-export function hitResistanceRange(actor, hasPath = false) {
+export function hitResistanceRange(actor, hasPath = false, byCover = false) {
   const { min, max } = MOVING_RESISTANCE_RANGE;
-  const at = (moving) => hitResistanceOfActor(actor, { moving: hasPath ? moving : null }).value;
-  return { min: at(min), max: at(max) };
+  const at = (moving, cover) => hitResistanceOfActor(actor, { moving: hasPath ? moving : null, cover }).value;
+  // Off the line of fire the cover gives nothing, unless the status is hung by hand.
+  return { min: at(min, null), max: Math.max(at(max, null), byCover ? at(max, COVER_RESISTANCE_RANGE.max) : 0) };
 }
 
 /** What comes of a projectile that touched a hitbox. */
@@ -160,20 +168,38 @@ export function judgeShot(confidence, resistance) {
  * when the shot's confidence is below its resistance. The verdict's `details` say why, for the
  * journal; `details.hard` marks a hit with the penalty.
  *
+ * With a cover on the line of fire (`coverFor`) `verdict.cover` says which parts may be hit: a shot the cover alone
+ * has robbed of its confidence lands in any part, a confident one in the open ones, one fired through the cover on
+ * purpose in the hidden ones. Of the last two the one that has no such part turns into the other.
+ *
  * @param {{
  *   confidence: number|null|undefined,
- *   resistanceFor: (tokenObject: any) => ReturnType<typeof computeHitResistance>
+ *   resistanceFor: (tokenObject: any, options?: { cover?: number|null }) => ReturnType<typeof computeHitResistance>,
+ *   coverFor?: (collision: object) => ReturnType<typeof import('./cover.mjs').coverOnLine>,
+ *   throughCover?: boolean
  * }} args `confidence` null/undefined — the shot carries no confidence (AoE, debug shots): no judging
- * @returns {((collision: { object?: any }) => { pass: boolean, details: object })|null} `null` when
+ * @returns {((collision: { object?: any }) => { pass: boolean, details: object, cover?: object })|null} `null` when
  *   there is nothing to judge with
  */
-export function createTokenJudge({ confidence, resistanceFor }) {
+export function createTokenJudge({ confidence, resistanceFor, coverFor = null, throughCover = false }) {
   if (confidence == null || !Number.isFinite(Number(confidence)) || typeof resistanceFor !== 'function') return null;
   const shotConfidence = Number(confidence);
   return (collision) => {
-    const resistance = resistanceFor(collision?.object);
-    const verdict = judgeShot(shotConfidence, resistance.value);
+    const line = coverFor?.(collision) ?? null;
+    let resistance = resistanceFor(collision?.object, { cover: line ? coverResistance(line.share) : null });
+    let verdict = judgeShot(shotConfidence, resistance.value);
+    let mode = COVER_MODE.OPEN;
+    if (line) {
+      if (throughCover) mode = COVER_MODE.HIDDEN;
+      else if (verdict === SHOT_VERDICT.MISS) mode = COVER_MODE.ANY;
+      else if (!line.open.length) mode = COVER_MODE.HIDDEN;
+      if (mode !== COVER_MODE.OPEN) {
+        resistance = resistanceFor(collision?.object, { cover: 0 });
+        verdict = judgeShot(shotConfidence, resistance.value);
+      }
+    }
     return {
+      ...(line && { cover: { ...line, mode } }),
       pass: verdict === SHOT_VERDICT.MISS,
       details: {
         hard: verdict === SHOT_VERDICT.HARD,

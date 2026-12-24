@@ -146,6 +146,7 @@ export const MODE_MODIFIER_PARAMS = Object.freeze([
   { id: 'ergo.aimPenalty', kind: 'toggleable', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.AimPenalty' },
   { id: 'ergo.critZoneBonus', kind: 'toggleable', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.CritZoneBonus' },
   { id: 'ergo.critZoneSize', kind: 'toggleable', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.CritZoneSize' },
+  { id: 'ergo.aimSteps', kind: 'plain', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.AimSteps' },
   { id: 'ergo.readying', kind: 'toggleable', labelKey: 'SPACEHOLDER.WeaponV3.Ergo.Readying' },
   { id: 'damage.damage', kind: 'damage', labelKey: 'SPACEHOLDER.WeaponV3.Damage.Damage' },
   { id: 'damage.armorPen', kind: 'damage', labelKey: 'SPACEHOLDER.WeaponV3.Damage.ArmorPen' },
@@ -225,6 +226,7 @@ export function defaultErgonomics() {
     critZoneBonus: { enabled: false, value: 0 },
     critZoneSize: { enabled: false, value: 100 },
     readying: { enabled: true, value: 0 },
+    aimSteps: 1,
   };
 }
 
@@ -357,6 +359,7 @@ export function normalizeErgonomics(raw) {
     critZoneBonus: _toggleable(raw.critZoneBonus, { enabled: false, value: 0 }),
     critZoneSize: _toggleable(raw.critZoneSize, { enabled: false, value: 100 }),
     readying: _toggleable(raw.readying, { enabled: true, value: 0 }),
+    aimSteps: Math.max(0, shInt(raw.aimSteps, d.aimSteps, 0)),
   };
 }
 
@@ -735,6 +738,7 @@ export function resolveEffectiveAttackParams(weapon, lineId, modeId) {
       case 'ergo.critZoneBonus': _applyModToToggleable(effErgo.critZoneBonus, mod); break;
       case 'ergo.critZoneSize': _applyModToToggleable(effErgo.critZoneSize, mod); break;
       case 'ergo.readying': _applyModToToggleable(effErgo.readying, mod); break;
+      case 'ergo.aimSteps': effErgo.aimSteps = Math.max(0, Math.floor(_applyModToValue(effErgo.aimSteps, mod))); break;
       case 'damage.damage':
       case 'damage.armorPen':
       case 'damage.hardness':

@@ -7,6 +7,8 @@ import { resolveBodyTraversal } from '../helpers/damage/body-traversal-resolver.
 import { materialsManager, ensureLayerDefaults } from '../helpers/damage/materials-manager.mjs';
 import { describeInjury } from '../helpers/damage/injury-description.mjs';
 import { applyBodyState } from '../helpers/body-state.mjs';
+import { STATUS_EVENTS } from '../helpers/status-effects.mjs';
+import { endStatuses } from '../helpers/status-lifecycle.mjs';
 import { normalizeSkillsData } from '../helpers/skills/skills.mjs';
 import { ABILITY_IDS, DEFAULT_PARAMS, abilityMod, computeDerivedStats } from '../helpers/derived-stats.mjs';
 import { AP_PER_SECOND } from '../helpers/weapon/weapon-model.mjs';
@@ -642,6 +644,7 @@ export class SpaceHolderActor extends Actor {
     builderContext,
     source = '',
     hitDirection = 'front',
+    aimedOrgan = null,
     random
   } = {}) {
     const bodyParts = this.system?.health?.bodyParts || {};
@@ -667,15 +670,18 @@ export class SpaceHolderActor extends Actor {
       applications: package_,
       armorBySlot,
       resolveMaterial: (id) => materialsManager.getMaterial(id),
+      aimedOrgan,
       random
     });
 
     await this._persistTraversalArmorUpdates(traversal.armorUpdatesBySlot);
 
+    let wounded = false;
     for (const [partSlot, hits] of Object.entries(traversal.bodyDamageBySlot)) {
       if (!Array.isArray(hits) || !hits.length) continue;
       const totalAmount = Math.round(hits.reduce((sum, d) => sum + d.amount, 0) * 100);
       if (totalAmount <= 0) continue;
+      wounded = true;
       const dominant = hits.reduce((acc, d) => (d.amount > (acc?.amount ?? 0) ? d : acc), null);
       const innerHits = traversal.innerHitsBySlot?.[partSlot] ?? [];
       await this.addInjury({
@@ -688,6 +694,7 @@ export class SpaceHolderActor extends Actor {
         inners: innerHits.map((hit) => ({ id: hit.innerId, amount: Math.round(hit.amount * 100) }))
       });
     }
+    if (wounded) await endStatuses(this, STATUS_EVENTS.WOUND);
 
     return {
       bodyDamage: traversal.bodyDamageBySlot[slotRef] ?? [],

@@ -40,7 +40,9 @@ import {
   DEFAULT_ANATOMY_HEIGHT_M,
   DEFAULT_ANATOMY_SPEED_MPS,
   INNER_TAG_VITAL,
+  INNER_TAG_VISIBLE,
   isVitalInner,
+  isVisibleInner,
 } from './anatomy-groups.mjs';
 
 const DEFAULT_CELL_SIZE = 42;
@@ -71,6 +73,14 @@ const LEGACY_MATERIAL_CATEGORY_MAP = Object.freeze({
   other:      "biological",
   cybernetic: "bionic"
 });
+
+/** Tags of an organ as the lists show them: « · vital · visible». */
+function organTagsLabel(organ) {
+  return [[isVitalInner, "OrganVital"], [isVisibleInner, "OrganVisible"]]
+    .filter(([has]) => has(organ))
+    .map(([, key]) => ` · ${game.i18n.localize(`SPACEHOLDER.Health.${key}`)}`)
+    .join("");
+}
 
 function normalizeMaterialCategory(raw) {
   const v = String(raw ?? "").trim();
@@ -708,8 +718,8 @@ export class AnatomyEditor {
       const state = o.status && o.status !== "ok"
         ? ` · ${game.i18n.localize(`SPACEHOLDER.Health.OrganStatus.${o.status}`)}`
         : "";
-      const vital = isVitalInner(o) ? ` · ${game.i18n.localize("SPACEHOLDER.Health.OrganVital")}` : "";
-      li.textContent = `${o.displayName || o.name || o.id}${pct}${hp}${vital}${state}`;
+      const tags = organTagsLabel(o);
+      li.textContent = `${o.displayName || o.name || o.id}${pct}${hp}${tags}${state}`;
       list.appendChild(li);
     }
     container.appendChild(list);
@@ -1173,8 +1183,7 @@ export class AnatomyEditor {
         row.className = "anatomy-editor-panel-organ-row";
         const nameSpan = document.createElement("span");
         nameSpan.className = "anatomy-editor-panel-organ-name";
-        const vitalLabel = isVitalInner(o) ? ` · ${game.i18n.localize("SPACEHOLDER.Health.OrganVital")}` : "";
-        nameSpan.textContent = `${o.name || o.id} · ${o.occupancyPct || 0}% · HP ${o.maxHp || 0} · ${o.material || ""}${vitalLabel}`;
+        nameSpan.textContent = `${o.name || o.id} · ${o.occupancyPct || 0}% · HP ${o.maxHp || 0} · ${o.material || ""}${organTagsLabel(o)}`;
         row.appendChild(nameSpan);
         const removeBtn = document.createElement("button");
         removeBtn.type = "button";
@@ -1355,6 +1364,7 @@ export class AnatomyEditor {
         <div class="form-group"><label>${game.i18n.localize("SPACEHOLDER.Health.OrganHp")}</label><input type="number" id="ao-hp" value="10" min="0" style="width:100%;"/></div>
         <div class="form-group"><label>Материал</label><select id="ao-mat" style="width:100%;">${matOpts}</select></div>
         <div class="form-group"><label><input type="checkbox" id="ao-vital"/> ${game.i18n.localize("SPACEHOLDER.Health.OrganVital")}</label></div>
+        <div class="form-group"><label><input type="checkbox" id="ao-visible"/> ${game.i18n.localize("SPACEHOLDER.Health.OrganVisible")}</label></div>
       </div>`;
     await foundry.applications.api.DialogV2.wait({
       window: { title: "Добавить орган / слот", icon: "fa-solid fa-sitemap" },
@@ -1372,13 +1382,14 @@ export class AnatomyEditor {
             const name = (root.querySelector("#ao-name")?.value ?? "").trim() || slotKey;
             const occupancyPct = Math.max(0, Number(root.querySelector("#ao-pct")?.value) || 0);
             const maxHp = Math.max(0, Number(root.querySelector("#ao-hp")?.value) || 0);
-            const vital = Boolean(root.querySelector("#ao-vital")?.checked);
+            const tags = [["#ao-vital", INNER_TAG_VITAL], ["#ao-visible", INNER_TAG_VISIBLE]]
+              .filter(([box]) => root.querySelector(box)?.checked).map(([, tag]) => tag);
             const material = sanitizePartMaterial(root.querySelector("#ao-mat")?.value);
             const bodyParts = foundry.utils.deepClone(this.actor?.system?.health?.bodyParts ?? {});
             const part = bodyParts[partId];
             if (!part) return;
             const inners = innersFromPart(part);
-            inners.push({ id: slotKey, name, occupancyPct, material, maxHp, tags: vital ? [INNER_TAG_VITAL] : [] });
+            inners.push({ id: slotKey, name, occupancyPct, material, maxHp, tags });
             part.inners = sanitizeInners(inners);
             delete part.organs;
             await this.actor.update({ "system.health.bodyParts": bodyParts });

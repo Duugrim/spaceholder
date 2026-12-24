@@ -31,6 +31,49 @@ export const SHOT = {
   rock: { material: 'rock', kind: 'thin', thickness: 2000 },
 };
 
+/**
+ * What the movable things are as covers from shots: height in m (`tall` — a share of the shorter side of the picture,
+ * for things of many sizes), material, thickness in mm. What is not here hides nobody: chairs, tables, rugs, doors
+ * (a door has its wall).
+ */
+const COVERS = {
+  bags: { height: 1, material: 'rock', thickness: 400 },
+  barrel: { height: 0.9, material: 'steel-plate', thickness: 2 },
+  bed: { height: 0.5, material: 'wood', thickness: 40 },
+  bin: { height: 1.2, material: 'steel-plate', thickness: 2 },
+  bottle: { height: 1.3, material: 'steel-plate', thickness: 8 },
+  cart: { height: 1, material: 'steel-plate', thickness: 3 },
+  container: { height: 2.6, material: 'steel-plate', thickness: 4 },
+  crate: { tall: 0.9, material: 'wood', thickness: 40 },
+  drum: { height: 1.2, material: 'wood', thickness: 100 },
+  engine: { height: 0.9, material: 'steel-plate', thickness: 60 },
+  heap: { tall: 0.6, material: 'wood', thickness: 100 },
+  keg: { height: 0.6, material: 'steel-plate', thickness: 3 },
+  plates: { height: 0.6, material: 'steel-plate', thickness: 100 },
+  pool: { height: 0.85, material: 'wood', thickness: 80 },
+  sack: { height: 0.6, material: 'wood', thickness: 200 },
+  shield: { height: 1.6, material: 'steel-plate', thickness: 12 },
+  sled: { height: 0.4, material: 'wood', thickness: 60 },
+  sofa: { height: 0.8, material: 'wood', thickness: 50 },
+  wreck: { height: 1.8, material: 'steel-plate', thickness: 6 },
+};
+/** Tallest thing measured by its picture, m. */
+const COVER_MAX_TALL = 1.4;
+
+/**
+ * @param {string} kind    kind of the piece
+ * @param {{ width: number, height: number }} sprite  its picture, map px, `SPRITE_MARGIN` included
+ * @returns {object|null} `flags.spaceholder.cover`
+ */
+export function coverOf(kind, sprite) {
+  const cover = COVERS[kind];
+  if (!cover) return null;
+  const { tall, ...rest } = cover;
+  const side = (Math.min(sprite.width, sprite.height) - 2 * SPRITE_MARGIN) / M;
+  const height = tall ? Math.round(Math.min(COVER_MAX_TALL, side * tall) * 10) / 10 : cover.height;
+  return { ...rest, height, inset: SPRITE_MARGIN };
+}
+
 /** The campaign's scene folder, one for every map: each map's Adventure carries it, the same id keeps it one folder. */
 export const campaignFolder = (stats) => folderDoc(stableId('cargodrop-alley:folder'), 'Каргодроп', 'Scene', { color: '#b3703a', stats });
 

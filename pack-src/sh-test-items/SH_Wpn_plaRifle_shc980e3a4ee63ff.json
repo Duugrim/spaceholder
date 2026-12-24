@@ -87,7 +87,8 @@
         "readying": {
           "enabled": true,
           "value": 7
-        }
+        },
+        "aimSteps": 2
       },
       "lines": [
         {

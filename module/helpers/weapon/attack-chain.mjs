@@ -38,6 +38,8 @@ import {
   spendAp,
 } from '../actions/transaction-ledger.mjs';
 import { beginCombatAction, logCombatAction } from '../actions/combat-action-log.mjs';
+import { keepAimFor } from '../aim-action.mjs';
+import { STATUS_IDS } from '../status-effects.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from '../hud-selection.mjs';
 import { ABILITY_NORM, applyActionSpeedToCost } from '../derived-stats.mjs';
 
@@ -371,6 +373,9 @@ export async function confirmAttackChain({ actor, steps, totalAp, title = '' }) 
 /** Steps that are real actions worth a line in the combat log even when free (the rest is bookkeeping). */
 const LOGGED_FREE_STEPS = new Set(['hold', 'reload', 'bolt', 'ready']);
 
+/** Steps that leave the aim of the shooter alone; a change of the line of fire loses it (`keepAimFor`). */
+const AIM_KEEPING_STEPS = new Set(['ready', 'exitMode', 'enterMode', 'enterLine']);
+
 /** The icon of a chain step in the combat journal (FontAwesome classes). */
 export const STEP_ICONS = Object.freeze({
   hold: 'fa-solid fa-hand',
@@ -460,6 +465,8 @@ export async function executeAttackChain({ actor, weaponItem, token, lineId, mod
         cost: step.apCost,
         transactionId: paid.transactionId,
         combatantHint: combatant,
+        // Readying and a change of mode are part of the attack: they do not shake the aim.
+        grantsStatus: AIM_KEEPING_STEPS.has(step.kind) ? STATUS_IDS.AIMING : '',
       });
     }
 
@@ -487,6 +494,7 @@ export async function executeAttackChain({ actor, weaponItem, token, lineId, mod
         weapon.state.activeLineId = lineId;
         weapon.state.activeModeId = modeId;
         await persistWeaponData(weaponItem, weapon);
+        await keepAimFor(actor, { weaponUuid: weaponItem.uuid, lineId });
         if (step.apCost > 0 && !combatant) await _announceModeStep(actor, weaponItem, step);
         break;
       }

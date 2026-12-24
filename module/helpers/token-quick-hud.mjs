@@ -1,5 +1,6 @@
 import {
   ACTION_DRAG_TYPE,
+  AIM_ACTION_ID,
   ATTACK_DRAG_TYPE,
   collectActorActions,
   collectWeaponQuickActions,
@@ -20,8 +21,10 @@ import { AIMING_CHANGED_HOOK } from './aiming-manager.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from './hud-selection.mjs';
 import { HUD_STATE_STATUS_IDS, buildStatusChips, isShownAsChip } from './hud-statuses.mjs';
 import { hitResistanceRange } from './shot-confidence.mjs';
+import { isByCover, setShootsThroughCover, shootsThroughCover } from './cover-tiles.mjs';
 import { STATUS_IDS } from './status-effects.mjs';
 import { movePathOf } from './status-lifecycle.mjs';
+import { aimPlan } from './aim-action.mjs';
 import { AIM_TARGETS, getAimTarget, setAimTarget } from './hit-location.mjs';
 import { activeCombat, combatantForActor } from './actions/combat-action-log.mjs';
 import { listActorInventoryTree } from './item-container.mjs';
@@ -580,6 +583,26 @@ function _buildAimSwitch(actor) {
 }
 
 /**
+ * The button of the action «Aim» / «Wait» with the steps gathered.
+ * @param {Actor} actor
+ * @param {object[]} actions the actions of the actor
+ */
+function _buildAimButton(actor, actions) {
+  const action = actions.find(({ id }) => id === AIM_ACTION_ID);
+  if (!action) return null;
+  const { steps, limit, reason } = aimPlan(actor);
+  const cost = `${actionApShown(actor, action)} ${_t('SPACEHOLDER.WeaponV3.Chain.ApShort')}`;
+  return {
+    id: AIM_ACTION_ID,
+    icon: action.icon,
+    steps: `${steps}/${limit}`,
+    active: steps > 0,
+    disabled: !!reason,
+    label: `${action.label} · ${reason || cost}`,
+  };
+}
+
+/**
  * «Attack» button of a row of the selected-items block: every attack-capable item has its own. While the actor
  * aims with that item (or with no item at all, a debug aim) it turns into «Cancel attack» (`isAiming`).
  * @param {Actor} actor
@@ -697,15 +720,15 @@ function _buildStateContext(actor, tokenDoc = null) {
       disabled: chip.disabled,
       tooltip: chip.disabled
         ? _t('SPACEHOLDER.Effect.Blocked', { status: name, blockers })
-        : _t('SPACEHOLDER.TokenQuickHud.StatusTooltip', {
+        : chip.resistance == null ? name : _t('SPACEHOLDER.TokenQuickHud.StatusTooltip', {
           name,
           value: path && chip.id === STATUS_IDS.MOVING
             ? rangeText(hitResistanceRange({ statuses: [chip.id] }, path.length > 0))
-            : chip.resistance ?? 0,
+            : chip.resistance,
         }),
     };
   });
-  const range = hitResistanceRange(actor, !!path?.length);
+  const range = hitResistanceRange(actor, !!path?.length, isByCover(tokenDoc));
   const resistance = range.max > 0 ? rangeText(range) : 0;
   const resistanceLabel = _t('SPACEHOLDER.TokenQuickHud.HitResistance');
   return {
@@ -972,7 +995,10 @@ class TokenQuickHud {
       hasStowedCards: trayStowed.length > 0,
       selectedGroups,
       aimSwitch: editable && selectedGroups.some((g) => g.canAttack) ? _buildAimSwitch(actor) : null,
+      aimButton: _buildAimButton(actor, actions),
       aimSwitchLabel: _t('SPACEHOLDER.AimTarget.Title'),
+      throughCover: shootsThroughCover(actor),
+      throughCoverLabel: _t('SPACEHOLDER.Cover.Through'),
       hasSelection: selectedGroups.length > 0,
       noActionsLabel: _t('SPACEHOLDER.ActionsSystem.UI.NoActions'),
       heldLabel: _t('SPACEHOLDER.TokenQuickHud.HeldItems'),
@@ -1704,6 +1730,14 @@ class TokenQuickHud {
           return;
         }
 
+        case 'through-cover': {
+          ev.preventDefault();
+          if (!editable) return;
+          await setShootsThroughCover(actor, control.getAttribute('aria-pressed') !== 'true');
+          await this._renderImmediately(_focusKeyOf(control));
+          return;
+        }
+
         case 'toggle-status': {
           ev.preventDefault();
           const statusId = String(control.dataset.statusId ?? '').trim();
@@ -1878,6 +1912,18 @@ export function installTokenQuickHudHooks() {
 
   // The Attack button turns into «Cancel attack» while the actor is aiming.
   Hooks.on(AIMING_CHANGED_HOOK, _scheduleFromHotbar);
+
+  // The aim button says «Aim» or «Wait» by the targets of the user.
+  Hooks.on('targetToken', (user) => {
+    if (user === game.user) _scheduleFromHotbar();
+  });
+
+  // A cover appeared by the token or went away.
+  for (const hook of ['createTile', 'updateTile', 'deleteTile']) {
+    Hooks.on(hook, (tile) => {
+      if (tile.parent?.id === canvas?.scene?.id) _scheduleFromHotbar();
+    });
+  }
 
   // `showInCombat` filtering depends on whether a combat is running.
   Hooks.on('updateCombat', _scheduleFromHotbar);

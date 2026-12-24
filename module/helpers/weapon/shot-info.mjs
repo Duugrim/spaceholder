@@ -30,6 +30,7 @@ function damageText(damage, t) {
 /** What the hit went for: the part the shooter picked on a crit, or the aim target. */
 function aimText(impact, t) {
   if (impact.picked) return t(`${I18N}.Hit.AimPicked`, 'picked by the shooter');
+  if (impact.aimedPart) return impact.aimedPart;
   return impact.aim ? t(`SPACEHOLDER.AimTarget.${impact.aim}`, impact.aim) : '';
 }
 

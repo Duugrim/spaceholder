@@ -16,7 +16,14 @@ import {
 import { clockToHitFace, followProjectileThroughBodies, walkProjectileCollisions } from './hit-luck.mjs';
 import { hitboxScaleFactor } from './hitbox-scale.mjs';
 import { movingResistance } from './movement-resistance.mjs';
+import { isPartAlive } from './anatomy-groups.mjs';
+import { COVER_MODE, coverOnLine, muzzleHeight } from './cover.mjs';
+import { coverPiecesFor, groundOf, metresPerPixel, shootsThroughCover } from './cover-tiles.mjs';
+import { getAimTarget, pickHitParts } from './hit-location.mjs';
+import { aimOf, aimedPartOn } from './aim-steps.mjs';
+import { computeHitQuality, getHitQualityConfig } from './hit-quality.mjs';
 import { createTokenJudge, hitResistanceOfActor } from './shot-confidence.mjs';
+import { STATUS_IDS } from './status-effects.mjs';
 import { movePathOf } from './status-lifecycle.mjs';
 import { materialsManager } from './damage/materials-manager.mjs';
 import { applicationsEnergy } from './damage/penetration-track.mjs';
@@ -92,6 +99,10 @@ class ShotSystem {
       // Уверенность выстрела против сопротивления цели (shot-confidence.mjs): `judgeToken` решает, пролетает ли
       // снаряд мимо токена; null — выстрел без уверенности (отладочный), каждое касание хитбокса — попадание.
       judgeToken: null,
+      // Стрелок, начало текущего прямого отрезка и что снаряд сделал с укрытиями целей (см. _passCover).
+      shooter: null,
+      rayStart: null,
+      coverNotes: [],
       // Сериализуемая запись выстрела (shot-trail.mjs): рисуется на всех клиентах, хранится в чате.
       record: null,
       // Хвост луча `stop` за первым телом (см. _keepTail) и запись продолжения, если пуля вышла из тела
@@ -382,15 +393,125 @@ export class ShotManager {
    * What a run gives depends on the shot: where it comes from and how fast the projectile is.
    * @private
    * @param {Token|null|undefined} token
-   * @param {{ origin?: {x: number, y: number}, projectileSpeed?: number }} [shot] px, m/s
+   * @param {{ origin?: {x: number, y: number}, projectileSpeed?: number, cover?: number|null }} [shot] px, m/s and
+   *   what the cover on the line of fire gives
    * @returns {ReturnType<typeof hitResistanceOfActor>}
    */
-  _hitResistanceFor(token, { origin = null, projectileSpeed = 0 } = {}) {
+  _hitResistanceFor(token, { origin = null, projectileSpeed = 0, cover = null } = {}) {
     const path = origin && token?.center ? movePathOf(token.actor, token.document) : null;
-    if (!path) return hitResistanceOfActor(token?.actor);
+    if (!path) return hitResistanceOfActor(token?.actor, { cover });
     const metres = (px) => Math.sign(px) * this._hitDistanceSceneUnits({ distance: Math.abs(px) });
     const fire = { x: metres(token.center.x - origin.x), y: metres(token.center.y - origin.y) };
-    return hitResistanceOfActor(token.actor, { moving: movingResistance({ segments: path, fire, projectileSpeed }) });
+    return hitResistanceOfActor(token.actor, { moving: movingResistance({ segments: path, fire, projectileSpeed }), cover });
+  }
+
+  /**
+   * What the covers between the shooter and a touched token hide of it (`cover.mjs`).
+   * @private
+   * @param {object} shot
+   * @param {Token} shooter
+   * @param {{ object: Token, point: {x: number, y: number} }} collision
+   * @returns {ReturnType<typeof coverOnLine>}
+   */
+  _coverOnLine(shot, shooter, { object: token, point }) {
+    const from = shot.rayStart ?? shot.origin;
+    const length = Math.hypot(point.x - from.x, point.y - from.y);
+    if (!token?.actor || !(length > 0)) return null;
+    const pieces = coverPiecesFor(token.document);
+    if (!pieces.length) return null;
+    // The ray itself decides, not the line between the tokens: it may pass beside a narrow thing.
+    const dir = { x: (point.x - from.x) / length, y: (point.y - from.y) / length };
+    const distance = Math.max(length, (token.center.x - from.x) * dir.x + (token.center.y - from.y) * dir.y);
+    const parts = Object.entries(token.actor.system?.health?.bodyParts ?? {}).filter(([, part]) => isPartAlive(part));
+    return coverOnLine({
+      pieces,
+      from,
+      to: { x: from.x + dir.x * distance, y: from.y + dir.y * distance },
+      metresPerPx: metresPerPixel(),
+      muzzle: groundOf(shooter?.document) + muzzleHeight(shooter?.actor?.system?.health?.bodyParts),
+      ground: groundOf(token.document),
+      bodyParts: Object.fromEntries(parts),
+      hidden: token.actor.statuses?.has(STATUS_IDS.HIDDEN) === true,
+      after: shot.tail?.used ? shot.tail.anchor.distance : 0,
+    });
+  }
+
+  /**
+   * The projectile reaches a target in cover. The part it goes for is chosen here when that part may be a hidden
+   * one: then the projectile goes through the covers in front of it, by the rules of the walls. In the open the
+   * part is chosen later as usual, among those the shot may hit (`details.onlyParts`).
+   * @private
+   * @param {object} shot
+   * @param {object} collision
+   * @param {ReturnType<typeof coverOnLine> & { mode: string }} cover
+   * @param {{ end: {x: number, y: number}, onHit: string, flight?: { applications: object[], level: number } }} options
+   *   `flight`: the projectile that left another body, from the muzzle when omitted
+   */
+  _passCover(shot, collision, cover, { end, onHit, flight = null }) {
+    const { details, object: token } = collision;
+    if (cover.mode === COVER_MODE.OPEN) return { details: { onlyParts: cover.open } };
+
+    const quality = computeHitQuality(details?.centrality, getHitQualityConfig(), { hard: details?.hard === true });
+    const { slots: [part] } = pickHitParts(token.actor, {
+      aim: getAimTarget(shot.shooter?.actor),
+      aimedPart: aimedPartOn(aimOf(shot.shooter?.actor), token.document?.uuid),
+      only: cover.mode === COVER_MODE.HIDDEN ? Object.keys(cover.hidden) : null,
+      offset: 1 - (quality?.centrality ?? 1),
+      clock: details?.viewClock ?? details?.clock,
+      lateral: Number(details?.lateral) || 0,
+      config: getHitQualityConfig(),
+    });
+    // The shooter could not make out what is in the open: a crit does not let him choose.
+    const fixed = { onlyParts: [part], partFixed: true };
+    const inFront = cover.hidden[part];
+    if (!inFront) return { details: fixed };
+
+    const start = shot.rayStart ?? shot.origin;
+    const length = Math.hypot(collision.point.x - start.x, collision.point.y - start.y) || 1;
+    const dir = { x: (collision.point.x - start.x) / length, y: (collision.point.y - start.y) / length };
+    const crossings = inFront.map(({ piece, entry }) => {
+      const t = Math.min(entry, collision.distance);
+      const point = { x: start.x + dir.x * t, y: start.y + dir.y * t };
+      return {
+        collision: { type: 'wall', object: piece.tile, point, distance: t, details: { cover: true } },
+        t,
+        // A partition across the ray: its thickness is what stands in the way, whatever the size of the thing.
+        a: { x: point.x - dir.y, y: point.y + dir.x },
+        b: { x: point.x + dir.y, y: point.y - dir.x },
+        dir: 0,
+        kind: 'thin',
+        material: piece.material,
+        thickness: piece.thickness,
+      };
+    });
+    const note = (penetrated) => shot.coverNotes.push({
+      cover: inFront.map(({ piece }) => piece.tile.name).filter(Boolean).join(', '),
+      target: token.name,
+      part: token.actor.system.health.bodyParts[part]?.displayName || token.actor.system.health.bodyParts[part]?.name || part,
+      penetrated,
+    });
+
+    // What explodes on contact goes off on the cover; a projectile without damage does not get through anything.
+    const carried = Array.isArray(details?.carry) && details.carry.length ? details.carry : null;
+    const applications = carried ?? flight?.applications ?? shot.penetration?.applications;
+    if (onHit === 'need' || !applications?.length) {
+      note(false);
+      return { block: crossings[0].collision, events: [] };
+    }
+    const plan = planWallPasses({
+      crossings,
+      rayStart: start,
+      rayEnd: end,
+      applications,
+      resolveMaterial: (id) => materialsManager.getMaterial(id),
+      pxPerThickness: getPxPerThicknessUnit(),
+      energyAt: (point) => this.falloffAt(shot, point),
+      energyLevel: carried ? this.falloffAt(shot, collision.point) : flight?.level ?? shot.penetration?.energyLevel ?? 1,
+    });
+    note(!plan.block);
+    for (const event of plan.events) event.cover = inFront.find(({ piece }) => piece.material === event.material)?.piece.tile.name || '';
+    if (plan.block) return { block: plan.block.collision, events: plan.events };
+    return { events: plan.events, details: { ...fixed, carry: plan.carryAt(collision.distance) } };
   }
 
   /**
@@ -1635,17 +1756,26 @@ export class ShotManager {
     if (!plan) return;
     const events = plan.events.filter((event) => event.entryDistance <= limit + 1e-6);
     if (!events.length) return;
+    this._recordWallEvents(shot, events);
+    const carry = plan.carryAt(limit);
+    if (carry) {
+      shot.penetration.applications = carry;
+      shot.penetration.energyLevel = plan.levelAt(limit);
+    }
+  }
+
+  /**
+   * @private
+   * @param {object} shot
+   * @param {object[]} events стены и укрытия, которые снаряд встретил (`planWallPasses`)
+   */
+  _recordWallEvents(shot, events) {
     shot.wallPasses.push(...events);
     shot.shotResult.wallPasses.push(...events.map((event) => ({
       entryPoint: event.entryPoint,
       exitPoint: event.exitPoint,
       penetrated: event.penetrated,
     })));
-    const carry = plan.carryAt(limit);
-    if (carry) {
-      shot.penetration.applications = carry;
-      shot.penetration.energyLevel = plan.levelAt(limit);
-    }
   }
 
   /**
@@ -1674,6 +1804,7 @@ export class ShotManager {
       level: this.falloffAt(shot, anchor.point),
       passState: shot,
       judgeToken: shot.judgeToken,
+      passCover: (collision, cover, flight) => this._passCover(shot, collision, cover, { end: tail.end, onHit: 'stop', flight }),
       planWalls: (collisions, applications, energyLevel) => this._planWallPasses(
         shot, tail.start, tail.end, collisions, 'stop', { applications, energyLevel }
       ),
@@ -1764,9 +1895,14 @@ export class ShotManager {
     // _planWallPasses), токены, мимо которых снаряд пролетел, пропускаются —
     // см. walkProjectileCollisions (hit-luck.mjs).
     const wallPlan = this._planWallPasses(shot, testSegment.start, endPos, validCollisions, onHit);
-    const reached = walkProjectileCollisions(validCollisions, onHit, shot, wallPlan, { judgeToken: shot.judgeToken });
+    shot.rayStart = testSegment.start;
+    const reached = walkProjectileCollisions(validCollisions, onHit, shot, wallPlan, {
+      judgeToken: shot.judgeToken,
+      passCover: (collision, cover) => this._passCover(shot, collision, cover, { end: testSegment.end, onHit }),
+    });
     // Стены за токеном, остановившим выстрел, снаряд уже не встречает.
     this._recordWallPlan(shot, wallPlan, onHit === 'stop' && reached.length ? reached[0].distance : Infinity);
+    this._recordWallEvents(shot, reached.flatMap((hit) => hit.details?.coverEvents ?? []));
 
     if (reached.length > 0) {
       // Решение о продолжении на основе первого настоящего попадания
@@ -2380,7 +2516,11 @@ export class ShotManager {
       // ОБРАБОТКА ПОПАДАНИЙ
       // ======================
       // Стена останавливает луч, токен, мимо которого луч пролетел (уверенность не выше сопротивления), пропускается.
-      const reached = walkProjectileCollisions(validCollisions, 'stop', shot, null, { judgeToken: shot.judgeToken });
+      shot.rayStart = segmentStart;
+      const reached = walkProjectileCollisions(validCollisions, 'stop', shot, null, {
+        judgeToken: shot.judgeToken,
+        passCover: (collision, cover) => this._passCover(shot, collision, cover, { end: testSegment.end, onHit: 'stop' }),
+      });
       if (reached.length > 0) {
         const firstHit = reached[0];
         let segmentEndPos = firstHit.point;
@@ -2559,8 +2699,11 @@ export class ShotManager {
     const shot = this.shotSystem.registerShot(uid);
     shot.judgeToken = createTokenJudge({
       confidence,
-      resistanceFor: (tokenObject) => this._hitResistanceFor(tokenObject, { origin: shot.origin, projectileSpeed }),
+      resistanceFor: (tokenObject, { cover } = {}) => this._hitResistanceFor(tokenObject, { origin: shot.origin, projectileSpeed, cover }),
+      coverFor: (collision) => this._coverOnLine(shot, token, collision),
+      throughCover: shootsThroughCover(token?.actor),
     });
+    shot.shooter = token;
     const penetrationApps = penetration?.applications;
     if (Array.isArray(penetrationApps) && penetrationApps.length) {
       shot.penetration = { applications: penetrationApps, energyLevel: 1 };

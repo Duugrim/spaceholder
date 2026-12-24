@@ -5,6 +5,7 @@
  * and sit in a User flag while the GM is away).
  */
 
+import { COVER_PRESETS, placeCoverAsGm } from '../cover-tiles.mjs';
 import {
   JOURNAL_GM_ACTIONS,
   applyJournalAppendLineAsGm,
@@ -15,6 +16,7 @@ import {
 /** Action types as constants, so callers do not repeat strings. */
 export const GM_ACTION_TYPES = Object.freeze({
   DAMAGE_APPLY: 'damage.apply',
+  COVER_PLACE: 'cover.place',
   JOURNAL_APPEND_LINE: JOURNAL_GM_ACTIONS.APPEND_LINE,
   JOURNAL_REPLACE_MESSAGE: JOURNAL_GM_ACTIONS.REPLACE_MESSAGE,
 });
@@ -43,7 +45,7 @@ async function _userOwnsActor(user, uuid) {
  * `damage.apply` — run `Actor#applyDamagePackage` on a target the requester does not own.
  *
  * Payload: `{ targetUuid, partId, projectile?, applications?, builderContext?, source?,
- * hitDirection? }` — the same fields `applyDamagePackage` takes, plus the target uuid.
+ * hitDirection?, aimedOrgan? }` — the same fields `applyDamagePackage` takes, plus the target uuid.
  * Validation: the requester must own the attacker named in `source.attackerUuid` (a GM always passes).
  *
  * @param {import('./gm-action-manager.mjs').GmActionManager} manager
@@ -77,12 +79,29 @@ export function registerBuiltinGmActions(manager) {
         builderContext: payload.builderContext,
         source: payload.source,
         hitDirection: payload.hitDirection,
+        aimedOrgan: payload.aimedOrgan,
       });
       // The whole result goes back, as if the requester had applied the damage: the attack log reads from it what the
       // wound did to the parts, the penetration view its layers, and a bullet that left the body flies on with
       // `exitApplications` (to the next target on its line).
       return out ?? null;
     },
+  });
+
+  /**
+   * `cover.place` — put the invisible cover of the action «take cover».
+   * Payload: `{ tokenUuid, facing, preset }`. Validation: the requester owns the token's actor.
+   */
+  manager.register(GM_ACTION_TYPES.COVER_PLACE, {
+    category: GM_ACTION_CATEGORIES.MISC,
+    validate: async ({ payload, requester }) => {
+      if (!requester) return 'unknown requester';
+      if (!Object.hasOwn(COVER_PRESETS, payload?.preset) || !Number.isFinite(Number(payload?.facing))) return 'invalid cover payload';
+      if (requester.isGM) return true;
+      const user = game.users?.get?.(requester.id);
+      return (await _userOwnsActor(user, payload?.tokenUuid)) ? true : 'the requester does not own the token';
+    },
+    handler: (payload) => placeCoverAsGm(payload),
   });
 
   // Action journal writes (a reaction on somebody else's turn, an undo on a message the player did not post).

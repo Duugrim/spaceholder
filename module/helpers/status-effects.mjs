@@ -27,6 +27,8 @@ export const STATUS_IDS = Object.freeze({
   COVER: 'cover',
   /** The actor is wholly hidden behind cover. */
   HIDDEN: 'hidden',
+  /** The actor takes a deliberate aim, or waits for a target (`aim-steps.mjs`). */
+  AIMING: 'aiming',
 });
 
 /** Foundry's own status ids the system rules refer to. */
@@ -37,6 +39,8 @@ export const CORE_STATUS_IDS = Object.freeze({
 
 /** Events that can take a status off (`endOn`). */
 export const STATUS_EVENTS = Object.freeze({
+  /** The actor began to aim: to shoot it has to look out. */
+  AIM: 'aim',
   /** The token's position changed. */
   MOVE: 'move',
   /** The token's facing changed. */
@@ -45,6 +49,8 @@ export const STATUS_EVENTS = Object.freeze({
   ACTION: 'action',
   /** The same, but the action was not an attack (reloading, taking a weapon in hand, healing…). */
   NON_ATTACK_ACTION: 'nonAttackAction',
+  /** The actor was wounded. */
+  WOUND: 'wound',
   /** The actor's turn began. */
   TURN_START: 'turnStart',
   /** A new combat round began. */
@@ -64,7 +70,7 @@ const SYSTEM_STATUS_ORDER = -100;
 
 const defineStatus = (definition) => Object.freeze({
   ...definition,
-  hud: Object.freeze({ actorTypes: Object.freeze([...COMBATANT_ACTOR_TYPES]) }),
+  hud: definition.hud ?? Object.freeze({ actorTypes: Object.freeze([...COMBATANT_ACTOR_TYPES]) }),
   ...(definition.blockedBy && { blockedBy: Object.freeze([...definition.blockedBy]) }),
   ...(definition.endOn && { endOn: Object.freeze([...definition.endOn]) }),
 });
@@ -106,7 +112,18 @@ export const SPACEHOLDER_STATUS_EFFECTS = Object.freeze([
     id: STATUS_IDS.HIDDEN,
     name: 'SPACEHOLDER.Effect.Statuses.hidden',
     img: 'icons/svg/invisible.svg',
-    endOn: [STATUS_EVENTS.MOVE],
+    endOn: [STATUS_EVENTS.MOVE, STATUS_EVENTS.AIM],
+  },
+  {
+    // Only its action hangs it: by hand it would have no steps.
+    id: STATUS_IDS.AIMING,
+    name: 'SPACEHOLDER.Effect.Statuses.aiming',
+    img: 'icons/svg/target.svg',
+    hud: false,
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS],
+    endOn: [
+      STATUS_EVENTS.MOVE, STATUS_EVENTS.TURN, STATUS_EVENTS.NON_ATTACK_ACTION, STATUS_EVENTS.WOUND, STATUS_EVENTS.COMBAT_END,
+    ],
   },
 ].map((definition, index) => defineStatus({ ...definition, order: SYSTEM_STATUS_ORDER + index })));
 
@@ -211,6 +228,8 @@ export function tokenChangeEvents(changes) {
   const events = [];
   if (!changes || typeof changes !== 'object') return events;
   if (Object.hasOwn(changes, 'x') || Object.hasOwn(changes, 'y')) events.push(STATUS_EVENTS.MOVE);
-  if (Object.hasOwn(changes, 'rotation')) events.push(STATUS_EVENTS.TURN);
+  const turned = Object.hasOwn(changes, 'rotation')
+    || changes.flags?.spaceholder?.tokenpointerDirection !== undefined;
+  if (turned) events.push(STATUS_EVENTS.TURN);
   return events;
 }

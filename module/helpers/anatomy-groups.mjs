@@ -15,6 +15,9 @@ export const ANATOMY_FACES = Object.freeze(['front', 'back']);
 /** Organ tag: destroying (or losing) such an organ kills the body. */
 export const INNER_TAG_VITAL = 'vital';
 
+/** Organ tag: seen from outside (the eyes), so a shooter can take aim at it. */
+export const INNER_TAG_VISIBLE = 'visible';
+
 export const DEFAULT_ANATOMY_HEIGHT_M = 1.75;
 
 /** Base combat speed of a species (m/s) when the anatomy preset does not define `speedMps`. */
@@ -218,7 +221,7 @@ export function resolveOppositeFace(part, incomingFace) {
  * Organs of a part: a share of the part (`occupancyPct`, sum ≤ 100), own HP (`maxHp`, 0 = no HP, never
  * damaged), bleeding when hit (`bleed`, see {@link DEFAULT_INNER_BLEED}), the share of HP a vital organ may lose
  * before the body is dying (`mortalShare`, default {@link MORTAL_ORGAN_SHARE}; the brain less) and tags
- * (`vital`). Their state is derived from injuries, never stored.
+ * (`vital`, `visible`). Their state is derived from injuries, never stored.
  * @param {unknown} raw
  * @returns {Array<{id:string, name:string, material:string, occupancyPct:number, maxHp:number, bleed:number, mortalShare?:number, tags:string[]}>}
  */
@@ -534,6 +537,14 @@ export const INNER_STATUS = Object.freeze({
  */
 export function isVitalInner(inner) {
   return Array.isArray(inner?.tags) && inner.tags.includes(INNER_TAG_VITAL);
+}
+
+/**
+ * @param {object} inner
+ * @returns {boolean} true when the organ carries the `visible` tag
+ */
+export function isVisibleInner(inner) {
+  return Array.isArray(inner?.tags) && inner.tags.includes(INNER_TAG_VISIBLE);
 }
 
 /**

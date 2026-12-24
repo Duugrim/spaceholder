@@ -270,6 +270,32 @@
                     <i class="{{t.icon}}" aria-hidden="true"></i>
                   </button>
                 {{/each}}
+                <button
+                  type="button"
+                  class="sh-token-quick-hud__aim-btn sh-token-quick-hud__aim-btn--wide {{#if throughCover}}is-active{{/if}}"
+                  data-action="through-cover"
+                  data-focus-scope="through-cover"
+                  data-tooltip="{{throughCoverLabel}}"
+                  aria-label="{{throughCoverLabel}}"
+                  aria-pressed="{{#if throughCover}}true{{else}}false{{/if}}"
+                >
+                  <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                </button>
+                {{#if aimButton}}
+                  <button
+                    type="button"
+                    class="sh-token-quick-hud__aim-btn sh-token-quick-hud__aim-btn--wide {{#if aimButton.active}}is-active{{/if}}"
+                    data-action="run-action"
+                    data-action-id="{{aimButton.id}}"
+                    data-focus-scope="aim-step"
+                    data-tooltip="{{aimButton.label}}"
+                    aria-label="{{aimButton.label}}"
+                    {{#if aimButton.disabled}}disabled{{/if}}
+                  >
+                    <i class="{{aimButton.icon}}" aria-hidden="true"></i>
+                    <span>{{aimButton.steps}}</span>
+                  </button>
+                {{/if}}
               </div>
             {{/if}}
             <div class="sh-token-quick-hud__selected-list">

@@ -113,6 +113,7 @@ export function driftOf(offset, extent, { fullZone, spread }) {
  * @param {object} args
  * @param {Record<string, object>} args.bodyParts parts that can be hit, keyed by slotRef
  * @param {string[]} args.aimSlots parts aimed at
+ * @param {number} [args.aimWeight] how many times heavier the parts aimed at are
  * @param {number} [args.offset] 0 = centre of the hitbox, 1 = its edge
  * @param {number} [args.clock] where the shooter is, hours in the target's frame (12 = in front, 3 = on its right)
  * @param {number} [args.lateral] how far the ray passed from the centre, −1…1; positive = to the shooter's left
@@ -120,7 +121,7 @@ export function driftOf(offset, extent, { fullZone, spread }) {
  * @returns {{ weights: Record<string, number>, drift: number }} `drift` in metres. A body with a part that has no
  *   silhouette is not looked at: every part aimed at weighs the same, nothing drifts
  */
-export function computePartWeights({ bodyParts, aimSlots, offset = 0, clock = 12, lateral = 0, config }) {
+export function computePartWeights({ bodyParts, aimSlots, aimWeight = 1, offset = 0, clock = 12, lateral = 0, config }) {
   const aimed = new Set(aimSlots);
   const slots = Object.keys(bodyParts);
   const boxes = slots.map((slot) => partSilhouette(bodyParts[slot]));
@@ -153,7 +154,7 @@ export function computePartWeights({ bodyParts, aimSlots, offset = 0, clock = 12
     }
     const cover = Math.exp(COVER * Math.min(0, p.n / depth));
     const side = Math.exp(SIDE_PULL * lateral * (p.s / halfWidth));
-    weights[slots[i]] = p.width * p.height * cover * side * closeness;
+    weights[slots[i]] = p.width * p.height * cover * side * closeness * (aimed.has(slots[i]) ? aimWeight : 1);
   });
   return { weights, drift };
 }
@@ -181,19 +182,28 @@ export function pickWeightedPart(weights, random = Math.random) {
  * @param {Actor|object} actor the target
  * @param {object} shot
  * @param {string} [shot.aim] one of {@link AIM_TARGETS}
+ * @param {{slot: string, weight: number}|null} [shot.aimedPart] the part the shooter took aim at (`aim-steps.mjs`),
+ *   goes before `aim` while it can be hit
  * @param {number} [shot.count] how many parts
  * @param {number} [shot.offset] see {@link computePartWeights}
  * @param {number} [shot.clock]
  * @param {number} [shot.lateral]
+ * @param {string[]|null} [shot.only] slotRefs that may be hit (a target in cover); all when omitted
  * @param {{fullZone: number, spread: number}} shot.config
  * @param {() => number} [random] 0–1
- * @returns {{ slots: string[], aim: string, drift: number }} `aim`: what was really aimed at
+ * @returns {{ slots: string[], aim: string, atPart: boolean, drift: number }} `aim`: what was really aimed at;
+ *   `atPart`: it was `aimedPart`
  */
-export function pickHitParts(actor, { aim, count = 1, ...shot }, random = Math.random) {
+export function pickHitParts(actor, { aim, aimedPart = null, count = 1, only = null, ...shot }, random = Math.random) {
   const all = actor?.system?.health?.bodyParts ?? {};
-  const bodyParts = Object.fromEntries(Object.entries(all).filter(([, part]) => isPartAlive(part)));
+  const bodyParts = Object.fromEntries(Object.entries(all).filter(([slot, part]) => isPartAlive(part) && (!only || only.includes(slot))));
   const target = resolveAimSlots(actor, aim);
-  const { weights, drift } = computePartWeights({ ...shot, bodyParts, aimSlots: target.slots });
+  // Nothing of what was aimed at can be hit: the shot goes for whatever can.
+  const atPart = !!bodyParts[aimedPart?.slot];
+  const aimed = atPart ? [aimedPart.slot] : target.slots.filter((slot) => bodyParts[slot]);
+  const { weights, drift } = computePartWeights({
+    ...shot, bodyParts, aimSlots: aimed.length ? aimed : Object.keys(bodyParts), aimWeight: atPart ? aimedPart.weight : 1,
+  });
 
   const slots = [];
   const left = new Set(Object.keys(bodyParts));
@@ -204,5 +214,5 @@ export function pickHitParts(actor, { aim, count = 1, ...shot }, random = Math.r
     slots.push(slot);
     left.delete(slot);
   }
-  return { slots, aim: target.aim, drift };
+  return { slots, aim: target.aim, atPart, drift };
 }

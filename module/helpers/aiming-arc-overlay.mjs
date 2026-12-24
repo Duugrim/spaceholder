@@ -1,6 +1,7 @@
-import { applyErgonomicsToArcs } from './weapon/weapon-model.mjs';
+import { resolveAimingArcZones } from './aiming-arc-zones.mjs';
 import { ARC_STYLE, arcSegments, fadeSlices } from './aiming-arc-style.mjs';
 import { screenUnit } from '../canvas/tag-plate.mjs';
+import { STATUS_IDS } from './status-effects.mjs';
 
 const MODULE_NS = 'spaceholder';
 const OVERLAY_KEY = 'aimingArcOverlay';
@@ -17,52 +18,6 @@ function _tokenKey(token) {
 
 function _degToRad(v) {
   return (Number(v) * Math.PI) / 180;
-}
-
-function _normalizeHalfZones(actor, ergo = null) {
-  const cfg = CONFIG?.SPACEHOLDER?.aimingArc ?? {};
-  const standardZoneCount = Math.max(1, Number(cfg.standardZoneCount) || 4);
-  const defaults = Array.isArray(cfg.defaultZoneWeights) ? cfg.defaultZoneWeights : [5, 15, 25, 30];
-  const aimingArc = actor?.system?.aimingArc ?? {};
-  const legacyZones = Array.isArray(aimingArc.zoneHalfDegrees) ? aimingArc.zoneHalfDegrees : [];
-  const rawWeights = Array.isArray(aimingArc.zoneWeights) ? aimingArc.zoneWeights : [];
-  const purpleRaw = Number(aimingArc.purpleZoneDeg);
-  const defaultPurple = Math.max(0, Number(cfg.defaultPurpleZoneDeg) || 0);
-  const legacyPurple = Number(legacyZones[0]);
-  const purpleZoneDeg = Number.isFinite(purpleRaw)
-    ? Math.max(0, purpleRaw)
-    : (Number.isFinite(legacyPurple) ? Math.max(0, legacyPurple) : defaultPurple);
-  const totalRaw = Number(aimingArc.totalArcDeg);
-  const defaultTotalArc = Math.max(0, Number(cfg.defaultTotalArcDeg) || 90);
-  const legacyTotalArc = legacyZones.slice(1).reduce((sum, val) => sum + Math.max(0, Number(val) || 0), 0);
-  const totalArcDeg = Number.isFinite(totalRaw)
-    ? Math.max(0, totalRaw)
-    : (legacyTotalArc > 0 ? legacyTotalArc : defaultTotalArc);
-  const deadRaw = Number(aimingArc.deadZoneDeg);
-  const defaultDeadZone = Math.max(0, Number(cfg.defaultDeadZoneDeg) || 0);
-  const deadZoneDeg = Number.isFinite(deadRaw) ? Math.max(0, deadRaw) : defaultDeadZone;
-  const weights = [];
-  const weightOffset = rawWeights.length >= standardZoneCount + 1 ? 1 : 0;
-  for (let i = 0; i < standardZoneCount; i += 1) {
-    const n = Number(rawWeights[i + weightOffset] ?? legacyZones[i + 1] ?? defaults[i] ?? 0);
-    weights.push(Number.isFinite(n) ? Math.max(0, n) : 0);
-  }
-
-  // Weapon ergonomics modify the character's base arcs (v3 refactor).
-  const arcs = applyErgonomicsToArcs(
-    { purpleZoneDeg, totalArcDeg, weights, deadZoneDeg },
-    ergo
-  );
-
-  const visiblePerSideDeg = Math.max(0, 180 - arcs.deadZoneDeg);
-  const weightSum = arcs.weights.reduce((sum, w) => sum + w, 0);
-  const standardZones = [];
-  for (let i = 0; i < standardZoneCount; i += 1) {
-    const zoneDeg = weightSum > 0 ? (arcs.totalArcDeg * (arcs.weights[i] ?? 0)) / weightSum : 0;
-    standardZones.push(Math.max(0, Number(zoneDeg) || 0));
-  }
-  const zones = [arcs.purpleZoneDeg, ...standardZones];
-  return { zones, visiblePerSideDeg };
 }
 
 function _isEnabled() {
@@ -137,7 +92,7 @@ function _renderOverlay(token) {
   const colors = Array.isArray(cfg.overlayColors) ? cfg.overlayColors : [0x9b59ff, 0x46d36a, 0xf0d04a, 0xf39c3d, 0xe05252];
   const direction = Number(token.document?.getFlag(MODULE_NS, 'tokenpointerDirection') ?? 90);
   const forcedErgo = _forcedErgonomics.get(_tokenKey(token)) ?? null;
-  const { zones, visiblePerSideDeg } = _normalizeHalfZones(token.actor, forcedErgo);
+  const { zones, visiblePerSideDeg } = resolveAimingArcZones(token.actor, forcedErgo);
 
   // The size is the size on screen: a band of the same width at the same distance from the token at any zoom
   const unit = screenUnit();
@@ -263,6 +218,13 @@ export function installAimingArcOverlayHooks() {
       _destroyOverlay(tokenDoc.object);
     }
   });
+
+  // The steps of aiming narrow the arc.
+  for (const hookName of ['createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) {
+    Hooks.on(hookName, (effect) => {
+      if (effect.statuses?.has(STATUS_IDS.AIMING)) refreshAimingArcOverlays();
+    });
+  }
 
   // Combat membership affects whether selected tokens show their arc when the
   // setting is off, so refresh overlays whenever combatants change.
