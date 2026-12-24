@@ -1323,6 +1323,16 @@
       "ShotTitle": "Shot {n}",
       "ShotHits": "hits: {count}",
       "MissShot": "Miss · shot {n}",
+      "MissTarget": "Miss: {name}",
+      "Check": {
+        "Hit": "Confidence {confidence} is above resistance {resistance}: a hit",
+        "Hard": "Confidence {confidence} equals the resistance: a weakened hit",
+        "Miss": "Confidence {confidence} is below resistance {resistance}: a miss",
+        "HardNote": "only just",
+        "ByCover": "Confidence {confidence} is below resistance {resistance} because of the cover: the bullet may go for the hidden parts",
+        "Through": "went through the cover \"{cover}\"",
+        "Stuck": "stuck in the cover \"{cover}\""
+      },
       "Missed": "Missed",
       "ShowMoreHits": "Show the rest of the hits",
       "MoreHits": "{count} more",
@@ -1334,7 +1344,6 @@
           "green": "Green zone",
           "purple": "Purple zone"
         },
-        "Hard": "Hard hit, confidence = resistance: {why}",
         "AimedAt": "Aimed at: {target}",
         "Aim": {
           "crit": "Bullseye",
@@ -1432,7 +1441,7 @@
         "Quality": "Hit",
         "Aim": "Aimed at",
         "AimPicked": "picked by the shooter",
-        "Hard": "Hard hit (confidence = resistance)",
+        "Check": "Confidence and resistance",
         "Drift": "Drift",
         "DriftValue": "{m} m",
         "Part": "Body part",
@@ -2056,7 +2065,8 @@
           "moving": "moving",
           "dodging": "dodging",
           "cover": "in cover",
-          "hidden": "hidden behind cover"
+          "hidden": "hidden behind cover",
+          "prone": "prone"
         },
         "ResistanceMod": "effects {value}",
         "DiagnosticMiss": "miss"

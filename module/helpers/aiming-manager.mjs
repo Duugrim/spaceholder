@@ -1111,21 +1111,30 @@ export class AimingManager {
   }
 
   /**
-   * What the resistance a shot was judged against is made of: ` (moving 2, effects +1)`, empty when nothing.
+   * The confidence of a shot against the resistance of a token, for the attack log.
    * @private
    * @param {object} details of a judged token (`createTokenJudge`)
-   * @returns {string}
+   * @returns {{ confidence: number, resistance: number, why: string, byCover?: true }|null} `why`: what the
+   *   resistance is made of («moving 2, effects +1»), empty when of nothing; `byCover`: it was the cover that robbed
+   *   the shot of its confidence, so the bullet went for any part, the hidden ones too; `null`: not judged
    */
-  _resistanceReasons(details) {
-    const messages = 'SPACEHOLDER.AimingManager.Messages';
-    const reasons = (details.resistanceStates ?? [])
-      .map((id) => _stateReason(id, details.resistanceValues?.[id]));
-    const mod = Number(details.resistanceMod) || 0;
-    if (mod) {
-      const value = `${mod > 0 ? '+' : ''}${mod}`;
-      reasons.push(game.i18n?.format?.(`${messages}.ResistanceMod`, { value }) || `effects ${value}`);
-    }
-    return reasons.length ? ` (${reasons.join(', ')})` : '';
+  _checkOf(details) {
+    if (!Number.isFinite(details?.confidence) || !Number.isFinite(details?.resistance)) return null;
+    const { value, states, stateValues, modifier } = details.withCover ?? {
+      value: details.resistance,
+      states: details.resistanceStates,
+      stateValues: details.resistanceValues,
+      modifier: details.resistanceMod,
+    };
+    const reasons = (states ?? []).map((id) => _stateReason(id, stateValues?.[id]));
+    const mod = Number(modifier) || 0;
+    if (mod) reasons.push(game.i18n.format('SPACEHOLDER.AimingManager.Messages.ResistanceMod', { value: `${mod > 0 ? '+' : ''}${mod}` }));
+    return {
+      confidence: details.confidence,
+      resistance: value,
+      why: reasons.join(', '),
+      ...(details.withCover && { byCover: true }),
+    };
   }
 
   /**
@@ -1137,12 +1146,13 @@ export class AimingManager {
    */
   _passLine(pass, zoneLabel = '') {
     const details = pass?.details ?? {};
+    const { resistance, why } = this._checkOf(details) ?? {};
     const args = {
       name: String(pass?.object?.name ?? pass?.object?.actor?.name ?? ''),
       zone: String(zoneLabel ?? ''),
       confidence: formatNumber(details.confidence),
-      resistance: formatNumber(details.resistance),
-      reasons: this._resistanceReasons(details),
+      resistance: formatNumber(resistance),
+      reasons: why ? ` (${why})` : '',
     };
     return game.i18n?.format?.('SPACEHOLDER.AimingManager.Messages.DiagnosticPass', args)
       || `${args.name} · confidence ${args.confidence} (${args.zone}) is below resistance ${args.resistance}${args.reasons} — flies past`;
@@ -1157,17 +1167,26 @@ export class AimingManager {
    * @param {object[]} impacts from `_resolveHitImpacts`
    * @param {{autoRender: boolean, projectile?: string}} opts a trail drawn without «auto render» is stored but
    *   not shown; `projectile` is what the penetration view calls the projectile (the ammo)
-   * @returns {{uid: string, luck: object|null, spread: object|null, passes: string[], impacts: object[],
+   * @returns {{uid: string, luck: object|null, spread: object|null, passes: string[], misses: object[], impacts: object[],
    *   record: object|null, extension: object|null, track: object|null}} `extension` is the rest of the trail
    *   when the bullet left the body and flew on; `track` the penetration track of the ray
    */
   _collectRay(uid, impacts, { autoRender, projectile = '' }) {
     const shot = uid ? game.spaceholder?.shotManager?.shotSystem?.getShot?.(uid) : null;
     const passes = [];
+    const misses = [];
     for (const pass of Array.isArray(shot?.passedThrough) ? shot.passedThrough : []) {
       passes.push(this._passLine(pass, shot.luck?.zoneLabel ?? shot.luck?.zone));
+      misses.push({
+        tokenUuid: pass.object?.document?.uuid ?? null,
+        name: String(pass.object?.name ?? pass.object?.actor?.name ?? ''),
+        check: this._checkOf(pass.details),
+      });
     }
-    for (const { penetrated, ...note } of shot?.coverNotes ?? []) {
+    for (const { penetrated, tokenUuid, details, ...note } of shot?.coverNotes ?? []) {
+      if (!penetrated) {
+        misses.push({ tokenUuid, name: note.target, part: note.part, cover: note.cover, check: this._checkOf(details) });
+      }
       passes.push(game.i18n.format(`SPACEHOLDER.Cover.Log.${penetrated ? 'Through' : 'Stopped'}`, note));
     }
     const luck = shot?.luck
@@ -1183,6 +1202,7 @@ export class AimingManager {
       luck,
       spread,
       passes,
+      misses,
       impacts,
       record: stored(shot?.record),
       extension: stored(shot?.extension),
@@ -1326,6 +1346,7 @@ export class AimingManager {
       luck: first.luck ?? null,
       spread: first.spread ?? null,
       passes: rays.flatMap((r) => r.passes),
+      misses: rays.flatMap((r) => r.misses),
       impacts: rays.flatMap((r) => r.impacts),
       ids: rays.map((r) => r.uid).filter(Boolean),
       records: rays.flatMap((r) => [r.record, r.extension]).filter(Boolean),
@@ -2053,8 +2074,11 @@ export class AimingManager {
       impact.centrality = details.centrality ?? undefined;
       if (details.hard) {
         impact.countsAs = quality.centrality;
-        impact.hard = `${formatNumber(details.confidence)} = ${formatNumber(details.resistance)}${this._resistanceReasons(details)}`;
+        impact.hard = true;
       }
+      const check = this._checkOf(details);
+      if (check) impact.check = check;
+      if (details.throughCover !== undefined) impact.cover = details.throughCover;
       impact.energyScale = quality.multiplier;
       impact.quality = quality.tier;
       impact.qualityLabel = localizeHitQualityTier(quality.tier);

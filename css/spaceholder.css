@@ -12024,7 +12024,9 @@ body.game :is(#chat, #chat-notifications, #chat-popout) .chat-message .message-c
   isolation: isolate;
   flex: 1 1 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   min-width: 0;
   margin-right: 6px;
   padding: 2px 9px;
@@ -12078,9 +12080,41 @@ body.game :is(#chat, #chat-notifications, #chat-popout) .chat-message .message-c
   mask-image: linear-gradient(90deg, transparent 30%, #000 74%);
 }
 
+/* What the resistance is made of, what the cover did. */
+.spaceholder-action-journal__hit-note {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 100%;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.72);
+  overflow-wrap: break-word;
+}
+
+/* The confidence of the shot against the resistance of the target. */
+.spaceholder-action-journal__hit-check {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  margin-left: 8px;
+  font-family: "Exo 2", "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, "Noto Sans", "Helvetica Neue", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.9);
+}
+.spaceholder-action-journal__hit-check i {
+  margin-right: 3px;
+  font-size: 9px;
+  opacity: 0.65;
+}
+
 .spaceholder-action-journal__hit-part {
   position: relative;
   z-index: 3;
+  flex: 1 1 0;
   min-width: 0;
   font-size: 12px;
   font-weight: 600;
