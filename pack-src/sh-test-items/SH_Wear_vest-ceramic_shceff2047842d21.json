@@ -101,15 +101,8 @@
         "showInQuickbar": false
       }
     },
-    "modifiers": {
-      "abilities": [],
-      "derived": [],
-      "params": []
-    },
-    "itemTags": {
-      "isArmor": true,
-      "isActions": false,
-      "isModifiers": false
+    "itemFunctions": {
+      "isArmor": true
     }
   },
   "effects": [],

@@ -1266,21 +1266,15 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
+        "itemFunctions": {
           "isArmor": false,
-          "isActions": false,
-          "isModifiers": false,
           "isWeapon": true,
           "isAmmo": false,
           "isContainer": false
         },
         "weapon": {
           "version": 3,
+          "skill": "combat.melee.blunt.mace",
           "ergonomics": {
             "overall": 100,
             "zones": {
@@ -1325,6 +1319,7 @@
               "payloadId": "melee_sword_cut",
               "aiming": 10,
               "trigger": 3,
+              "hipFire": false,
               "energyMult": {
                 "enabled": false,
                 "value": 100
@@ -1505,21 +1500,15 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
+        "itemFunctions": {
           "isArmor": false,
-          "isActions": false,
-          "isModifiers": false,
           "isWeapon": true,
           "isAmmo": false,
           "isContainer": false
         },
         "weapon": {
           "version": 3,
+          "skill": "combat.ranged.firearms.pistol",
           "ergonomics": {
             "overall": 135,
             "zones": {
@@ -1564,6 +1553,7 @@
               "payloadId": "",
               "aiming": 10,
               "trigger": 3,
+              "hipFire": true,
               "energyMult": {
                 "enabled": false,
                 "value": 100
@@ -1786,15 +1776,8 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
+        "itemFunctions": {
           "isArmor": false,
-          "isActions": false,
-          "isModifiers": false,
           "isWeapon": false,
           "isAmmo": true,
           "isContainer": false
@@ -2052,15 +2035,8 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
-          "isArmor": true,
-          "isActions": false,
-          "isModifiers": false
+        "itemFunctions": {
+          "isArmor": true
         },
         "containerHostId": ""
       },
@@ -2202,15 +2178,8 @@
             "showInQuickbar": false
           }
         },
-        "modifiers": {
-          "abilities": [],
-          "derived": [],
-          "params": []
-        },
-        "itemTags": {
-          "isArmor": true,
-          "isActions": false,
-          "isModifiers": false
+        "itemFunctions": {
+          "isArmor": true
         },
         "containerHostId": ""
       },
