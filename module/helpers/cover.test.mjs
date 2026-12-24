@@ -1,6 +1,6 @@
 /** Smoke tests: node module/helpers/cover.test.mjs */
 import fs from 'node:fs';
-import { bodyHeight, coverBoxOfTile, coverOnLine, coverResistance, crossBox, distanceToBox, muzzleHeight, normalizeCover } from './cover.mjs';
+import { HIDDEN_HEIGHT_M, bodyHeight, coverBoxOfTile, coverOnLine, coverResistance, crossBox, distanceToBox, muzzleHeight, normalizeCover } from './cover.mjs';
 
 let failed = 0;
 function assert(label, cond, detail) {
@@ -48,6 +48,8 @@ const look = (pieces, extra = {}) => coverOnLine({
   assert('a hidden man without a cover on the line is in the open', look([], { hidden: true }) === null);
   assert('who stands on the thing is not behind it', look([counter(0)]) === null);
   assert('a tall cover by the shooter: he leans out', look([counter(9.5, { top: 2 })]) === null && look([counter(5, { top: 2 })]).open.length === 0);
+  const lying = { muzzle: HIDDEN_HEIGHT_M, leansOut: false };
+  assert('who lies behind a low thing shoots into it', look([counter(9.5)], lying)?.open.length === 0, look([counter(9.5)], lying));
   assert('a cover behind the bullet does not count', look([counter(5, { top: 2 })], { after: 600 }) === null);
   assert('a shooter above looks over it', look([counter(3)], { muzzle: 6 }) === null);
   assert('two covers are met in flight order', look([counter(0.5), counter(2, { top: 2 })]).hidden.leftFoot.map((c) => c.entry < 900).join() === 'true,false');

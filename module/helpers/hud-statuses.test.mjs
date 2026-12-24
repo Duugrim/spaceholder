@@ -28,8 +28,8 @@ const ids = (chips) => chips.map((c) => c.id).join();
 // Which switches there are
 // ---------------------------------------------------------------------------------------------
 
-assert('switches are the system statuses, in registry order, «aiming» aside (it has its own action)',
-  HUD_STATE_STATUS_IDS.join() === SPACEHOLDER_STATUS_EFFECTS.map((s) => s.id).filter((id) => id !== STATUS_IDS.AIMING).join(), HUD_STATE_STATUS_IDS);
+assert('switches are the system statuses, in registry order, those with actions of their own aside',
+  HUD_STATE_STATUS_IDS.join() === SPACEHOLDER_STATUS_EFFECTS.map((s) => s.id).filter((id) => ![STATUS_IDS.AIMING, STATUS_IDS.OFF_BALANCE, STATUS_IDS.PRONE].includes(id)).join(), HUD_STATE_STATUS_IDS);
 assert('every switch gives resistance, «hidden» aside (the HUD states are the ones the shot reads)',
   HUD_STATE_STATUS_IDS.every((id) => Object.hasOwn(HIT_RESISTANCE_STATES, id) || id === STATUS_IDS.HIDDEN));
 
@@ -51,7 +51,7 @@ assert('a Set of ids works as well', buildStatusChips({ registry, actorType: 'ch
   .find((c) => c.id === 'moving').active === true);
 
 const resistance = Object.fromEntries(character.map((c) => [c.id, c.resistance]));
-assert('resistance of a switch is the table of the shot', Object.entries(HIT_RESISTANCE_STATES)
+assert('resistance of a switch is the table of the shot', HUD_STATE_STATUS_IDS.map((id) => [id, HIT_RESISTANCE_STATES[id] ?? null])
   .every(([id, value]) => resistance[id] === value), resistance);
 assert('resistance numbers are 1, 2, 3, 3 and none in HUD order', character.map((c) => c.resistance).join() === '1,2,3,3,');
 

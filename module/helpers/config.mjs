@@ -107,6 +107,9 @@ SPACEHOLDER.actorActionAp = {
   dodge: 30,
   hide: 10,
   aim: 20, // one step of aiming
+  recoverBalance: 10,
+  lieDown: 5,
+  standUp: 15,
 };
 
 /**

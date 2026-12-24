@@ -68,6 +68,14 @@
             <div class="capacity-name" data-tooltip="{{localize 'SPACEHOLDER.Derived.Tooltip.SpeciesSpeed'}}">{{localize 'SPACEHOLDER.Derived.SpeciesSpeed'}}</div>
             <div class="capacity-value sh-derived-value"><span class="ability-mod sh-derived-readonly">{{numberFormat system.speedMps decimals=2}}</span></div>
           </div>
+          <div class="capacity-line">
+            <div class="capacity-name" data-tooltip="{{localize 'SPACEHOLDER.Derived.Tooltip.BodyMass'}}">{{localize 'SPACEHOLDER.Derived.BodyMass'}}</div>
+            <div class="capacity-value sh-derived-value"><span class="ability-mod sh-derived-readonly">{{numberFormat system.massKg decimals=0}}</span></div>
+          </div>
+          <div class="capacity-line">
+            <div class="capacity-name" data-tooltip="{{localize 'SPACEHOLDER.Derived.Tooltip.Stability'}}">{{localize 'SPACEHOLDER.Derived.Stability'}}</div>
+            <div class="capacity-value sh-derived-value"><span class="ability-mod sh-derived-readonly">{{numberFormat system.derivedStats.stability decimals=2}}</span></div>
+          </div>
           </div>
         </div>
       </div>

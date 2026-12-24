@@ -61,6 +61,7 @@ tags:
 - **Предмет (тип `item`)**: стандартные `Надеть/Снять` только если `item.system.itemTags.isArmor === true`, в зависимости от `item.system.equipped`.
 - **«Скрыться»** (`system.hide`, 10 ОД) — та же функция, статус `hidden`. **«Укрыться»** (`system.takeCover`, 0 ОД, `uiOnly`) ставит невидимую плитку: [[COVER]].
 - **«Прицелиться» / «Выжидание»** (`system.aim`, 20 ОД за ступень, `_buildAimAction`): [[AIMING]]. Часть тела спрашивает `prepare` — шаг до оплаты: вернул `null`, и действие отменено без траты ОД.
+- **«Лечь» 5, «Встать» 15, «Восстановить равновесие» 10** (`_buildStatusAction`, `takesOff` — снимает статус): [[STABILITY]].
 - **«Уклоняться»** (`system.dodge`, `_buildStatusAction`): у `character`, только в бою; цена — `CONFIG.SPACEHOLDER.actorActionAp.dodge` (30). Вешает статус `dodging` ([[EFFECTS]]); `grantsStatus` в описании действия не даёт действию снять собственный статус.
 - **Custom actions**: `actor.system.actions[]` и `item.system.actions[]` (для предметов — только при `item.system.itemTags.isActions === true`).
 - **Оружие v3**: в общих списках действий нет ничего («Взаимодействовать» убрано: оно дублировало ПКМ по предмету). Атака **не является действием**: это возможность предмета `item.canAttack` / `item.attack({ token })` (`module/helpers/weapon/attack-chain.mjs`: `canAttackWithItem`, `attackWithItem`, `previewItemAttack`). Атака идёт активными линией/режимом из `system.weapon.state`.

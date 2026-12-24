@@ -918,6 +918,8 @@
     }
   ],
   "heightM": 0.9,
+  "massKg": 60,
+  "footing": 1.5,
   "groups": [
     {
       "id": "walk",

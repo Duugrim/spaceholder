@@ -40,6 +40,7 @@ import {
 import { beginCombatAction, logCombatAction } from '../actions/combat-action-log.mjs';
 import { keepAimFor } from '../aim-action.mjs';
 import { STATUS_IDS } from '../status-effects.mjs';
+import { activeStatusIds } from '../status-lifecycle.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from '../hud-selection.mjs';
 import { ABILITY_NORM, applyActionSpeedToCost } from '../derived-stats.mjs';
 
@@ -178,6 +179,7 @@ export function buildAttackChain({ actor, weaponItem, lineId, modeId }) {
   const weapon = getWeaponData(weaponItem);
   const { line, mode } = getWeaponLineMode(weapon, lineId, modeId);
   if (!line || !mode) return { ok: false, reason: 'noAttack', steps: [], totalAp: 0, weapon };
+  if (activeStatusIds(actor).has(STATUS_IDS.OFF_BALANCE)) return { ok: false, reason: 'offBalance', steps: [], totalAp: 0, weapon };
 
   const eff = resolveEffectiveAttackParams(weapon, lineId, modeId);
   const steps = [];

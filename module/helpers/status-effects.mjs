@@ -29,6 +29,10 @@ export const STATUS_IDS = Object.freeze({
   HIDDEN: 'hidden',
   /** The actor takes a deliberate aim, or waits for a target (`aim-steps.mjs`). */
   AIMING: 'aiming',
+  /** A push or a recoil has thrown the actor off balance: it cannot attack until it recovers. */
+  OFF_BALANCE: 'offBalance',
+  /** The actor lies on the ground (Foundry's own id). */
+  PRONE: 'prone',
 });
 
 /** Foundry's own status ids the system rules refer to. */
@@ -49,6 +53,8 @@ export const STATUS_EVENTS = Object.freeze({
   ACTION: 'action',
   /** The same, but the action was not an attack (reloading, taking a weapon in hand, healing…). */
   NON_ATTACK_ACTION: 'nonAttackAction',
+  /** The actor was knocked down. */
+  FALL: 'fall',
   /** The actor was wounded. */
   WOUND: 'wound',
   /** The actor's turn began. */
@@ -61,6 +67,9 @@ export const STATUS_EVENTS = Object.freeze({
 
 /** Part of its combat speed a dodging actor moves at. */
 export const DODGING_SPEED_MULT = 0.3;
+
+/** Part of its combat speed a crawling actor moves at. */
+export const PRONE_SPEED_MULT = 1 / 3;
 
 /** Actor types that fight and so can carry combat statuses (the token HUD hides them on other types). */
 const COMBATANT_ACTOR_TYPES = ['character'];
@@ -85,21 +94,21 @@ export const SPACEHOLDER_STATUS_EFFECTS = Object.freeze([
     id: STATUS_IDS.COMBAT_READY,
     name: 'SPACEHOLDER.Effect.Statuses.combatReady',
     img: 'icons/svg/combat.svg',
-    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS],
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS, STATUS_IDS.OFF_BALANCE],
     endOn: [STATUS_EVENTS.COMBAT_END],
   },
   {
     id: STATUS_IDS.MOVING,
     name: 'SPACEHOLDER.Effect.Statuses.moving',
     img: 'icons/svg/walk.svg',
-    endOn: [STATUS_EVENTS.ACTION, STATUS_EVENTS.ROUND_START, STATUS_EVENTS.COMBAT_END],
+    endOn: [STATUS_EVENTS.ACTION, STATUS_EVENTS.FALL, STATUS_EVENTS.ROUND_START, STATUS_EVENTS.COMBAT_END],
   },
   {
     id: STATUS_IDS.DODGING,
     name: 'SPACEHOLDER.Effect.Statuses.dodging',
     img: 'icons/svg/wingfoot.svg',
     system: { changes: [{ key: 'system.speedMps', type: 'multiply', value: DODGING_SPEED_MULT }] },
-    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS],
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS, STATUS_IDS.OFF_BALANCE, STATUS_IDS.PRONE],
     endOn: [STATUS_EVENTS.NON_ATTACK_ACTION, STATUS_EVENTS.TURN_START, STATUS_EVENTS.COMBAT_END],
   },
   {
@@ -120,10 +129,23 @@ export const SPACEHOLDER_STATUS_EFFECTS = Object.freeze([
     name: 'SPACEHOLDER.Effect.Statuses.aiming',
     img: 'icons/svg/target.svg',
     hud: false,
-    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS],
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS, STATUS_IDS.OFF_BALANCE],
     endOn: [
       STATUS_EVENTS.MOVE, STATUS_EVENTS.TURN, STATUS_EVENTS.NON_ATTACK_ACTION, STATUS_EVENTS.WOUND, STATUS_EVENTS.COMBAT_END,
     ],
+  },
+  {
+    id: STATUS_IDS.OFF_BALANCE,
+    name: 'SPACEHOLDER.Effect.Statuses.offBalance',
+    img: 'icons/svg/daze.svg',
+    blockedBy: [CORE_STATUS_IDS.DEAD, CORE_STATUS_IDS.UNCONSCIOUS],
+    endOn: [STATUS_EVENTS.TURN_START, STATUS_EVENTS.COMBAT_END],
+  },
+  {
+    id: STATUS_IDS.PRONE,
+    name: 'SPACEHOLDER.Effect.Statuses.prone',
+    img: 'icons/svg/falling.svg',
+    system: { changes: [{ key: 'system.speedMps', type: 'multiply', value: PRONE_SPEED_MULT }] },
   },
 ].map((definition, index) => defineStatus({ ...definition, order: SYSTEM_STATUS_ORDER + index })));
 

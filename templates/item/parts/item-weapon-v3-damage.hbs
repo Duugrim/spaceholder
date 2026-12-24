@@ -1,6 +1,6 @@
 {{!-- Саб-блок урона (v3): список записей урона с предрассчитанной энергией.
      Контекст: dmg = { basePath, rows: [{ index, path, damageType, damage, armorPen,
-     effortShare, hardness, armorDamageReduction, speed, payloadId, energy }] } --}}
+     effortShare, hardness, armorDamageReduction, speed, push, payloadId, energy }] } --}}
 <div class="sh-wv3-damage" data-sh-wv3-damage="{{dmg.basePath}}">
   <div class="sh-wv3-damage__header">
     <span class="sh-wv3-damage__title">
@@ -45,6 +45,10 @@
       <label class="sh-wv3-field" data-tooltip="{{localize 'SPACEHOLDER.WeaponV3.Damage.SpeedHint'}}">
         <span>{{localize 'SPACEHOLDER.WeaponV3.Damage.Speed'}}</span>
         <input type="number" min="0" step="any" data-wpath="{{row.path}}.speed" data-wdtype="Number" value="{{row.speed}}" {{#unless ../editable}}disabled{{/unless}} />
+      </label>
+      <label class="sh-wv3-field" data-tooltip="{{localize 'SPACEHOLDER.WeaponV3.Damage.PushHint'}}">
+        <span>{{localize 'SPACEHOLDER.WeaponV3.Damage.Push'}}</span>
+        <input type="number" min="0" step="any" data-wpath="{{row.path}}.push" data-wdtype="OptionalNumber" value="{{row.push}}" placeholder="{{row.usualPush}}" {{#unless ../editable}}disabled{{/unless}} />
       </label>
       <label class="sh-wv3-field sh-wv3-field--wide">
         <span>{{localize 'SPACEHOLDER.WeaponV3.Damage.PayloadId'}}</span>

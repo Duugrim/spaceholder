@@ -17,12 +17,12 @@ import { clockToHitFace, followProjectileThroughBodies, walkProjectileCollisions
 import { hitboxScaleFactor } from './hitbox-scale.mjs';
 import { movingResistance } from './movement-resistance.mjs';
 import { isPartAlive } from './anatomy-groups.mjs';
-import { COVER_MODE, coverOnLine, muzzleHeight } from './cover.mjs';
+import { COVER_MODE, HIDDEN_HEIGHT_M, coverOnLine, muzzleHeight } from './cover.mjs';
 import { coverPiecesFor, groundOf, metresPerPixel, shootsThroughCover } from './cover-tiles.mjs';
 import { getAimTarget, pickHitParts } from './hit-location.mjs';
 import { aimOf, aimedPartOn } from './aim-steps.mjs';
 import { computeHitQuality, getHitQualityConfig } from './hit-quality.mjs';
-import { createTokenJudge, hitResistanceOfActor } from './shot-confidence.mjs';
+import { PRONE_RESISTANCE_FROM_M, createTokenJudge, hitResistanceOfActor } from './shot-confidence.mjs';
 import { STATUS_IDS } from './status-effects.mjs';
 import { movePathOf } from './status-lifecycle.mjs';
 import { materialsManager } from './damage/materials-manager.mjs';
@@ -398,11 +398,15 @@ export class ShotManager {
    * @returns {ReturnType<typeof hitResistanceOfActor>}
    */
   _hitResistanceFor(token, { origin = null, projectileSpeed = 0, cover = null } = {}) {
-    const path = origin && token?.center ? movePathOf(token.actor, token.document) : null;
-    if (!path) return hitResistanceOfActor(token?.actor, { cover });
+    if (!origin || !token?.center) return hitResistanceOfActor(token?.actor, { cover });
     const metres = (px) => Math.sign(px) * this._hitDistanceSceneUnits({ distance: Math.abs(px) });
     const fire = { x: metres(token.center.x - origin.x), y: metres(token.center.y - origin.y) };
-    return hitResistanceOfActor(token.actor, { moving: movingResistance({ segments: path, fire, projectileSpeed }), cover });
+    const path = movePathOf(token.actor, token.document);
+    return hitResistanceOfActor(token.actor, {
+      moving: path ? movingResistance({ segments: path, fire, projectileSpeed }) : null,
+      prone: Math.hypot(fire.x, fire.y) < PRONE_RESISTANCE_FROM_M ? 0 : null,
+      cover,
+    });
   }
 
   /**
@@ -423,15 +427,18 @@ export class ShotManager {
     const dir = { x: (point.x - from.x) / length, y: (point.y - from.y) / length };
     const distance = Math.max(length, (token.center.x - from.x) * dir.x + (token.center.y - from.y) * dir.y);
     const parts = Object.entries(token.actor.system?.health?.bodyParts ?? {}).filter(([, part]) => isPartAlive(part));
+    const shooterProne = shooter?.actor?.statuses?.has(STATUS_IDS.PRONE) === true;
     return coverOnLine({
       pieces,
       from,
       to: { x: from.x + dir.x * distance, y: from.y + dir.y * distance },
       metresPerPx: metresPerPixel(),
-      muzzle: groundOf(shooter?.document) + muzzleHeight(shooter?.actor?.system?.health?.bodyParts),
+      muzzle: groundOf(shooter?.document)
+        + (shooterProne ? HIDDEN_HEIGHT_M : muzzleHeight(shooter?.actor?.system?.health?.bodyParts)),
+      leansOut: !shooterProne,
       ground: groundOf(token.document),
       bodyParts: Object.fromEntries(parts),
-      hidden: token.actor.statuses?.has(STATUS_IDS.HIDDEN) === true,
+      hidden: [STATUS_IDS.HIDDEN, STATUS_IDS.PRONE].some((id) => token.actor.statuses?.has(id)),
       after: shot.tail?.used ? shot.tail.anchor.distance : 0,
     });
   }

@@ -20,13 +20,10 @@ import {
   innersFromPart,
   sanitizePartMaterial,
   sanitizeHeightFrac,
-  sanitizeHeightM,
-  sanitizeSpeedMps,
+  speciesParamsOf,
   sanitizeAnatomyGroups,
   remapGroupParts,
   stripDeprecatedPartFields,
-  DEFAULT_ANATOMY_HEIGHT_M,
-  DEFAULT_ANATOMY_SPEED_MPS,
 } from "./helpers/anatomy-groups.mjs";
 
 /** Путь к папке анатомий мира: worlds/<worldId>/spaceholder/anatomy */
@@ -304,8 +301,7 @@ export class AnatomyManager {
     const { bodyParts, rawKeyToSlotRef } = _buildNormalizedActorBodyParts(actorAnatomy.bodyParts);
     actorAnatomy.bodyParts = bodyParts;
     actorAnatomy.root = _resolveNormalizedRoot(actorAnatomy.root, rawKeyToSlotRef, bodyParts);
-    actorAnatomy.heightM = sanitizeHeightM(actorAnatomy.heightM, DEFAULT_ANATOMY_HEIGHT_M);
-    actorAnatomy.speedMps = sanitizeSpeedMps(actorAnatomy.speedMps, DEFAULT_ANATOMY_SPEED_MPS);
+    Object.assign(actorAnatomy, speciesParamsOf(actorAnatomy));
     actorAnatomy.groups = remapGroupParts(
       actorAnatomy.groups,
       rawKeyToSlotRef,
@@ -371,8 +367,7 @@ export class AnatomyManager {
           version: data.version ?? null,
           grid: data.grid ?? null,
           root: data.root ?? null,
-          heightM: data.heightM ?? null,
-          speedMps: data.speedMps ?? null,
+          ...speciesParamsOf(data, {}),
           groups: Array.isArray(data.groups) ? data.groups : [],
           bodyParts: data.bodyParts,
           links: Array.isArray(data.links) ? data.links : null,
@@ -431,8 +426,7 @@ export class AnatomyManager {
       version: data.version ?? null,
       root: resolveRootRef(bodyParts, data.root) ?? "",
       grid,
-      heightM: sanitizeHeightM(data.heightM, DEFAULT_ANATOMY_HEIGHT_M),
-      speedMps: sanitizeSpeedMps(data.speedMps, DEFAULT_ANATOMY_SPEED_MPS),
+      ...speciesParamsOf(data),
       groups: sanitizeAnatomyGroups(data.groups, Object.keys(bodyParts)),
       bodyParts,
       links,
@@ -474,15 +468,8 @@ export class AnatomyManager {
       // Иначе в новой анатомии могут остаться травмы, ссылающиеся на старые slotRef/uuid.
       "system.health.injuries": []
     };
-    // Height and the species' combat speed belong to the anatomy: an explicit value in the preset replaces the actor's one.
-    const heightM = sanitizeHeightM(preset.heightM, 0);
-    if (heightM > 0) {
-      update["system.heightM"] = heightM;
-    }
-    const speedMps = sanitizeSpeedMps(preset.speedMps, 0);
-    if (speedMps > 0) {
-      update["system.speedMps"] = speedMps;
-    }
+    // The species parameters belong to the anatomy: an explicit value in the preset replaces the actor's one.
+    for (const [key, value] of Object.entries(speciesParamsOf(preset, {}))) update[`system.${key}`] = value;
     if (preset.grid && typeof preset.grid.width === "number" && typeof preset.grid.height === "number") {
       update["system.health.anatomyGrid"] = { width: preset.grid.width, height: preset.grid.height };
     }
@@ -539,8 +526,7 @@ export class AnatomyManager {
       return false;
     }
 
-    anatomyData.heightM = sanitizeHeightM(anatomyData.heightM, DEFAULT_ANATOMY_HEIGHT_M);
-    anatomyData.speedMps = sanitizeSpeedMps(anatomyData.speedMps, DEFAULT_ANATOMY_SPEED_MPS);
+    Object.assign(anatomyData, speciesParamsOf(anatomyData));
     anatomyData.groups = sanitizeAnatomyGroups(anatomyData.groups, Object.keys(bodyParts));
 
     const partRequired = ['id', 'maxHp'];

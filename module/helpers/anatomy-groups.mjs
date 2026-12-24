@@ -20,8 +20,12 @@ export const INNER_TAG_VISIBLE = 'visible';
 
 export const DEFAULT_ANATOMY_HEIGHT_M = 1.75;
 
-/** Base combat speed of a species (m/s) when the anatomy preset does not define `speedMps`. */
-export const DEFAULT_ANATOMY_SPEED_MPS = 3;
+/**
+ * Parameters of a species and what a human has: body height (m), combat speed (m/s, at AGI 100), mass (kg) and how
+ * firmly it stands (`stability.mjs`). An anatomy preset carries them, an actor keeps them in `system`.
+ */
+export const SPECIES_DEFAULTS = Object.freeze({ heightM: DEFAULT_ANATOMY_HEIGHT_M, speedMps: 3, massKg: 80, footing: 1 });
+
 export const DEFAULT_PART_MATERIAL = 'skin';
 
 /**
@@ -317,15 +321,19 @@ export function sanitizeHeightM(raw, fallback = DEFAULT_ANATOMY_HEIGHT_M) {
 }
 
 /**
- * Base combat speed of a species, m/s (anatomy `speedMps`; AGI 100 gives exactly this).
- * @param {unknown} raw
- * @param {number} [fallback]
- * @returns {number}
+ * The species parameters of an anatomy or an actor.
+ * @param {object|null|undefined} src
+ * @param {Partial<typeof SPECIES_DEFAULTS>} [fallback] what to put for a missing one; without a fallback it is left out
+ * @returns {Partial<typeof SPECIES_DEFAULTS>}
  */
-export function sanitizeSpeedMps(raw, fallback = DEFAULT_ANATOMY_SPEED_MPS) {
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return fallback;
-  return n;
+export function speciesParamsOf(src, fallback = SPECIES_DEFAULTS) {
+  const out = {};
+  for (const key of Object.keys(SPECIES_DEFAULTS)) {
+    const value = Number(src?.[key]);
+    if (value > 0 && Number.isFinite(value)) out[key] = value;
+    else if (fallback[key] !== undefined) out[key] = fallback[key];
+  }
+  return out;
 }
 
 /**

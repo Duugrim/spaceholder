@@ -35,6 +35,8 @@ import {
   normalizeAmmoConfig,
   resolveModeCritEffect,
 } from '../helpers/weapon/weapon-model.mjs';
+import { entryDamageAtEffort } from '../helpers/weapon/damage-profile.mjs';
+import { pushOfDamage } from '../helpers/stability.mjs';
 import { CRIT_EFFECT_LIST } from '../helpers/hit-quality.mjs';
 import {
   TRAJECTORY_KINDS,
@@ -1543,6 +1545,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
         index: i,
         path: `${basePath}.${i}`,
         energy: Math.round(computeProjectileEnergy(entry) * 100) / 100,
+        usualPush: Math.round(pushOfDamage({ ...entry, damage: entryDamageAtEffort(entry), push: null }) * 10) / 10,
       })),
     };
   }
@@ -1854,6 +1857,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       const n = Number(raw);
       return Number.isFinite(n) ? n : 0;
     }
+    if (dtype === 'OptionalNumber') return raw === '' || !Number.isFinite(Number(raw)) ? null : Number(raw);
     if (dtype === 'Int') {
       const n = Math.floor(Number(raw));
       return Number.isFinite(n) ? n : 0;
@@ -1974,15 +1978,14 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
   }
 
   /**
-   * Структурные операции вкладок v3 (`data-waction`) с немедленным сохранением.
-   * @param {string} action
+   * Структурные операции вкладок v3 (`data-waction`) с немедленным сохранением; без `action` сохраняет только поля.
+   * @param {string} [action]
    * @param {DOMStringMap} ds dataset кнопки
    */
-  async _handleWeaponV3Action(action, ds) {
+  async _handleWeaponV3Action(action = '', ds = {}) {
     const w = this._getWeaponData();
-    const root = this.element?.querySelector?.('[data-sh-weapon-v3-root]');
-    if (root) this._applyWeaponV3FormFromRoot(root, w);
-    if (!this._mutateWeaponV3Draft(action, ds, w)) return;
+    this._applyWeaponV3FormFromRoot(this.element, w);
+    if (action && !this._mutateWeaponV3Draft(action, ds, w)) return;
     await this._setWeaponData(w);
   }
 
@@ -2127,15 +2130,36 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
   }
 
   /**
-   * Делегированные обработчики вкладки «Оружие» (v3).
-   * Вкладка read-only: структурные кнопки + открытие диалогов редактирования.
+   * Поля v3 без `name`: фокус после перерисовки возвращает `_bindWeaponV3Listeners` по `data-wpath`, иначе
+   * Tab терял бы поле.
+   * @inheritDoc
+   */
+  _preSyncPartState(partId, newElement, priorElement, state) {
+    super._preSyncPartState(partId, newElement, priorElement, state);
+    const path = priorElement.querySelector(':focus')?.dataset.wpath;
+    if (path) this._weaponV3FocusPath = path;
+  }
+
+  /**
+   * Делегированные обработчики вкладок «Оружие» и «Боеприпас» (v3): структурные кнопки, открытие диалогов
+   * редактирования; поля есть только у боеприпаса и сохраняются сразу.
    */
   _bindWeaponV3Listeners() {
     const el = this.element;
     if (!el || !this.isEditable) return;
+    if (this._weaponV3FocusPath) {
+      // Вкладка становится видимой уже после отрисовки.
+      const field = el.querySelector(`[data-wpath="${this._weaponV3FocusPath}"]`);
+      requestAnimationFrame(() => field?.focus());
+    }
+    this._weaponV3FocusPath = '';
     for (const root of el.querySelectorAll('[data-sh-weapon-v3-root]')) {
       if (root.dataset.shWeaponV3Bound === '1') continue;
       root.dataset.shWeaponV3Bound = '1';
+
+      root.addEventListener('change', (ev) => {
+        if (ev.target?.closest?.('[data-wpath]')) void this._handleWeaponV3Action();
+      });
 
       root.addEventListener('click', async (ev) => {
         const dlgBtn = ev.target?.closest?.('[data-wdialog]');

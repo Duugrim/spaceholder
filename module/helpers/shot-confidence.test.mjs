@@ -46,6 +46,9 @@ assert('resistance: within a source the highest state counts',
   computeHitResistance({ states: ['combatReady', 'moving'] }).value === 2
   && computeHitResistance({ states: ['dodging', 'combatReady', 'moving'] }).value === 3
   && computeHitResistance({ states: ['hidden', 'cover'] }).value === 3);
+assert('resistance: a lying man, from afar only', computeHitResistance({ states: ['prone'] }).value === 1
+  && computeHitResistance({ states: ['prone'], prone: 0 }).value === 0 && computeHitResistance({ states: ['prone'], cover: 2 }).value === 2
+  && Object.values(hitResistanceRange({ statuses: ['prone'], system: {} })).join() === '0,1');
 assert('resistance: movement and concealment add up',
   computeHitResistance({ states: ['combatReady', 'cover'] }).value === 4
   && computeHitResistance({ states: ['combatReady', 'moving', 'cover'] }).value === 5

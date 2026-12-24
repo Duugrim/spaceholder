@@ -98,6 +98,7 @@ function _hitTitle(look, impact) {
     default:
       bits.push(_L(`${I18N}.Hit.Result.${look.result}`, look.result));
   }
+  if (impact.push?.outcome) bits.push(_L(`SPACEHOLDER.PenetrationView.Hit.PushOutcome.${impact.push.outcome}`, impact.push.outcome));
   return bits.join(' · ');
 }
 

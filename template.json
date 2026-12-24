@@ -29,6 +29,8 @@
       "speed": 1,
       "heightM": 1.75,
       "speedMps": 3,
+      "massKg": 80,
+      "footing": 1,
       "params": {
         "gravity": 1,
         "awarenessMult": 0.5,

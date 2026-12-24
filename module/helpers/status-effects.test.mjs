@@ -157,7 +157,8 @@ assert('actor types: a status without hud.actorTypes fits anyone', statusFitsAct
 
 const ends = (statusIds, own) => [...endEventsOf(statusIds, own, registry)].sort().join();
 assert('endOn: combat ready ends with the combat', ends(['combatReady']) === 'combatEnd');
-assert('endOn: moving ends on another action, with the round and with the combat', ends(['moving']) === 'action,combatEnd,roundStart');
+assert('endOn: moving ends on another action, with the round and with the combat', ends(['moving']) === 'action,combatEnd,fall,roundStart');
+assert('endOn: balance comes back with the turn', ends(['offBalance']) === 'combatEnd,turnStart' && ends(['prone']) === '');
 assert('endOn: cover and hidden end when the token moves, hidden also when it aims', ends(['cover']) === 'move' && ends(['hidden']) === 'aim,move');
 assert('endOn: an effect that is not a status carries its own list', ends([], ['move', 'turn']) === 'move,turn');
 assert('endOn: own list and statuses add up', ends(['cover'], ['turn']) === 'move,turn');

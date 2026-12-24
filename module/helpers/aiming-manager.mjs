@@ -28,8 +28,8 @@ import {
 import { spendAp } from './actions/transaction-ledger.mjs';
 import { askHitPart, closeHitPicker, isHitPickerOn } from './hit-part-picker.mjs';
 import { getAimTarget, pickHitParts } from './hit-location.mjs';
-import { STATUS_EVENTS } from './status-effects.mjs';
-import { endStatuses } from './status-lifecycle.mjs';
+import { STATUS_EVENTS, STATUS_IDS } from './status-effects.mjs';
+import { activeStatusIds, endStatuses } from './status-lifecycle.mjs';
 import { announceCombatAction, beginCombatAction } from './actions/combat-action-log.mjs';
 import { reportAttack } from './actions/attack-report.mjs';
 import { shotApCost } from './weapon/attack-chain.mjs';
@@ -45,6 +45,7 @@ import { applyEnergyScaleToApplications, BLAST_PART_COUNT, VOLLEY_SHARED_SPREAD,
 import { totalApplicationsDamage } from './walls/wall-penetration.mjs';
 import { MIN_CARRY_DAMAGE, clockToHitFace } from './hit-luck.mjs';
 import { computeShotConfidence } from './shot-confidence.mjs';
+import { pushOfProjectile } from './stability.mjs';
 import { CRIT_EFFECTS, computeHitQuality, getHitQualityConfig, localizeHitQualityTier } from './hit-quality.mjs';
 import { isPartAlive } from './anatomy-groups.mjs';
 import { GM_ACTION_TYPES } from './gm-actions/gm-action-handlers.mjs';
@@ -1481,6 +1482,11 @@ export class AimingManager {
       const token = this.currentToken;
       const actor = token.actor ?? null;
       const autoRender = !!this.currentOptions?.autoRender;
+      // Thrown off balance in the middle of the attack: a series breaks off here.
+      if (activeStatusIds(actor).has(STATUS_IDS.OFF_BALANCE)) {
+        ui.notifications?.warn?.(game.i18n.localize('SPACEHOLDER.WeaponV3.Chain.Blocked.offBalance'));
+        return false;
+      }
       session = this._attackSession(ctx);
       session.inFlight += 1;
 
@@ -1814,9 +1820,12 @@ export class AimingManager {
     });
     // Nothing scaled: the actor composes the projectile itself (builders get the target as context).
     const unscaled = !carry && effectScale >= 1 && energyScale >= 1;
+    // The push falls off with the damage: a glancing hit, a far one, one through a wall push less.
+    const fullDamage = totalApplicationsDamage(projectile.applications ?? []);
+    const push = pushOfProjectile(projectile) * (fullDamage > 0 ? totalApplicationsDamage(applications) / fullDamage : 1);
     return {
       impact,
-      entry: { uid, shot, hit, impact, quality, isArea, targetActor, applications, unscaled, projectile, index },
+      entry: { uid, shot, hit, impact, quality, isArea, targetActor, applications, unscaled, projectile, index, push },
     };
   }
 
@@ -1915,6 +1924,8 @@ export class AimingManager {
           partId,
           ...damageSpec,
           aimedOrgan: partId === aimedPart?.slot ? aimedPart.organ : null,
+          // The pellets of a wound push together, a blast pushes the body once whatever parts it reached.
+          push: partId === partIds.at(-1) ? wound.reduce((sum, entry) => sum + entry.push, 0) : 0,
           builderContext,
           source: injurySource,
           hitDirection,
@@ -2053,9 +2064,11 @@ export class AimingManager {
     let queued = false;
     let known = false;
     let body = null;
+    let push;
     for (const { partId, result } of results) {
       queued ||= result?.status === 'queued';
       const out = result?.status === 'done' ? result.result : result;
+      push = out?.push ?? push;
       const slotRef = out?.slotRef ?? partId;
       // What the hit did to the body (the worst of the parts a blast reached); unknown while it waits for the GM.
       if (result?.status !== 'queued' && out && typeof out === 'object') {
@@ -2087,6 +2100,7 @@ export class AimingManager {
       damage: known ? [...damage].map(([type, amount]) => ({ type, amount })) : undefined,
       body: queued ? undefined : (body ?? undefined),
       queued: queued || undefined,
+      push,
     };
   }
 

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { speciesParamsOf } from '../../module/helpers/anatomy-groups.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.join(__dirname, '..', '..');
@@ -306,13 +307,12 @@ export function makePrototypeToken({ name, src, disposition, tint = '#ffffff' })
 }
 
 export function makeCharacterSystem({
-  anatomyId, anatomyName, bodyParts, anatomyGrid, biography, groups = [], rootRef = '', heightM, speedMps,
+  anatomyId, anatomyName, bodyParts, anatomyGrid, biography, groups = [], rootRef = '', species = {},
   gFaction = '', abilities = {},
 }) {
   return {
     anatomy: { type: anatomyId, id: anatomyId, name: anatomyName, bodyParts: {}, groups, rootRef },
-    ...(heightM ? { heightM } : {}),
-    ...(speedMps ? { speedMps } : {}),
+    ...species,
     health: { injuries: [], bodyParts, anatomyGrid },
     biography,
     attributes: { level: { value: 1 } },
@@ -365,8 +365,7 @@ export function buildCharacter({
       anatomyGrid,
       groups: remapGroups(preset.groups, rawKeyToSlotRef),
       rootRef: rawKeyToSlotRef[preset.root] ?? '',
-      heightM: preset.heightM,
-      speedMps: preset.speedMps,
+      species: speciesParamsOf(preset, {}),
       biography,
       gFaction,
       abilities,

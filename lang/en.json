@@ -332,6 +332,8 @@
         "EffortShareHint": "Share of the attacker's STR added to damage; 0 = fixed damage (energy preview at STR 100)",
         "Speed": "Speed",
         "SpeedHint": "Projectile speed, m/s; 0 — hits at once (laser). The slower it is, the harder to hit a target running across",
+        "Push": "Push",
+        "PushHint": "Empty — by the damage: a blow or a blast 1/10, a bullet or a blade 1/50. A standing man loses balance from a push above 6",
         "PayloadId": "Payload ID",
         "EnergyHint": "Projectile energy: damage × (armorPen/100)² × hardness, computed before the shot"
       },
@@ -446,6 +448,7 @@
         "Blocked": {
           "unknown": "The attack cannot be performed.",
           "noAttack": "Attack not found (line/mode).",
+          "offBalance": "Recover your balance first.",
           "noLine": "Attack line not found.",
           "noAmmo": "Not enough ammunition.",
           "noAmmoFound": "No compatible ammunition found.",
@@ -769,6 +772,9 @@
       "SpeedUnitToggle": "m/s ↔ km/h",
       "BodyHeight": "Height, m",
       "SpeciesSpeed": "Species speed, m/s",
+      "BodyMass": "Body mass, kg",
+      "Footing": "Species footing",
+      "Stability": "Stability",
       "ApPerDistanceUnit": "AP per 1 distance",
       "Dexterity": "Dexterity",
       "ActionSpeed": "Action speed",
@@ -800,6 +806,8 @@
         "TravelSpeed": "Sustained march speed.",
         "BodyHeight": "Body height from the anatomy.",
         "SpeciesSpeed": "Combat speed of the species at AGI 100.",
+        "BodyMass": "Body mass of the species, without the gear.",
+        "Stability": "How hard it is to knock down, standing and with the gear. An ordinary man has 1.",
         "Dexterity": "Dexterity: mean of AGI and COR.",
         "ActionSpeed": "Action cost bonus from coordination. Movement is not affected.",
         "Reaction": "Reaction: geometric mean of AGI and PER.",
@@ -999,7 +1007,7 @@
     },
     "AnatomySpecies": {
       "Title": "Species parameters",
-      "Hint": "Height and the species' combat speed (at AGI 100) belong to the anatomy and are saved with it in a world preset."
+      "Hint": "Height, combat speed (at AGI 100), mass and footing belong to the anatomy and are saved with it in a world preset."
     },
     "AnatomyGroups": {
       "Title": "Anatomy groups",
@@ -1210,6 +1218,16 @@
         "Label": "Dodge",
         "Already": "The character is already dodging"
       },
+      "LieDown": {
+        "Label": "Lie down",
+        "Already": "The character is already lying"
+      },
+      "StandUp": {
+        "Label": "Stand up"
+      },
+      "RecoverBalance": {
+        "Label": "Recover balance"
+      },
       "FreeAction": {
         "Label": "Free",
         "DialogTitle": "Free action",
@@ -1337,6 +1355,11 @@
         "Organs": "Organs hit"
       },
       "Hit": {
+          "Push": "Push",
+          "PushOutcome": {
+            "offBalance": "Off balance",
+            "fall": "Knocked down"
+          },
         "Side": "Side of the hit",
         "SideValue": "{face} · {clock} o'clock",
         "Front": "in front",
@@ -1660,6 +1683,8 @@
         "moving": "Moving",
         "dodging": "Dodging",
         "aiming": "Aiming",
+        "offBalance": "Off balance",
+        "prone": "Prone",
         "cover": "In Cover",
         "hidden": "Hidden Behind Cover"
       },

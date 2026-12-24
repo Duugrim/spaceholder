@@ -447,43 +447,51 @@ function _buildSystemFreeAction(ctx) {
 }
 
 /**
- * An action that hangs a status of the system on the actor, for the combat only.
+ * An action that hangs a status of the system on the actor, for the combat only, or takes it off (offered while it
+ * is on, in the combat or not).
  * @param {ActionContext} ctx
- * @param {{ id: string, statusId: string, icon: string, labels: string, cost: string }} options `labels`: lang
- *   key with `Label` and `Already`; `cost`: key of `CONFIG.SPACEHOLDER.actorActionAp`
+ * @param {{ id: string, statusId: string, icon: string, labels: string, cost: string, takesOff?: boolean }} options
+ *   `labels`: lang key with `Label` and, for one that hangs, `Already`; `cost`: key of `CONFIG.SPACEHOLDER.actorActionAp`
  * @returns {ActionDescriptor}
  */
-function _buildStatusAction(ctx, { id, statusId, icon, labels, cost }) {
+function _buildStatusAction(ctx, { id, statusId, icon, labels, cost, takesOff = false }) {
   const statuses = ctx.actor?.statuses ?? new Set();
   const statusName = (key) => _t(CONFIG.statusEffects[key]?.name ?? key);
-  const blockers = activeBlockers(statusId, statuses, CONFIG.statusEffects);
+  const blockers = takesOff ? [] : activeBlockers(statusId, statuses, CONFIG.statusEffects);
   return {
     id,
     source: 'system',
     label: _t(`${labels}.Label`),
     icon,
     apCost: Math.max(0, Math.floor(_num(CONFIG.SPACEHOLDER?.actorActionAp?.[cost], 0))),
-    grantsStatus: statusId,
-    visible: (visibleCtx) => !!visibleCtx.inCombat && !!combatantForActor(visibleCtx.actor, visibleCtx.tokenDoc),
-    enabled: () => !statuses.has(statusId) && blockers.length === 0,
+    ...(!takesOff && { grantsStatus: statusId }),
+    visible: (visibleCtx) => (takesOff
+      ? statuses.has(statusId)
+      : !!visibleCtx.inCombat && !!combatantForActor(visibleCtx.actor, visibleCtx.tokenDoc)),
+    enabled: () => statuses.has(statusId) === takesOff && blockers.length === 0,
     disabledReason: () => (blockers.length
       ? _t('SPACEHOLDER.Effect.Blocked', { status: statusName(statusId), blockers: blockers.map(statusName).join(', ') })
       : _t(`${labels}.Already`)),
     run: async (runCtx) => {
-      await hangStatus(runCtx.actor, statusId);
+      if (takesOff) await runCtx.actor.toggleStatusEffect(statusId, { active: false });
+      else await hangStatus(runCtx.actor, statusId);
       return true;
     },
   };
 }
 
 /**
- * «Dodge» and «Hide» (keep down behind the cover).
+ * «Dodge», «Hide» (keep down behind the cover), «Lie down» or «Stand up», «Recover balance».
  * @param {ActionContext} ctx
  * @returns {ActionDescriptor[]}
  */
 const _buildStatusActions = (ctx) => [
   { id: DODGE_ACTION_ID, statusId: STATUS_IDS.DODGING, icon: DODGE_ACTION_ICON, labels: 'SPACEHOLDER.ActionsSystem.Dodge', cost: 'dodge' },
   { id: 'system.hide', statusId: STATUS_IDS.HIDDEN, icon: 'fa-solid fa-person-praying', labels: 'SPACEHOLDER.Cover.Hide', cost: 'hide' },
+  ctx.actor?.statuses?.has(STATUS_IDS.PRONE)
+    ? { id: 'system.standUp', statusId: STATUS_IDS.PRONE, icon: 'fa-solid fa-person', labels: 'SPACEHOLDER.ActionsSystem.StandUp', cost: 'standUp', takesOff: true }
+    : { id: 'system.lieDown', statusId: STATUS_IDS.PRONE, icon: 'fa-solid fa-person-arrow-down-to-line', labels: 'SPACEHOLDER.ActionsSystem.LieDown', cost: 'lieDown' },
+  { id: 'system.recoverBalance', statusId: STATUS_IDS.OFF_BALANCE, icon: 'fa-solid fa-scale-balanced', labels: 'SPACEHOLDER.ActionsSystem.RecoverBalance', cost: 'recoverBalance', takesOff: true },
 ].map((options) => _buildStatusAction(ctx, options));
 
 /**

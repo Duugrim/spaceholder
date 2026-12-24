@@ -25,7 +25,7 @@ export const THROUGH_COVER_FLAG = 'throughCover';
 export const MUZZLE_HEIGHT_SHARE = 0.75;
 /** Height of a body that has no silhouettes, m. */
 export const DEFAULT_BODY_HEIGHT_M = 1.75;
-/** Height a hidden man keeps to, m: all of him is behind whatever stands higher. */
+/** Height a hidden or lying man keeps to, m: all of him is behind whatever stands higher. */
 export const HIDDEN_HEIGHT_M = 0.3;
 /** A cover this close to the shooter does not stop his own shots however tall it is: he leans out, m. */
 export const LEAN_OUT_M = 1;
@@ -173,13 +173,14 @@ export const muzzleHeight = (bodyParts) => bodyHeight(bodyParts) * MUZZLE_HEIGHT
  * @param {number} args.muzzle   height of the muzzle, m
  * @param {number} args.ground   height the target stands at, m
  * @param {Record<string, object>} args.bodyParts parts of the target that can be hit
- * @param {boolean} [args.hidden] the target keeps down behind the cover
+ * @param {boolean} [args.hidden] the target keeps down behind the cover, or lies
+ * @param {boolean} [args.leansOut] the shooter looks out from behind a high thing right by him (a lying one does not)
  * @param {number} [args.after]  px along the ray the projectile has flown already: covers up to there do not count
  * @returns {{ share: number, open: string[], hidden: Record<string, { piece: CoverPiece, entry: number }[]> }|null}
  *   `share` of the silhouette that is hidden, 0–1; `hidden`: the covers in front of each hidden part, in flight
  *   order. `null` — nothing is hidden, or the body has a part with no silhouette
  */
-export function coverOnLine({ pieces, from, to, metresPerPx, muzzle, ground, bodyParts, hidden = false, after = 0 }) {
+export function coverOnLine({ pieces, from, to, metresPerPx, muzzle, ground, bodyParts, hidden = false, leansOut = true, after = 0 }) {
   const slots = Object.keys(bodyParts ?? {});
   const boxes = slots.map((slot) => partSilhouette(bodyParts[slot]));
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
@@ -191,7 +192,7 @@ export function coverOnLine({ pieces, from, to, metresPerPx, muzzle, ground, bod
     if (distanceToBox(from, piece.box) === 0 || distanceToBox(to, piece.box) === 0) continue;
     const crossing = crossBox(from, to, piece.box);
     if (!crossing || crossing.entry < after) continue;
-    if (piece.top > muzzle && crossing.entry * metresPerPx <= LEAN_OUT_M) continue;
+    if (leansOut && piece.top > muzzle && crossing.entry * metresPerPx <= LEAN_OUT_M) continue;
     onWay.push({ piece, ...crossing });
   }
   if (!onWay.length) return null;

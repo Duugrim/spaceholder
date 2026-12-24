@@ -30,15 +30,12 @@ import {
   sanitizePartMaterial,
   sanitizeHeightFrac,
   sanitizeAnatomyGroups,
-  sanitizeHeightM,
-  sanitizeSpeedMps,
+  speciesParamsOf,
   stripDeprecatedPartFields,
   partSilhouette,
   defaultSilhouette,
   SILHOUETTE_CENTER_FIELDS,
   SILHOUETTE_SIZE_FIELDS,
-  DEFAULT_ANATOMY_HEIGHT_M,
-  DEFAULT_ANATOMY_SPEED_MPS,
   INNER_TAG_VITAL,
   INNER_TAG_VISIBLE,
   isVitalInner,
@@ -1520,7 +1517,7 @@ export class AnatomyEditor {
   }
 
   /**
-   * Species parameters of the anatomy: body height (m) and the combat speed of the species (m/s, at AGI 100).
+   * Species parameters of the anatomy (`SPECIES_DEFAULTS`): height, combat speed, mass, footing.
    * They live with the anatomy (a preset carries them), not on the character sheet.
    */
   async openSpeciesDialog() {
@@ -1528,20 +1525,27 @@ export class AnatomyEditor {
     const L = (key) => game.i18n.localize(key);
     const src = this.actor._source?.system ?? {};
     const prep = this.actor.system ?? {};
-    const height = sanitizeHeightM(src.heightM ?? prep.heightM, DEFAULT_ANATOMY_HEIGHT_M);
-    const speed = sanitizeSpeedMps(src.speedMps ?? prep.speedMps, DEFAULT_ANATOMY_SPEED_MPS);
+    const species = speciesParamsOf(src, speciesParamsOf(prep));
     await foundry.applications.api.DialogV2.wait({
       window: { title: L("SPACEHOLDER.AnatomySpecies.Title"), icon: "fa-solid fa-ruler-vertical" },
       position: { width: 360 },
       content: `
         <div class="anatomy-species-dialog">
           <div class="form-group">
-            <label for="sp-height">${L("SPACEHOLDER.Derived.BodyHeight")}</label>
-            <input id="sp-height" type="number" min="0.05" step="0.01" value="${height}"/>
+            <label for="sp-heightM">${L("SPACEHOLDER.Derived.BodyHeight")}</label>
+            <input id="sp-heightM" type="number" min="0.05" step="0.01" value="${species.heightM}"/>
           </div>
           <div class="form-group">
-            <label for="sp-speed">${L("SPACEHOLDER.Derived.SpeciesSpeed")}</label>
-            <input id="sp-speed" type="number" min="0.05" step="0.1" value="${speed}"/>
+            <label for="sp-speedMps">${L("SPACEHOLDER.Derived.SpeciesSpeed")}</label>
+            <input id="sp-speedMps" type="number" min="0.05" step="0.1" value="${species.speedMps}"/>
+          </div>
+          <div class="form-group">
+            <label for="sp-massKg">${L("SPACEHOLDER.Derived.BodyMass")}</label>
+            <input id="sp-massKg" type="number" min="0.05" step="1" value="${species.massKg}"/>
+          </div>
+          <div class="form-group">
+            <label for="sp-footing">${L("SPACEHOLDER.Derived.Footing")}</label>
+            <input id="sp-footing" type="number" min="0.05" step="0.1" value="${species.footing}"/>
           </div>
           <p class="notes">${L("SPACEHOLDER.AnatomySpecies.Hint")}</p>
         </div>`,
@@ -1558,10 +1562,10 @@ export class AnatomyEditor {
               return raw && Number.isFinite(Number(raw)) && Number(raw) > 0 ? Number(raw) : null;
             };
             const updates = {};
-            const h = read("#sp-height");
-            const v = read("#sp-speed");
-            if (h !== null) updates["system.heightM"] = h;
-            if (v !== null) updates["system.speedMps"] = v;
+            for (const key of Object.keys(species)) {
+              const value = read(`#sp-${key}`);
+              if (value !== null) updates[`system.${key}`] = value;
+            }
             if (Object.keys(updates).length) await this.actor.update(updates);
             this.render();
           }
@@ -1706,9 +1710,8 @@ export class AnatomyEditor {
       id,
       name,
       grid: grid ? { width: grid.width, height: grid.height } : null,
-      heightM: this.actor?.system?.heightM,
-      // The stored speed: the prepared one may carry an effect (dodging slows the actor down).
-      speedMps: this.actor?._source?.system?.speedMps ?? this.actor?.system?.speedMps,
+      // The stored ones: a prepared one may carry an effect (dodging slows the actor down).
+      ...speciesParamsOf(this.actor?._source?.system, speciesParamsOf(this.actor?.system)),
       root: this.actor?.system?.anatomy?.rootRef,
       groups: this.actor?.system?.anatomy?.groups ?? [],
       bodyParts: foundry.utils.deepClone(bodyParts),

@@ -9,14 +9,15 @@ import { describeInjury } from '../helpers/damage/injury-description.mjs';
 import { applyBodyState } from '../helpers/body-state.mjs';
 import { STATUS_EVENTS } from '../helpers/status-effects.mjs';
 import { endStatuses } from '../helpers/status-lifecycle.mjs';
+import { applyPush } from '../helpers/push.mjs';
+import { computeStability } from '../helpers/stability.mjs';
 import { normalizeSkillsData } from '../helpers/skills/skills.mjs';
 import { ABILITY_IDS, DEFAULT_PARAMS, abilityMod, computeDerivedStats } from '../helpers/derived-stats.mjs';
 import { AP_PER_SECOND } from '../helpers/weapon/weapon-model.mjs';
 import { snapshotParts } from '../helpers/weapon/hit-result.mjs';
 import {
   sanitizeAnatomyGroups,
-  DEFAULT_ANATOMY_HEIGHT_M,
-  DEFAULT_ANATOMY_SPEED_MPS,
+  speciesParamsOf,
   injuryCategoryForPart,
 } from '../helpers/anatomy-groups.mjs';
 import { buildProjectileApplications, composeProjectileApplications } from './item.mjs';
@@ -200,6 +201,10 @@ export class SpaceHolderActor extends Actor {
       ...derived,
       /** Совпадает с `getMaxApFromAbilities` / макс. ОД в бою. */
       maxApFromAbilities: getMaxApFromAbilities(this),
+      /** Standing still, with the load; the posture is counted when the actor is pushed (`push.mjs`). */
+      stability: computeStability({
+        massKg: systemData.massKg, footing: systemData.footing, loadKg: derived.loadKg, gravity: derived.gravity,
+      }),
     };
   }
 
@@ -334,14 +339,7 @@ export class SpaceHolderActor extends Actor {
       ...slotRefs,
       ...Object.values(bodyParts).map((p) => String(p?.id ?? '')).filter(Boolean),
     ]);
-    const h = Number(systemData.heightM);
-    if (!Number.isFinite(h) || h <= 0) {
-      systemData.heightM = DEFAULT_ANATOMY_HEIGHT_M;
-    }
-    const v = Number(systemData.speedMps);
-    if (!Number.isFinite(v) || v <= 0) {
-      systemData.speedMps = DEFAULT_ANATOMY_SPEED_MPS;
-    }
+    Object.assign(systemData, speciesParamsOf(systemData));
   }
 
   /**
@@ -619,6 +617,8 @@ export class SpaceHolderActor extends Actor {
    *   `addInjury` docstring for the accepted shape.
    * @param {string} [options.hitDirection='front'] - incoming face (`front`/`back`),
    *   typically from hit clock via `clockToHitFace`.
+   * @param {{id: string, weight: number}|null} [options.aimedOrgan] - organ of the part the shooter aimed at.
+   * @param {number} [options.push]            - how hard the hit pushes the body (`stability.mjs`).
    * @param {() => number} [options.random]    - injectable RNG.
    * @returns {Promise<{
    *   bodyDamage: Array<{type:string, amount:number}>,
@@ -645,6 +645,7 @@ export class SpaceHolderActor extends Actor {
     source = '',
     hitDirection = 'front',
     aimedOrgan = null,
+    push = 0,
     random
   } = {}) {
     const bodyParts = this.system?.health?.bodyParts || {};
@@ -695,8 +696,10 @@ export class SpaceHolderActor extends Actor {
       });
     }
     if (wounded) await endStatuses(this, STATUS_EVENTS.WOUND);
+    const pushed = await applyPush(this, push);
 
     return {
+      push: pushed,
       bodyDamage: traversal.bodyDamageBySlot[slotRef] ?? [],
       bodyDamageBySlot: traversal.bodyDamageBySlot,
       innerHitsBySlot: traversal.innerHitsBySlot,
@@ -997,12 +1000,7 @@ export class SpaceHolderActor extends Actor {
         delUpdate['delta.system.anatomy.type'] = anatomyId;
         delUpdate['delta.system.anatomy.groups'] = Array.isArray(anatomy.groups) ? anatomy.groups : [];
         delUpdate['delta.system.anatomy.rootRef'] = anatomy.root ?? '';
-        if (Number(anatomy.heightM) > 0) {
-          delUpdate['delta.system.heightM'] = anatomy.heightM;
-        }
-        if (Number(anatomy.speedMps) > 0) {
-          delUpdate['delta.system.speedMps'] = anatomy.speedMps;
-        }
+        for (const [key, value] of Object.entries(speciesParamsOf(anatomy, {}))) delUpdate[`delta.system.${key}`] = value;
         // Записываем bodyParts по ключам, чтобы избежать merge целого объекта в ActorDelta.
         for (const [slotRef, partData] of Object.entries(anatomy.bodyParts ?? {})) {
           delUpdate[`delta.system.health.bodyParts.${slotRef}`] = partData;
@@ -1027,12 +1025,7 @@ export class SpaceHolderActor extends Actor {
           // Травмы привязаны к slotRef/uuid старой анатомии, очищаем при полной замене.
           'system.health.injuries': []
         };
-        if (Number(anatomy.heightM) > 0) {
-          update['system.heightM'] = anatomy.heightM;
-        }
-        if (Number(anatomy.speedMps) > 0) {
-          update['system.speedMps'] = anatomy.speedMps;
-        }
+        for (const [key, value] of Object.entries(speciesParamsOf(anatomy, {}))) update[`system.${key}`] = value;
         if (anatomy.grid && typeof anatomy.grid.width === 'number' && typeof anatomy.grid.height === 'number') {
           update['system.health.anatomyGrid'] = { width: anatomy.grid.width, height: anatomy.grid.height };
         }

@@ -45,7 +45,7 @@ async function _userOwnsActor(user, uuid) {
  * `damage.apply` — run `Actor#applyDamagePackage` on a target the requester does not own.
  *
  * Payload: `{ targetUuid, partId, projectile?, applications?, builderContext?, source?,
- * hitDirection?, aimedOrgan? }` — the same fields `applyDamagePackage` takes, plus the target uuid.
+ * hitDirection?, aimedOrgan?, push? }` — the same fields `applyDamagePackage` takes, plus the target uuid.
  * Validation: the requester must own the attacker named in `source.attackerUuid` (a GM always passes).
  *
  * @param {import('./gm-action-manager.mjs').GmActionManager} manager
@@ -80,6 +80,7 @@ export function registerBuiltinGmActions(manager) {
         source: payload.source,
         hitDirection: payload.hitDirection,
         aimedOrgan: payload.aimedOrgan,
+        push: payload.push,
       });
       // The whole result goes back, as if the requester had applied the damage: the attack log reads from it what the
       // wound did to the parts, the penetration view its layers, and a bullet that left the body flies on with

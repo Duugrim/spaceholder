@@ -37,6 +37,6 @@ Fallback `core` / случайная часть — ломается этой з
 
 Только `coverage`. Сегмент задаёт `coverageMode` (`proportional` по умолчанию | `any` | `center` | `full`), детали — `docs/code/reference/SHOOTING_SYSTEM.md`. Группа/часть — случайная, диалога нет. Раньше АоЕ-попадания молча пропускались (центровость = 0 → «мимо»).
 
-Проверки АоЕ пройдены; `excludeDirectHit`, `ignoreDirectHitCover`, `lineOfSight: false` и ширина «тени» за целью отмечены по доверию — [[B Инструменты проверки АоЕ]].
+Проверки АоЕ пройдены; `excludeDirectHit`, `ignoreDirectHitCover`, `lineOfSight: false` и ширина «тени» за целью отмечены по доверию — [[B Ракета — слабый прямой удар и настройки взрыва]].
 
 Ширина «тени» за целью — `TOKEN_COVER_RADIUS_FACTOR` в `shot-manager.mjs` (0.5 → ±30°); подбирается на глаз.

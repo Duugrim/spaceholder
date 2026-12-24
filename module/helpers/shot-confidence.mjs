@@ -54,8 +54,13 @@ export const HIT_RESISTANCE_GROUPS = Object.freeze({
     // Hung by hand. With a cover on the line of fire the number depends on how much it hides: `cover.mjs`.
     // «Hidden» has none: every bullet goes into the cover.
     [STATUS_IDS.COVER]: 3,
+    // Only for a shot from afar: `PRONE_RESISTANCE_FROM_M`.
+    [STATUS_IDS.PRONE]: 1,
   }),
 });
+
+/** From this distance on a man lying in the open is harder to hit, m. */
+export const PRONE_RESISTANCE_FROM_M = 10;
 
 /** Resistance of every state, whatever its source. */
 export const HIT_RESISTANCE_STATES = Object.freeze(Object.assign({}, ...Object.values(HIT_RESISTANCE_GROUPS)));
@@ -95,18 +100,19 @@ export function normalizeHitResistanceMod(raw) {
 }
 
 /**
- * @param {{ states?: Iterable<string>, modifier?: unknown, moving?: number|null, cover?: number|null }} [args]
+ * @param {{ states?: Iterable<string>, modifier?: unknown, moving?: number|null, cover?: number|null, prone?: number|null }} [args]
  *   ids of the actor's statuses (those not in {@link HIT_RESISTANCE_STATES} are ignored), the actor's flat modifier,
- *   what «moving» and «in cover» give against this shot (none — the number of the table). `cover` counts whether
- *   the status is on or not: 0 — not in cover
+ *   what «moving», «in cover» and «prone» give against this shot (none — the number of the table). `cover` counts
+ *   whether the status is on or not: 0 — not in cover
  * @returns {{ value: number, base: number, modifier: number, states: string[], stateValues: Record<string, number> }}
  *   `value` is never below 0; `states` are the ones that count, at most one of each source
  */
-export function computeHitResistance({ states = [], modifier = 0, moving = null, cover = null } = {}) {
+export function computeHitResistance({ states = [], modifier = 0, moving = null, cover = null, prone = null } = {}) {
   const active = new Set(states);
   if (cover > 0) active.add(STATUS_IDS.COVER);
   else if (cover === 0) active.delete(STATUS_IDS.COVER);
-  const ofShot = { [STATUS_IDS.MOVING]: moving, [STATUS_IDS.COVER]: cover };
+  if (prone === 0) active.delete(STATUS_IDS.PRONE);
+  const ofShot = { [STATUS_IDS.MOVING]: moving, [STATUS_IDS.COVER]: cover, [STATUS_IDS.PRONE]: prone };
   const valueOf = (id) => ofShot[id] ?? HIT_RESISTANCE_STATES[id];
   const stateValues = {};
   for (const group of Object.values(HIT_RESISTANCE_GROUPS)) {
@@ -122,15 +128,17 @@ export function computeHitResistance({ states = [], modifier = 0, moving = null,
 /**
  * How hard an actor is to hit right now: its statuses that count as states plus its flat modifier.
  * @param {{ statuses?: Iterable<string>, system?: { hitResistanceMod?: unknown } }|null|undefined} actor
- * @param {{ moving?: number|null, cover?: number|null }} [options] what «moving» and «in cover» give against this shot
+ * @param {{ moving?: number|null, cover?: number|null, prone?: number|null }} [options] what the states give against
+ *   this shot, see {@link computeHitResistance}
  * @returns {ReturnType<typeof computeHitResistance>} an actor-less token has no resistance
  */
-export function hitResistanceOfActor(actor, { moving = null, cover = null } = {}) {
+export function hitResistanceOfActor(actor, { moving = null, cover = null, prone = null } = {}) {
   return computeHitResistance({
     states: actor?.statuses ?? [],
     modifier: actor?.system?.hitResistanceMod,
     moving,
     cover,
+    prone,
   });
 }
 
@@ -143,9 +151,9 @@ export function hitResistanceOfActor(actor, { moving = null, cover = null } = {}
  */
 export function hitResistanceRange(actor, hasPath = false, byCover = false) {
   const { min, max } = MOVING_RESISTANCE_RANGE;
-  const at = (moving, cover) => hitResistanceOfActor(actor, { moving: hasPath ? moving : null, cover }).value;
+  const at = (moving, cover, prone = null) => hitResistanceOfActor(actor, { moving: hasPath ? moving : null, cover, prone }).value;
   // Off the line of fire the cover gives nothing, unless the status is hung by hand.
-  return { min: at(min, null), max: Math.max(at(max, null), byCover ? at(max, COVER_RESISTANCE_RANGE.max) : 0) };
+  return { min: at(min, null, 0), max: Math.max(at(max, null), byCover ? at(max, COVER_RESISTANCE_RANGE.max) : 0) };
 }
 
 /** What comes of a projectile that touched a hitbox. */

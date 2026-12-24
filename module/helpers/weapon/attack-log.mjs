@@ -19,7 +19,8 @@
  * - `Impact`: one token the shot reached: `{ tokenUuid, name, kind: 'line'|'area', outcome:
  *   'hit'|'area'|'pass', shotId, clock, centrality, energyScale, quality: 'crit'|'full'|'glancing', qualityLabel,
  *   crit, picked, aim, aimedPart, drift, coverage, coverageMode, effectScale, partName, organs: string[], damage: [{type, amount}],
- *   zone, body: { stage, share? }, queued, failed, through, exit }` — `zone` is the aiming-arc zone the shot was
+ *   zone, body: { stage, share? }, queued, failed, through, exit,
+ *   push: { value, threshold, outcome } }` — `push` is how hard it pushed the target (`stability.mjs`); `zone` is the aiming-arc zone the shot was
  *   taken in, `body` what the hit did to the body (`hit-result.mjs`: blocked / pierced / wound with the share of
  *   the part's HP gone / disabled / destroyed; absent while the damage waits for the GM);
  *   `aim` is what the hit went for (`AIM_TARGETS` of `hit-location.mjs`), `drift` how far it could drift from it, m;
