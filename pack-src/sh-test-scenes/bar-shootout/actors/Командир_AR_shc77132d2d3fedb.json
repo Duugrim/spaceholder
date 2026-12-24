@@ -1625,7 +1625,7 @@
                 "hardness": 1,
                 "armorDamageFactor": 100,
                 "armorDamageReduction": 100,
-                "speed": 0,
+                "speed": 920,
                 "payloadId": ""
               }
             ],
@@ -1810,7 +1810,7 @@
                 "hardness": 1,
                 "armorDamageFactor": 100,
                 "armorDamageReduction": 100,
-                "speed": 0,
+                "speed": 920,
                 "payloadId": ""
               }
             ],
@@ -2275,7 +2275,7 @@
                 "hardness": 1,
                 "armorDamageFactor": 100,
                 "armorDamageReduction": 100,
-                "speed": 0,
+                "speed": 370,
                 "payloadId": ""
               }
             ],

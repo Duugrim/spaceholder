@@ -1,3 +1,22 @@
-2026/12/22-14:49:46.928 2fe8 Recovering log #486
-2026/12/22-14:49:46.932 2fe8 Delete type=0 #486
-2026/12/22-14:49:46.932 2fe8 Delete type=3 #484
+2026/12/24-18:54:23.593 5ba0 Recovering log #495
+2026/12/24-18:54:23.597 5ba0 Delete type=0 #495
+2026/12/24-18:54:23.597 5ba0 Delete type=3 #494
+2026/12/24-18:54:23.601 331c Level-0 table #499: started
+2026/12/24-18:54:23.603 331c Level-0 table #499: 19254 bytes OK
+2026/12/24-18:54:23.604 331c Delete type=0 #497
+2026/12/24-18:54:23.605 331c Manual compaction at level-0 from '!actors!shcactshooter000' @ 72057594037927935 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at '!actors.items!shcactshooter000.eer000b833e03306' @ 890 : 1
+2026/12/24-18:54:23.605 331c Compacting 2@0 + 0@1 files
+2026/12/24-18:54:23.607 331c Generated table #500@0: 14 keys, 19254 bytes
+2026/12/24-18:54:23.607 331c Compacted 2@0 + 0@1 files => 19254 bytes
+2026/12/24-18:54:23.609 331c compacted to: files[ 0 1 1 0 0 0 0 ]
+2026/12/24-18:54:23.609 331c Delete type=2 #492
+2026/12/24-18:54:23.609 331c Delete type=2 #499
+2026/12/24-18:54:23.610 331c Manual compaction at level-0 from '!actors.items!shcactshooter000.eer000b833e03306' @ 890 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at (end)
+2026/12/24-18:54:23.610 331c Manual compaction at level-1 from '!actors!shcactshooter000' @ 72057594037927935 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at '!actors.items!shcactshooter000.eer000b833e03306' @ 905 : 1
+2026/12/24-18:54:23.610 331c Compacting 1@1 + 1@2 files
+2026/12/24-18:54:23.611 331c Generated table #501@1: 14 keys, 19254 bytes
+2026/12/24-18:54:23.611 331c Compacted 1@1 + 1@2 files => 19254 bytes
+2026/12/24-18:54:23.613 331c compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/12/24-18:54:23.613 331c Delete type=2 #488
+2026/12/24-18:54:23.613 331c Delete type=2 #500
+2026/12/24-18:54:23.613 331c Manual compaction at level-1 from '!actors.items!shcactshooter000.eer000b833e03306' @ 905 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at (end)
