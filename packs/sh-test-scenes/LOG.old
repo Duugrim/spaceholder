@@ -1,3 +1,24 @@
-2026/12/24-20:44:08.151 5a94 Recovering log #216
-2026/12/24-20:44:08.155 5a94 Delete type=0 #216
-2026/12/24-20:44:08.155 5a94 Delete type=3 #214
+2026/12/25-00:57:03.598 5e78 Recovering log #227
+2026/12/25-00:57:03.599 5e78 Level-0 table #229: started
+2026/12/25-00:57:03.607 5e78 Level-0 table #229: 81800 bytes OK
+2026/12/25-00:57:03.610 5e78 Delete type=0 #227
+2026/12/25-00:57:03.611 5e78 Delete type=3 #226
+2026/12/25-00:57:03.618 5e74 Level-0 table #232: started
+2026/12/25-00:57:03.621 5e74 Level-0 table #232: 77360 bytes OK
+2026/12/25-00:57:03.623 5e74 Delete type=0 #230
+2026/12/25-00:57:03.623 5e74 Manual compaction at level-0 from '!adventures!shc98a3480fea733' @ 72057594037927935 : 1 .. '!adventures!shc98a3480fea733' @ 0 : 0; will stop at '!adventures!shc98a3480fea733' @ 22 : 1
+2026/12/25-00:57:03.623 5e74 Compacting 2@0 + 0@1 files
+2026/12/25-00:57:03.627 5e74 Generated table #233@0: 1 keys, 77360 bytes
+2026/12/25-00:57:03.627 5e74 Compacted 2@0 + 0@1 files => 77360 bytes
+2026/12/25-00:57:03.629 5e74 compacted to: files[ 0 1 1 0 0 0 0 ]
+2026/12/25-00:57:03.629 5e74 Delete type=2 #229
+2026/12/25-00:57:03.629 5e74 Delete type=2 #232
+2026/12/25-00:57:03.629 5e74 Manual compaction at level-0 from '!adventures!shc98a3480fea733' @ 22 : 1 .. '!adventures!shc98a3480fea733' @ 0 : 0; will stop at (end)
+2026/12/25-00:57:03.629 5e74 Manual compaction at level-1 from '!adventures!shc98a3480fea733' @ 72057594037927935 : 1 .. '!adventures!shc98a3480fea733' @ 0 : 0; will stop at '!adventures!shc98a3480fea733' @ 23 : 1
+2026/12/25-00:57:03.629 5e74 Compacting 1@1 + 1@2 files
+2026/12/25-00:57:03.633 5e74 Generated table #234@1: 1 keys, 77360 bytes
+2026/12/25-00:57:03.633 5e74 Compacted 1@1 + 1@2 files => 77360 bytes
+2026/12/25-00:57:03.634 5e74 compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/12/25-00:57:03.634 5e74 Delete type=2 #225
+2026/12/25-00:57:03.634 5e74 Delete type=2 #233
+2026/12/25-00:57:03.634 5e74 Manual compaction at level-1 from '!adventures!shc98a3480fea733' @ 23 : 1 .. '!adventures!shc98a3480fea733' @ 0 : 0; will stop at (end)

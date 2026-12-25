@@ -1,3 +1,24 @@
-2026/12/24-20:44:08.144 5a94 Recovering log #526
-2026/12/24-20:44:08.148 5a94 Delete type=0 #526
-2026/12/24-20:44:08.148 5a94 Delete type=3 #524
+2026/12/25-00:57:01.520 67b8 Recovering log #537
+2026/12/25-00:57:01.520 67b8 Level-0 table #539: started
+2026/12/25-00:57:01.527 67b8 Level-0 table #539: 21232 bytes OK
+2026/12/25-00:57:01.530 67b8 Delete type=0 #537
+2026/12/25-00:57:01.531 67b8 Delete type=3 #536
+2026/12/25-00:57:01.535 66e0 Level-0 table #542: started
+2026/12/25-00:57:01.537 66e0 Level-0 table #542: 19393 bytes OK
+2026/12/25-00:57:01.538 66e0 Delete type=0 #540
+2026/12/25-00:57:01.539 66e0 Manual compaction at level-0 from '!actors!shcactshooter000' @ 72057594037927935 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at '!actors.items!shcactshooter000.eer000b833e03306' @ 1002 : 1
+2026/12/25-00:57:01.539 66e0 Compacting 2@0 + 0@1 files
+2026/12/25-00:57:01.542 66e0 Generated table #543@0: 14 keys, 19393 bytes
+2026/12/25-00:57:01.542 66e0 Compacted 2@0 + 0@1 files => 19393 bytes
+2026/12/25-00:57:01.543 66e0 compacted to: files[ 0 1 1 0 0 0 0 ]
+2026/12/25-00:57:01.543 66e0 Delete type=2 #539
+2026/12/25-00:57:01.544 66e0 Delete type=2 #542
+2026/12/25-00:57:01.544 66e0 Manual compaction at level-0 from '!actors.items!shcactshooter000.eer000b833e03306' @ 1002 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at (end)
+2026/12/25-00:57:01.544 66e0 Manual compaction at level-1 from '!actors!shcactshooter000' @ 72057594037927935 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at '!actors.items!shcactshooter000.eer000b833e03306' @ 1017 : 1
+2026/12/25-00:57:01.544 66e0 Compacting 1@1 + 1@2 files
+2026/12/25-00:57:01.546 66e0 Generated table #544@1: 14 keys, 19393 bytes
+2026/12/25-00:57:01.546 66e0 Compacted 1@1 + 1@2 files => 19393 bytes
+2026/12/25-00:57:01.547 66e0 compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/12/25-00:57:01.547 66e0 Delete type=2 #535
+2026/12/25-00:57:01.547 66e0 Delete type=2 #543
+2026/12/25-00:57:01.548 66e0 Manual compaction at level-1 from '!actors.items!shcactshooter000.eer000b833e03306' @ 1017 : 1 .. '!actors.items!shcactshooter000.eer000b833e03306' @ 0 : 0; will stop at (end)

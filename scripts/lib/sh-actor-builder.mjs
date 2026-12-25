@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { speciesParamsOf } from '../../module/helpers/anatomy-groups.mjs';
+import { getSkillPath, skillLevelKey } from '../../module/helpers/skills/skills.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.join(__dirname, '..', '..');
@@ -308,7 +309,7 @@ export function makePrototypeToken({ name, src, disposition, tint = '#ffffff' })
 
 export function makeCharacterSystem({
   anatomyId, anatomyName, bodyParts, anatomyGrid, biography, groups = [], rootRef = '', species = {},
-  gFaction = '', abilities = {},
+  gFaction = '', abilities = {}, skills = { levels: {}, extras: [] },
 }) {
   return {
     anatomy: { type: anatomyId, id: anatomyId, name: anatomyName, bodyParts: {}, groups, rootRef },
@@ -323,7 +324,28 @@ export function makeCharacterSystem({
     aimingArc: { zoneHalfDegrees: [0, 5, 15, 25, 30], deviationBaseDeg: 1 },
     abilities: Object.fromEntries(['end', 'str', 'agi', 'cor', 'per', 'int', 'luc']
       .map((k) => [k, { value: Number(abilities[k] ?? 100) }])),
+    skills,
   };
+}
+
+/**
+ * Skills of a fighter: the branches of all the weapons it has at one level, and the models it holds.
+ * @param {string} actorId
+ * @param {object[]} items embedded items
+ * @param {number} level 0–10
+ */
+function skillsForWeapons(actorId, items, level) {
+  const skills = { levels: {}, extras: [] };
+  if (!level) return skills;
+  for (const { name, system } of items) {
+    const branch = system.weapon?.skill;
+    if (!system.itemFunctions?.isWeapon || !branch) continue;
+    for (const { id } of getSkillPath(branch)) skills.levels[skillLevelKey(id)] = level;
+    if (system.held) {
+      skills.extras.push({ id: stableId(`${actorId}:skill:${name}`), parentId: branch, category: 'physical', name, level });
+    }
+  }
+  return skills;
 }
 
 /**
@@ -339,6 +361,7 @@ export function makeCharacterSystem({
  * @param {string} [args.tint] token tint
  * @param {string} [args.gFaction] faction actor UUID
  * @param {Record<string, number>} [args.abilities] overrides of the 100-scale abilities
+ * @param {number} [args.skill] level of the skill with the weapons of the loadout, 0–10
  * @param {string|null} [args.folder]
  * @param {number} [args.sort]
  * @param {number} args.createdTime
@@ -346,13 +369,14 @@ export function makeCharacterSystem({
  */
 export function buildCharacter({
   id, name, anatomyId = 'humanoid', loadout, biography, img = 'icons/svg/mystery-man.svg', disposition = 1,
-  tint, gFaction = '', abilities = {}, folder = null, sort = 100000, createdTime, withKeys = true,
+  tint, gFaction = '', abilities = {}, skill = 0, folder = null, sort = 100000, createdTime, withKeys = true,
 }) {
   const preset = readJson(path.join(ANATOMY_DIR, `${anatomyId}.json`));
   const { bodyParts, rawKeyToSlotRef } = buildActorBodyParts(preset.bodyParts, id);
   const anatomyGrid = preset.grid && typeof preset.grid.width === 'number'
     ? { width: preset.grid.width, height: preset.grid.height }
     : { width: 9, height: 9 };
+  const items = buildEmbeddedItems(id, loadout, { createdTime, withKeys });
   const actor = {
     name,
     type: 'character',
@@ -369,9 +393,10 @@ export function buildCharacter({
       biography,
       gFaction,
       abilities,
+      skills: skillsForWeapons(id, items, skill),
     }),
     prototypeToken: makePrototypeToken({ name, src: img, disposition, tint }),
-    items: buildEmbeddedItems(id, loadout, { createdTime, withKeys }),
+    items,
     effects: [],
     folder,
     sort,

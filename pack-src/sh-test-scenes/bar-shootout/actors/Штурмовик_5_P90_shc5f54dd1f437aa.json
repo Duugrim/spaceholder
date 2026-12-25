@@ -60,6 +60,8 @@
     },
     "heightM": 1.75,
     "speedMps": 3,
+    "massKg": 80,
+    "footing": 1,
     "health": {
       "injuries": [],
       "bodyParts": {
@@ -1132,6 +1134,23 @@
       "luc": {
         "value": 100
       }
+    },
+    "skills": {
+      "levels": {
+        "combat": 6,
+        "combat_ranged": 6,
+        "combat_ranged_firearms": 6,
+        "combat_ranged_firearms_smg": 6
+      },
+      "extras": [
+        {
+          "id": "shc924104879c099",
+          "parentId": "combat.ranged.firearms.smg",
+          "category": "physical",
+          "name": "P90",
+          "level": 6
+        }
+      ]
     }
   },
   "prototypeToken": {
@@ -1304,7 +1323,8 @@
               "enabled": true,
               "value": 6
             },
-            "aimSteps": 1
+            "aimSteps": 1,
+            "difficulty": 1
           },
           "lines": [
             {

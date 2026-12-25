@@ -60,6 +60,8 @@
     },
     "heightM": 1.75,
     "speedMps": 3,
+    "massKg": 80,
+    "footing": 1,
     "health": {
       "injuries": [],
       "bodyParts": {
@@ -1132,6 +1134,23 @@
       "luc": {
         "value": 100
       }
+    },
+    "skills": {
+      "levels": {
+        "combat": 3,
+        "combat_ranged": 3,
+        "combat_ranged_firearms": 3,
+        "combat_ranged_firearms_pistol": 3
+      },
+      "extras": [
+        {
+          "id": "shc155c1c9d52efc",
+          "parentId": "combat.ranged.firearms.pistol",
+          "category": "physical",
+          "name": "Глок",
+          "level": 3
+        }
+      ]
     }
   },
   "prototypeToken": {
@@ -1304,7 +1323,8 @@
               "enabled": true,
               "value": 3
             },
-            "aimSteps": 1
+            "aimSteps": 1,
+            "difficulty": 0
           },
           "lines": [
             {

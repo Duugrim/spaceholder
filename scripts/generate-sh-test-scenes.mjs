@@ -93,9 +93,9 @@ function barWall([x1, y1, x2, y2, kind], index) {
 /* ---- sides ------------------------------------------------------- */
 
 const SIDES = {
-  heroes: { name: 'Герои', color: '#3fae5a', disposition: DISPOSITION.FRIENDLY },
-  bandits: { name: 'Бандиты', color: '#c23b3b', disposition: DISPOSITION.HOSTILE },
-  police: { name: 'Полиция', color: '#3b6fc2', disposition: DISPOSITION.NEUTRAL },
+  heroes: { name: 'Герои', color: '#3fae5a', disposition: DISPOSITION.FRIENDLY, skill: 5 },
+  bandits: { name: 'Бандиты', color: '#c23b3b', disposition: DISPOSITION.HOSTILE, skill: 3 },
+  police: { name: 'Полиция', color: '#3b6fc2', disposition: DISPOSITION.NEUTRAL, skill: 6 },
 };
 
 const POLICE_KIT = [
@@ -105,7 +105,7 @@ const POLICE_KIT = [
 ];
 
 /**
- * Fighters: side, name, cell (token top-left), look (the point in cells the fighter faces: the token's
+ * Fighters: side, name, skill with the weapons (that of the side when omitted), cell (token top-left), look (the point in cells the fighter faces: the token's
  * `tokenpointerDirection` is derived from it), loadout (indices for `attachTo` count from 0).
  */
 const FIGHTERS = [
@@ -140,7 +140,7 @@ const FIGHTERS = [
     { prefix: 'SH_Wear_casual_', equipped: true },
   ] },
   // bandits — everyone in leather at least, some in heavy armour
-  { key: 'bandit-boss', side: 'bandits', name: 'Главарь (АК)', cell: [7, 3], look: [4.5, 9.5], bio: 'АК, кожанка, тяжёлый жилет, средняя каска. Стоит за стойкой.', loadout: [
+  { key: 'bandit-boss', side: 'bandits', name: 'Главарь (АК)', skill: 5, cell: [7, 3], look: [4.5, 9.5], bio: 'АК, кожанка, тяжёлый жилет, средняя каска. Стоит за стойкой.', loadout: [
     { prefix: 'SH_Wpn_ak_', held: true },
     { prefix: 'SH_Ammo_7.62x39_mag_s_', attachTo: 0 },
     { prefix: 'SH_Ammo_7.62x39_mag_s_', quantity: 2 },
@@ -176,7 +176,7 @@ const FIGHTERS = [
     { prefix: 'SH_Wear_vest-light_', equipped: true },
   ] },
   // police — combat armour, assault squad
-  { key: 'police-lead', side: 'police', name: 'Командир (AR)', cell: [5, 20], look: [10, 16], bio: 'AR, Глок, боевая броня, тяжёлый шлем.', loadout: [
+  { key: 'police-lead', side: 'police', name: 'Командир (AR)', skill: 7, cell: [5, 20], look: [10, 16], bio: 'AR, Глок, боевая броня, тяжёлый шлем.', loadout: [
     { prefix: 'SH_Wpn_ar_', held: true },
     { prefix: 'SH_Ammo_5.56_mag_s_', attachTo: 0 },
     { prefix: 'SH_Ammo_5.56_mag_s_', quantity: 3 },
@@ -403,6 +403,7 @@ function buildBarAdventure() {
         tint: side.color,
         gFaction: factionUuid[f.side],
         abilities: f.abilities,
+        skill: f.skill ?? side.skill,
         folder: sideFolders[f.side]._id,
         sort: (i + 1) * 1000,
         createdTime: CREATED_TIME,
