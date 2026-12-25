@@ -13,6 +13,10 @@
  * a ramp. The facts behind the colours (the side of the blow, the centrality, the damage…) and the math of the
  * penetration are in the view.
  *
+ * On the right of a row stand the confidence of the shot and the resistance of the target with the sign that decided
+ * («3 > 2»), under the part what the resistance is made of and the cover in the way. A token the shot touched and did
+ * not hit has a row too: the same numbers say why.
+ *
  * Only a long list is cut: the rest of the rows of more than `MAX_HITS_SHOWN` wait behind a button that opens
  * them in the DOM (`sh-journal-toggle-panel`, see the journal's click handler); nothing is written to the message.
  */
@@ -20,7 +24,10 @@
 import {
   attackApTotals,
   attackTotals,
+  checkSign,
+  formatNumber,
   isHitImpact,
+  missedTargets,
   summarizeTargets,
 } from '../weapon/attack-log.mjs';
 import { hitLook } from '../weapon/hit-result.mjs';
@@ -72,6 +79,29 @@ function _openAttrs(shot) {
   return ` role="button" tabindex="0" data-action="sh-journal-open-penetration" data-shot-id="${_esc(shotId)}"`;
 }
 
+/** «Confidence 3, resistance 2: a hit». */
+function _checkTitle(check) {
+  const outcome = check.byCover ? 'ByCover' : { '>': 'Hit', '=': 'Hard', '<': 'Miss' }[checkSign(check)];
+  return _F(`${I18N}.Check.${outcome}`, { confidence: formatNumber(check.confidence), resistance: formatNumber(check.resistance) });
+}
+
+/** The numbers on the right of a row, empty when the shot was not judged. */
+function _renderCheck(check) {
+  if (!check) return '';
+  return `<span class="spaceholder-action-journal__hit-check"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i>${_esc(formatNumber(check.confidence))} ${_esc(checkSign(check))} <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>${_esc(formatNumber(check.resistance))}</span>`;
+}
+
+const _coverName = (name) => name || _L('SPACEHOLDER.Cover.PlacedName', 'cover');
+
+/** The second line of a hit: a hard one says so, what the resistance is made of, what the cover did. */
+function _hitNote({ check, hard, cover }) {
+  return [
+    hard ? _L(`${I18N}.Check.HardNote`, 'only just') : '',
+    check?.why ?? '',
+    cover !== undefined ? _F(`${I18N}.Check.Through`, { cover: _coverName(cover) }) : '',
+  ].filter(Boolean).join(' · ');
+}
+
 /**
  * What the colours of a hit row mean, in words: the zone, the aim, the result. The row is painted, so the
  * words are the way to read it without the colours (and the legend of the colours).
@@ -85,7 +115,7 @@ function _hitTitle(look, impact) {
   if (look.aim === 'crit') bits.push(_L(`${I18N}.Hit.Aim.crit`, 'Bullseye'));
   else if (look.aim === 'full') bits.push(_L(`${I18N}.Hit.Aim.full`, 'Full hit'));
   else if (look.aim === 'ramp') bits.push(_F(`${I18N}.Hit.Aim.ramp`, { percent: _percent(look.aimT) }, 'Glancing'));
-  if (impact.hard) bits.push(_F(`${I18N}.Hit.Hard`, { why: impact.hard }, `Penalty: ${impact.hard}`));
+  if (impact.check) bits.push(_checkTitle(impact.check));
   if (impact.aim) bits.push(_F(`${I18N}.Hit.AimedAt`, { target: impact.aimedPart || _L(`SPACEHOLDER.AimTarget.${impact.aim}`, impact.aim) }, impact.aim));
   switch (look.result) {
     case 'wound':
@@ -103,7 +133,7 @@ function _hitTitle(look, impact) {
 }
 
 /** One row: the painted block and the AP column (empty when the shot's AP is written in another row). */
-function _renderRow({ attrs, vars = '', title = '', open = '', part, ap = 0, miss = false }) {
+function _renderRow({ attrs, vars = '', title = '', open = '', part, note = '', check = null, ap = 0, miss = false }) {
   const style = vars ? ` style="${vars}"` : '';
   const hint = title ? ` title="${_esc(title)}"` : '';
   return `<li class="spaceholder-action-journal__hit${miss ? ' spaceholder-action-journal__hit--miss' : ''}"${open}${attrs ? ` ${attrs}` : ''}${style}${hint}>
@@ -111,6 +141,8 @@ function _renderRow({ attrs, vars = '', title = '', open = '', part, ap = 0, mis
             <span class="spaceholder-action-journal__hit-fill spaceholder-action-journal__hit-fill--aim" aria-hidden="true"></span>
             <span class="spaceholder-action-journal__hit-fill spaceholder-action-journal__hit-fill--result" aria-hidden="true"></span>
             <span class="spaceholder-action-journal__hit-part">${_esc(part)}</span>
+            ${_renderCheck(check)}
+            ${note ? `<span class="spaceholder-action-journal__hit-note">${_esc(note)}</span>` : ''}
           </span>
           <span class="spaceholder-action-journal__hit-ap">${ap > 0 ? _esc(ap) : ''}</span>
         </li>`;
@@ -134,16 +166,38 @@ function _renderHit({ impact, shot, ap }) {
     title: _hitTitle(look, impact),
     open: _openAttrs(shot),
     part: String(impact.partName ?? '').trim() || '—',
+    note: _hitNote(impact),
+    check: impact.check,
     ap,
   });
 }
 
-/** A shot that hit nothing: framed by its zone, no halves. */
-function _renderMiss({ shot, ap }) {
+/**
+ * The rows of what a shot did not hit, framed by its zone, no halves: one for each token it touched, or one for the
+ * shot itself when it touched nobody.
+ * @param {object} shot ShotEntry
+ * @returns {string[]} none for a shot that hit somebody and flew past nobody
+ */
+function _renderMisses(shot) {
   const zone = hitLook({ zone: shot.luck?.zone }).zone;
-  const word = _F(`${I18N}.MissShot`, { n: String(shot.n) }, `#${shot.n}`);
-  const title = [zone ? _L(`${I18N}.Hit.Zone.${zone}`, zone) : '', _L(`${I18N}.Missed`, 'Missed')].filter(Boolean).join(' · ');
-  return _renderRow({ attrs: zone ? `data-zone="${zone}"` : '', title, open: _openAttrs(shot), part: word, ap, miss: true });
+  const zoneName = zone ? _L(`${I18N}.Hit.Zone.${zone}`, zone) : '';
+  const hasHits = (shot.impacts ?? []).some(isHitImpact);
+  const targets = missedTargets(shot);
+  const common = { attrs: zone ? `data-zone="${zone}"` : '', open: _openAttrs(shot), miss: true };
+  const ap = hasHits ? 0 : Math.max(0, Number(shot.apCost) || 0);
+  if (!targets.length) {
+    if (hasHits) return [];
+    const title = [zoneName, _L(`${I18N}.Missed`, 'Missed')].filter(Boolean).join(' · ');
+    return [_renderRow({ ...common, title, part: _F(`${I18N}.MissShot`, { n: String(shot.n) }, `#${shot.n}`), ap })];
+  }
+  return targets.map(({ name, cover, check }, index) => _renderRow({
+    ...common,
+    title: [zoneName, check && _checkTitle(check)].filter(Boolean).join(' · '),
+    part: _F(`${I18N}.MissTarget`, { name }, name),
+    note: [check?.why, cover !== undefined && _F(`${I18N}.Check.Stuck`, { cover: _coverName(cover) })].filter(Boolean).join(' · '),
+    check,
+    ap: index ? 0 : ap,
+  }));
 }
 
 /**
@@ -198,9 +252,7 @@ function _renderTargets(log, idBase) {
       </li>`;
   });
 
-  const misses = (log.shots ?? [])
-    .filter((shot) => !(shot.impacts ?? []).some(isHitImpact))
-    .map((shot) => _renderMiss({ shot, ap: Math.max(0, Number(shot.apCost) || 0) }));
+  const misses = (log.shots ?? []).flatMap(_renderMisses);
   if (misses.length) {
     targets.push(`<li class="spaceholder-action-journal__attack-target spaceholder-action-journal__attack-target--missed">
         ${_renderRowList(misses, `${idBase}-more-missed`)}

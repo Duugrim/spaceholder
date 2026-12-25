@@ -1,0 +1,75 @@
+<section class="sh-skills-inspect" data-skills-scroll>
+  <header class="sh-skills-inspect__head">
+    {{#if (and record editable)}}
+    <input type="text" class="sh-skills-inspect__name" data-skill-name="{{id}}" value="{{name}}" placeholder="{{localize 'SPACEHOLDER.Skills.Name'}}" aria-label="{{localize 'SPACEHOLDER.Skills.Name'}}" autocomplete="off" />
+    <button type="button" class="sh-skills-remove" data-skill-do="remove" data-id="{{id}}" data-tooltip="{{localize 'SPACEHOLDER.Skills.Remove'}}" aria-label="{{localize 'SPACEHOLDER.Skills.Remove'}}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+    {{else}}
+    <h3 class="sh-skills-inspect__name">{{label}}</h3>
+    {{/if}}
+    {{#if chain.length}}<span class="sh-skills-inspect__total" data-tooltip="{{localize 'SPACEHOLDER.Skills.TotalHint'}}">{{total}}</span>{{/if}}
+  </header>
+
+  <div class="sh-skills-inspect__level">
+    {{> "systems/spaceholder/templates/actor/parts/actor-skills-level.hbs"}}
+    <span class="sh-skill-pips">
+      {{#each control.pips}}
+      <button type="button" class="{{#if on}}is-on{{/if}} {{#if blocked}}is-blocked{{/if}}" data-skill-do="level" data-id="{{../id}}" data-value="{{value}}"
+        {{#if blocked}}aria-disabled="true" data-tooltip="{{../control.raiseHint}}"{{/if}} {{#unless ../editable}}aria-disabled="true"{{/unless}} aria-label="{{value}}"></button>
+      {{/each}}
+    </span>
+  </div>
+
+  {{#if chain.length}}
+  <h4 class="sh-skills-inspect__title">{{localize 'SPACEHOLDER.Skills.Chain'}}</h4>
+  <div class="sh-skill-chain">
+    {{#each chain}}
+    <button type="button" class="sh-skill-chain__row" data-skill-do="select" data-id="{{id}}">
+      <span class="sh-skill-chain__label">{{label}}</span>
+      <span class="sh-skill-chain__level {{#unless level}}is-zero{{/unless}}">{{level}}</span>
+      <span class="sh-skill-chain__bar"><span style="width: {{share}}%"><span style="width: {{filled}}%"></span></span></span>
+      <span class="sh-skill-chain__gives">+{{gives}}</span>
+    </button>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  {{#with weapons}}
+  <h4 class="sh-skills-inspect__title">{{localize 'SPACEHOLDER.Skills.Weapons'}}</h4>
+  <div class="sh-skill-weapons {{#if ranged}}sh-skill-weapons--ranged{{/if}}">
+    <div class="sh-skill-weapons__head">
+      <span></span>
+      <span>{{localize 'SPACEHOLDER.Skills.Level'}}</span>
+      <span data-tooltip="{{localize 'SPACEHOLDER.Skills.TotalHint'}}">{{localize 'SPACEHOLDER.Skills.Total'}}</span>
+      <span data-tooltip="{{localize 'SPACEHOLDER.Skills.CostHint'}}">{{localize 'SPACEHOLDER.Skills.Cost'}}</span>
+      <span data-tooltip="{{localize 'SPACEHOLDER.Skills.SwayHint'}}">{{localize 'SPACEHOLDER.Skills.Sway'}}</span>
+      {{#if ranged}}<span data-tooltip="{{localize 'SPACEHOLDER.Skills.HeldHint'}}">{{localize 'SPACEHOLDER.Skills.Held'}}</span>{{/if}}
+    </div>
+    {{#each rows}}
+    <div class="sh-skill-weapons__row {{#if inHands}}is-held{{/if}}">
+      <span class="sh-skill-weapons__name">
+        {{#if inHands}}<i class="fas fa-hand" data-tooltip="{{localize 'SPACEHOLDER.Skills.InHandsShort'}}" aria-hidden="true"></i>{{/if}}
+        {{#if (and id ../../editable)}}
+        <input type="text" data-skill-name="{{id}}" value="{{name}}" placeholder="{{localize 'SPACEHOLDER.Skills.Name'}}" aria-label="{{localize 'SPACEHOLDER.Skills.Name'}}" autocomplete="off" />
+        <button type="button" class="sh-skills-remove" data-skill-do="remove" data-id="{{id}}" data-tooltip="{{localize 'SPACEHOLDER.Skills.Remove'}}" aria-label="{{localize 'SPACEHOLDER.Skills.Remove'}}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+        {{else}}
+        <span>{{label}}</span>
+        {{/if}}
+      </span>
+      {{> "systems/spaceholder/templates/actor/parts/actor-skills-level.hbs" editable=../../editable parent=../../id}}
+      <span>{{total}}</span><span>{{cost}}</span><span>{{sway}}</span>{{#if ../ranged}}<span>{{held}}</span>{{/if}}
+      {{#if shot}}<small>{{shot}}</small>{{/if}}
+    </div>
+    {{/each}}
+    {{#with unknown}}
+    <div class="sh-skill-weapons__row is-unknown">
+      <span class="sh-skill-weapons__name"><span>{{label}}</span></span>
+      <span class="sh-skill-step"><b class="is-zero">0</b></span>
+      <span>{{total}}</span><span>{{cost}}</span><span>{{sway}}</span>{{#if ../ranged}}<span>{{held}}</span>{{/if}}
+    </div>
+    {{/with}}
+    {{#if ../editable}}
+    <button type="button" class="sh-skills-add" data-skill-do="addModel" data-parent="{{../id}}"><i class="fas fa-plus" aria-hidden="true"></i>{{localize 'SPACEHOLDER.Skills.Add'}}</button>
+    {{/if}}
+  </div>
+  {{/with}}
+</section>

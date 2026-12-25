@@ -14,7 +14,6 @@ const ru = JSON.parse(fs.readFileSync(new URL('../../lang/ru.json', import.meta.
 const en = JSON.parse(fs.readFileSync(new URL('../../lang/en.json', import.meta.url), 'utf8'));
 const lookup = (lang, key) => key.split('.').reduce((o, k) => o?.[k], lang) ?? key;
 globalThis.game = { i18n: { localize: (key) => lookup(ru, key) } };
-globalThis.CONFIG = { statusEffects: { cover: { name: 'SPACEHOLDER.Effect.Statuses.cover' } } };
 
 const doc = (documentName, system, extra = {}) => ({
   documentName, system, flags: {}, ...extra,
@@ -28,13 +27,12 @@ const glock = () => doc('Item', {
 assert('a branch gives its tags without the root', tagsOfSkill('combat.ranged.firearms.pistol').join() === 'ranged,firearms,pistol');
 assert('no branch, no tags', tagsOfSkill('').length === 0);
 assert('weapon', tagsOf(glock()).join() === 'weapon,ranged,firearms,pistol,caliber:9mm,caliber:.45', tagsOf(glock()));
-assert('names', listTags(glock()).slice(0, 4).map((t) => t.label).join() === 'оружие,дальнобойное,огнестрельное,пистолет');
+assert('names', listTags(glock()).slice(0, 4).map((t) => t.label).join() === 'Оружие,Дальнобойное,Огнестрельное,Пистолет');
 assert('ammo has its calibre', tagsOf(doc('Item', { itemFunctions: { isAmmo: true }, weapon: { ammo: { caliber: '9mm' } } })).join() === 'ammo,caliber:9mm');
 const vest = doc('Item', { itemFunctions: { isArmor: true }, coveredParts: [{ layers: [{ material: 'kevlar' }] }, { layers: [{ material: 'kevlar' }, { material: 'steel' }] }] });
 assert('armour has each material once', tagsOf(vest).join() === 'armor,material:kevlar,material:steel', tagsOf(vest));
 const soldier = doc('Actor', { anatomy: { id: 'humanoid' } }, { statuses: new Set(['cover']) });
-assert('actor: anatomy and statuses', tagsOf(soldier).join() === 'anatomy:humanoid,status:cover');
-assert('a status is named by its status', listTags(soldier)[1].label === 'в укрытии', listTags(soldier));
+assert('actor: the anatomy, not the statuses', tagsOf(soldier).join() === 'anatomy:humanoid', tagsOf(soldier));
 
 const gun = glock();
 await toggleTag(gun, 'pistol');
@@ -62,5 +60,5 @@ for (const [name, lang] of Object.entries({ ru, en })) {
   assert(`${name}: every tag has a name`, !missing.length, missing);
   assert(`${name}: names differ`, new Set(NAMED_TAGS.map((id) => lang.SPACEHOLDER.Tags.Names[id])).size === NAMED_TAGS.length);
 }
-assert('an unknown tag is its own name', tagLabel('трофей') === 'трофей');
+assert('an unknown tag is its own name', tagLabel('трофей') === 'Трофей');
 if (failed) process.exit(1);

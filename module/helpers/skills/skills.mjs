@@ -11,6 +11,7 @@ export {
 export {
   computeSkillEffectFromPath,
   getCustomChildWeight,
+  getMixedSkillTrees,
   getNodeWeight,
   getPhysicalSkillTrees,
   getSkillChildIds,
@@ -22,7 +23,6 @@ export {
 
 export {
   addSkillExtra,
-  buildSkillsSheetContext,
   getSkillEffect,
   getSkillEffectPath,
   getSkillLevel,
@@ -31,5 +31,6 @@ export {
   removeSkillExtra,
   sanitizeSkillExtra,
   setSkillLevel,
+  skillLevelKey,
   updateSkillExtra,
 } from './skills-data.mjs';

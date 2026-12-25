@@ -60,6 +60,8 @@
     },
     "heightM": 1.75,
     "speedMps": 3,
+    "massKg": 80,
+    "footing": 1,
     "health": {
       "injuries": [],
       "bodyParts": {
@@ -1132,6 +1134,23 @@
       "luc": {
         "value": 100
       }
+    },
+    "skills": {
+      "levels": {
+        "combat": 5,
+        "combat_ranged": 5,
+        "combat_ranged_firearms": 5,
+        "combat_ranged_firearms_rifle": 5
+      },
+      "extras": [
+        {
+          "id": "shcf3b714267f7a6",
+          "parentId": "combat.ranged.firearms.rifle",
+          "category": "physical",
+          "name": "АК",
+          "level": 5
+        }
+      ]
     }
   },
   "prototypeToken": {
@@ -1304,7 +1323,8 @@
               "enabled": true,
               "value": 6
             },
-            "aimSteps": 2
+            "aimSteps": 2,
+            "difficulty": 2
           },
           "lines": [
             {

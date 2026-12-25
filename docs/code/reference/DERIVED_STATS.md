@@ -18,7 +18,7 @@ tags:
 | Сбор входов и запись в `system.derivedStats` | `SpaceHolderActor._prepareDerivedCharacterStats` (`module/documents/actor.mjs`) |
 | Скорость вида и рост | анатомия: `speedMps`, `heightM` → `system.speedMps`, `system.heightM` |
 | Поправки (`gravity`, `awarenessMult`, `willMult`, `turnStarts`) | `system.params` (`DEFAULT_PARAMS`) |
-| Стоимость действий от координации | `getEffectiveActionCost` (`action-service.mjs`) → `applyActionSpeedToCost` |
+| Стоимость действий от координации | `getEffectiveActionCost` (`action-service.mjs`) → `actorActionCost` (`weapon-skill.mjs`) → `applyActionSpeedToCost` |
 | Макс. ОД | `getMaxApFromAbilities` (`transaction-ledger.mjs`) — единственная копия правила |
 | Урон ближнего боя от силы | `effortShare` в записи урона (`weapon/damage-profile.mjs`), подставляется в `aiming-manager.mjs` |
 | Миграция мира на шкалу 100 | `module/helpers/ability-scale-migration.mjs` |
@@ -49,7 +49,7 @@ tags:
 | `dexterityScore` | `(AGI + COR) / 2` |
 | `actionSpeed` / `actionSpeedBonusPct` | `m = 2·COR / (COR + 100)`; цена действия = `round(база / m)`, не меньше 1; отрицательные базы и **движение** не затрагиваются |
 | `reactionScore` | `√(AGI × PER)` |
-| `accuracyScore` | `√(COR × PER)`; радиус блуждания прицела = клетка × `accuracyRefScore (100)` / точность |
+| `accuracyScore` | `√(COR × PER)`; множитель радиуса блуждания прицела `accuracyRefScore (100)` / точность, вместе с навыком и ступенями ([[SKILLS]]) |
 | `awarenessScore` | `PER × awarenessMult` (по умолчанию 0.5) |
 | `learnRateScore`, `skillBudget` | `√(PER × INT)`; бюджет = `round(обучаемость / 2)` |
 | `willScore` | `INT × willMult` |

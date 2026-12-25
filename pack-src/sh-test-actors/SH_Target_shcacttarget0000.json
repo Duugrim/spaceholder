@@ -89,6 +89,10 @@
       "luc": {
         "value": 100
       }
+    },
+    "skills": {
+      "levels": {},
+      "extras": []
     }
   },
   "prototypeToken": {

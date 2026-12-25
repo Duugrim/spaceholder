@@ -82,7 +82,8 @@
           "enabled": true,
           "value": 6
         },
-        "aimSteps": 2
+        "aimSteps": 2,
+        "difficulty": 2
       },
       "lines": [
         {

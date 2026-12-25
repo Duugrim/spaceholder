@@ -35,6 +35,7 @@ function buildShooter() {
   return buildCharacter({
     id: SHOOTER_ID,
     name: 'Стрелок',
+    skill: 5,
     createdTime: CREATED_TIME,
     biography: '<p>Стартовый стрелок каталога: АК в руках, Глок, лазерный пистолет, нож, лёгкая защита.</p>',
     loadout: [

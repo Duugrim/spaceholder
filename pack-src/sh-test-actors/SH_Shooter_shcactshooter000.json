@@ -60,6 +60,8 @@
     },
     "heightM": 1.75,
     "speedMps": 3,
+    "massKg": 80,
+    "footing": 1,
     "health": {
       "injuries": [],
       "bodyParts": {
@@ -1132,6 +1134,29 @@
       "luc": {
         "value": 100
       }
+    },
+    "skills": {
+      "levels": {
+        "combat": 5,
+        "combat_ranged": 5,
+        "combat_ranged_firearms": 5,
+        "combat_ranged_firearms_rifle": 5,
+        "combat_ranged_firearms_pistol": 5,
+        "combat_ranged_laser": 5,
+        "combat_ranged_laser_pistol": 5,
+        "combat_melee": 5,
+        "combat_melee_blade": 5,
+        "combat_melee_blade_knife": 5
+      },
+      "extras": [
+        {
+          "id": "shcb86c1e0dc3611",
+          "parentId": "combat.ranged.firearms.rifle",
+          "category": "physical",
+          "name": "АК",
+          "level": 5
+        }
+      ]
     }
   },
   "prototypeToken": {
@@ -1304,7 +1329,8 @@
               "enabled": true,
               "value": 6
             },
-            "aimSteps": 2
+            "aimSteps": 2,
+            "difficulty": 2
           },
           "lines": [
             {
@@ -1782,7 +1808,8 @@
               "enabled": true,
               "value": 3
             },
-            "aimSteps": 1
+            "aimSteps": 1,
+            "difficulty": 0
           },
           "lines": [
             {
@@ -2596,7 +2623,8 @@
               "enabled": true,
               "value": 5
             },
-            "aimSteps": 1
+            "aimSteps": 1,
+            "difficulty": 0
           },
           "lines": [
             {
@@ -3052,7 +3080,8 @@
               "enabled": true,
               "value": 2
             },
-            "aimSteps": 0
+            "aimSteps": 0,
+            "difficulty": 0
           },
           "lines": [
             {

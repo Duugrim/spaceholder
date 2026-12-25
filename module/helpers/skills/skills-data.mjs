@@ -9,7 +9,6 @@ import {
   computeSkillEffectFromPath,
   getCustomChildWeight,
   getNodeWeight,
-  getPhysicalSkillTrees,
   getSkillChildIds,
   getSkillDescendantIds,
   getSkillNode,
@@ -49,20 +48,35 @@ export function sanitizeSkillExtra(raw) {
 }
 
 /**
+ * Key of a node in the stored `system.skills.levels`. Foundry takes a dot in a key for a path, so there are none.
+ * @param {string} nodeId
+ * @returns {string}
+ */
+export const skillLevelKey = (nodeId) => String(nodeId).replaceAll('.', '_');
+
+/**
+ * @param {unknown} raw `system.skills.levels`, stored or prepared
+ * @returns {Record<string, number>} levels above 0 by node id
+ */
+function _levelsById(raw) {
+  const levels = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return levels;
+  for (const [key, val] of Object.entries(raw)) {
+    const id = key.trim().replaceAll('_', '.');
+    const level = clampSkillLevel(val);
+    if (id && level > SKILL_UNTRAINED_LEVEL) levels[id] = level;
+  }
+  return levels;
+}
+
+/**
  * Runtime-normalize `system.skills` (does not persist).
  * @param {object} systemData
  */
 export function normalizeSkillsData(systemData) {
   if (!systemData || typeof systemData !== 'object') return;
   const raw = (systemData.skills && typeof systemData.skills === 'object') ? systemData.skills : {};
-  const srcLevels = (raw.levels && typeof raw.levels === 'object' && !Array.isArray(raw.levels)) ? raw.levels : {};
-  const levels = {};
-  for (const [key, val] of Object.entries(srcLevels)) {
-    const id = String(key ?? '').trim();
-    if (!id) continue;
-    const level = clampSkillLevel(val);
-    if (level > SKILL_UNTRAINED_LEVEL) levels[id] = level;
-  }
+  const levels = _levelsById(raw.levels);
   const extras = Array.isArray(raw.extras)
     ? raw.extras.map(sanitizeSkillExtra).filter(Boolean)
     : [];
@@ -75,14 +89,7 @@ export function normalizeSkillsData(systemData) {
  */
 export function readActorSkills(actor) {
   const raw = actor?.system?.skills;
-  const levels = {};
-  const src = (raw?.levels && typeof raw.levels === 'object' && !Array.isArray(raw.levels)) ? raw.levels : {};
-  for (const [key, val] of Object.entries(src)) {
-    const id = String(key ?? '').trim();
-    if (!id) continue;
-    const level = clampSkillLevel(val);
-    if (level > SKILL_UNTRAINED_LEVEL) levels[id] = level;
-  }
+  const levels = _levelsById(raw?.levels);
   const extras = Array.isArray(raw?.extras)
     ? raw.extras.map(sanitizeSkillExtra).filter(Boolean)
     : [];
@@ -225,19 +232,15 @@ function _clampTree(levels, extras, changedId, newLevel) {
       else levels[id] = cap;
     }
   }
-  const under = _extraSubtreeIds(extras, changedId);
-  under.delete(String(changedId ?? '').trim());
-  let grew = true;
-  while (grew) {
-    grew = false;
+  // Records hang on any node of the tree and on each other.
+  let changed = true;
+  while (changed) {
+    changed = false;
     for (const extra of extras) {
-      if (!under.has(extra.id)) continue;
-      const parentLv = extra.parentId
-        ? _resolveLevel(levels, extras, extra.parentId)
-        : SKILL_LEVEL_MAX;
+      const parentLv = extra.parentId ? _resolveLevel(levels, extras, extra.parentId) : SKILL_LEVEL_MAX;
       if (extra.level > parentLv) {
         extra.level = parentLv;
-        grew = true;
+        changed = true;
       }
     }
   }
@@ -245,8 +248,11 @@ function _clampTree(levels, extras, changedId, newLevel) {
 
 async function _persistSkills(actor, levels, extras) {
   if (!actor?.update) return { levels, extras };
+  // A level that is gone is written as 0: without the key a token that is not linked takes it from its actor again.
+  const stored = Object.fromEntries(Object.keys(actor._source?.system?.skills?.levels ?? {}).map((key) => [key, SKILL_UNTRAINED_LEVEL]));
+  for (const [id, level] of Object.entries(levels)) stored[skillLevelKey(id)] = level;
   await actor.update({
-    'system.skills.levels': _forcedReplacement(levels),
+    'system.skills.levels': _forcedReplacement(stored),
     'system.skills.extras': extras,
   });
   return { levels, extras };
@@ -278,7 +284,7 @@ export async function setSkillLevel(actor, nodeId, rawLevel) {
 
 /**
  * @param {object} actor
- * @param {{ parentId?: string|null, category?: string, name?: string, level?: unknown }} spec
+ * @param {{ id?: string, parentId?: string|null, category?: string, name?: string, level?: unknown }} spec
  */
 export async function addSkillExtra(actor, spec = {}) {
   const { levels, extras } = readActorSkills(actor);
@@ -292,7 +298,7 @@ export async function addSkillExtra(actor, spec = {}) {
   if (!CATEGORY_SET.has(category)) category = 'mixed';
   const parentLv = parentId ? _resolveLevel(levels, extras, parentId) : SKILL_LEVEL_MAX;
   const extra = sanitizeSkillExtra({
-    id: _randomId(),
+    id: spec.id,
     parentId,
     category,
     name: spec.name,
@@ -336,100 +342,4 @@ export async function removeSkillExtra(actor, extraId) {
   const drop = _extraSubtreeIds(extras, id);
   const nextExtras = extras.filter((e) => !drop.has(e.id));
   return _persistSkills(actor, levels, nextExtras);
-}
-
-function _localize(key, fallback) {
-  const loc = globalThis.game?.i18n?.localize?.(key);
-  if (loc && loc !== key) return loc;
-  return fallback ?? key;
-}
-
-function _roundEffect(n) {
-  const v = Number(n);
-  if (!Number.isFinite(v)) return '0.0';
-  return v.toFixed(1);
-}
-
-/**
- * Sheet-ready physical trees + category extras.
- * @param {object} actor
- * @param {{ editable?: boolean, fold?: Record<string, boolean> }} [opts]
- */
-export function buildSkillsSheetContext(actor, opts = {}) {
-  const editable = opts.editable !== false;
-  const fold = (opts.fold && typeof opts.fold === 'object') ? opts.fold : {};
-  const { levels, extras } = readActorSkills(actor);
-  const extrasByParent = new Map();
-  const rootExtras = { physical: [], mixed: [], knowledge: [] };
-  for (const extra of extras) {
-    if (extra.parentId) {
-      const list = extrasByParent.get(extra.parentId) ?? [];
-      list.push(extra);
-      extrasByParent.set(extra.parentId, list);
-    } else if (rootExtras[extra.category]) {
-      rootExtras[extra.category].push(extra);
-    }
-  }
-
-  const isCollapsed = (id, depth, hasChildren) => {
-    if (!hasChildren) return false;
-    if (Object.prototype.hasOwnProperty.call(fold, id)) return !!fold[id];
-    return depth >= 2;
-  };
-
-  const decorateExtraNode = (extra, depth) => {
-    const nested = (extrasByParent.get(extra.id) ?? []).map((e) => decorateExtraNode(e, depth + 1));
-    const hasChildren = nested.length > 0;
-    const emptyName = !String(extra.name ?? '').trim();
-    return {
-      id: extra.id,
-      isExtra: true,
-      category: extra.category,
-      parentId: extra.parentId,
-      label: emptyName ? _localize('SPACEHOLDER.Skills.ExtraName', extra.id) : extra.name,
-      nameEmpty: emptyName,
-      depth,
-      level: extra.level,
-      maxLevel: extra.parentId ? _resolveLevel(levels, extras, extra.parentId) : SKILL_LEVEL_MAX,
-      effect: _roundEffect(getSkillEffect(actor, extra.id)),
-      hasChildren,
-      collapsed: isCollapsed(extra.id, depth, hasChildren),
-      children: nested,
-    };
-  };
-
-  const decorateNode = (node, depth) => {
-    const id = node.id;
-    const extraKids = (extrasByParent.get(id) ?? []).map((e) => decorateExtraNode(e, depth + 1));
-    const presetKids = (Array.isArray(node.children) ? node.children : [])
-      .map((c) => decorateNode(c, depth + 1));
-    const children = [...presetKids, ...extraKids];
-    const hasChildren = children.length > 0;
-    const parentId = getSkillParentId(id);
-    return {
-      id,
-      isExtra: false,
-      category: 'physical',
-      parentId,
-      labelKey: node.labelKey,
-      label: _localize(node.labelKey, id),
-      nameEmpty: false,
-      depth,
-      level: _presetLevel(levels, id),
-      maxLevel: parentId ? _resolveLevel(levels, extras, parentId) : SKILL_LEVEL_MAX,
-      effect: _roundEffect(getSkillEffect(actor, id)),
-      hasChildren,
-      collapsed: isCollapsed(id, depth, hasChildren),
-      children,
-    };
-  };
-
-  return {
-    editable,
-    physicalTrees: getPhysicalSkillTrees().map((root) => decorateNode(root, 0)),
-    physicalExtras: rootExtras.physical.map((e) => decorateExtraNode(e, 0)),
-    mixedExtras: rootExtras.mixed.map((e) => decorateExtraNode(e, 0)),
-    knowledgeExtras: rootExtras.knowledge.map((e) => decorateExtraNode(e, 0)),
-    customWeight: SKILL_CUSTOM_WEIGHT,
-  };
 }

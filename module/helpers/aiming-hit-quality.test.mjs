@@ -186,7 +186,7 @@ const lineHit = (target, details) => ({
   const item = target.calls[0].applications?.[0]?.items?.[0];
   assert('hard hit: a ray through the centre counts as half way to the edge, no crit window',
     dialogAsked === 0 && impact.crit === false && impact.centrality === 1 && near(impact.countsAs, 0.5)
-    && impact.hard.startsWith('1 = 1 (') && item && near(item.energy, 40 * impact.energyScale) && impact.energyScale < 0.75, { impact, item });
+    && impact.hard === true && impact.check.confidence === 1 && impact.check.resistance === 1 && impact.check.why && item && near(item.energy, 40 * impact.energyScale) && impact.energyScale < 0.75, { impact, item });
 }
 {
   const target = makeTarget();

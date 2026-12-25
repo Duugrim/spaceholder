@@ -1,0 +1,11 @@
+{{!-- «− 4 +» of one skill. A weapon without a record (no id) makes it with its first level. --}}
+<span class="sh-skill-step">
+  {{#if editable}}
+  <button type="button" data-skill-do="level" data-id="{{control.id}}" data-value="{{control.lower}}" {{#unless control.canLower}}aria-disabled="true"{{/unless}} aria-label="{{localize 'SPACEHOLDER.Skills.Lower'}}"><i class="fas fa-minus" aria-hidden="true"></i></button>
+  {{/if}}
+  <b class="{{#unless control.level}}is-zero{{/unless}}">{{control.level}}</b>
+  {{#if editable}}
+  <button type="button" {{#if control.id}}data-skill-do="level" data-id="{{control.id}}"{{else}}data-skill-do="learn" data-parent="{{parent}}" data-name="{{name}}"{{/if}} data-value="{{control.raise}}"
+    {{#unless control.canRaise}}aria-disabled="true"{{/unless}} {{#if control.raiseHint}}data-tooltip="{{control.raiseHint}}"{{/if}} aria-label="{{localize 'SPACEHOLDER.Skills.Raise'}}"><i class="fas fa-plus" aria-hidden="true"></i></button>
+  {{/if}}
+</span>

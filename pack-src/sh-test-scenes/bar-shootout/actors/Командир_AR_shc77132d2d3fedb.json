@@ -60,6 +60,8 @@
     },
     "heightM": 1.75,
     "speedMps": 3,
+    "massKg": 80,
+    "footing": 1,
     "health": {
       "injuries": [],
       "bodyParts": {
@@ -1132,6 +1134,24 @@
       "luc": {
         "value": 100
       }
+    },
+    "skills": {
+      "levels": {
+        "combat": 7,
+        "combat_ranged": 7,
+        "combat_ranged_firearms": 7,
+        "combat_ranged_firearms_rifle": 7,
+        "combat_ranged_firearms_pistol": 7
+      },
+      "extras": [
+        {
+          "id": "shce37ee10843362",
+          "parentId": "combat.ranged.firearms.rifle",
+          "category": "physical",
+          "name": "AR",
+          "level": 7
+        }
+      ]
     }
   },
   "prototypeToken": {
@@ -1304,7 +1324,8 @@
               "enabled": true,
               "value": 6
             },
-            "aimSteps": 2
+            "aimSteps": 2,
+            "difficulty": 2
           },
           "lines": [
             {
@@ -1958,7 +1979,8 @@
               "enabled": true,
               "value": 3
             },
-            "aimSteps": 1
+            "aimSteps": 1,
+            "difficulty": 0
           },
           "lines": [
             {

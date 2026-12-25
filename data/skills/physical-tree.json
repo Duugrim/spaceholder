@@ -21,7 +21,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_melee_blade_knife",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.melee.blade.sword",
@@ -29,7 +29,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_melee_blade_sword",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.melee.blade.spear",
@@ -37,7 +37,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_melee_blade_spear",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 }
               ]
             },
@@ -52,7 +52,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_melee_blunt_mace",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 }
               ]
             },
@@ -67,7 +67,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_melee_thrown_dart",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 }
               ]
             }
@@ -89,7 +89,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_firearms_pistol",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.firearms.smg",
@@ -97,7 +97,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_firearms_smg",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.firearms.shotgun",
@@ -105,7 +105,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_firearms_shotgun",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.firearms.rifle",
@@ -113,7 +113,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_firearms_rifle",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.firearms.sniper",
@@ -121,7 +121,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_firearms_sniper",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.firearms.mg",
@@ -129,7 +129,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_firearms_mg",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 }
               ]
             },
@@ -144,7 +144,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_laser_pistol",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.laser.smg",
@@ -152,7 +152,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_laser_smg",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.laser.shotgun",
@@ -160,7 +160,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_laser_shotgun",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.laser.rifle",
@@ -168,7 +168,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_laser_rifle",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.laser.sniper",
@@ -176,7 +176,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_laser_sniper",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.laser.heavy",
@@ -184,7 +184,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_laser_heavy",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 }
               ]
             },
@@ -199,7 +199,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_plasma_pistol",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.plasma.rifle",
@@ -207,7 +207,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_plasma_rifle",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.plasma.sniper",
@@ -215,7 +215,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_plasma_sniper",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 },
                 {
                   "id": "combat.ranged.plasma.heavy",
@@ -223,7 +223,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_plasma_heavy",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 }
               ]
             },
@@ -238,7 +238,7 @@
                   "labelKey": "SPACEHOLDER.Skills.Nodes.combat_ranged_heavy_rocket",
                   "children": [],
                   "allowCustom": true,
-                  "customWeight": 5
+                  "customWeight": 1
                 }
               ]
             }
@@ -252,15 +252,21 @@
       "labelKey": "SPACEHOLDER.Skills.Nodes.physdev",
       "children": [
         {
-          "id": "physdev.light",
+          "id": "physdev.athletics",
           "weight": 1.5,
-          "labelKey": "SPACEHOLDER.Skills.Nodes.physdev_light",
+          "labelKey": "SPACEHOLDER.Skills.Nodes.physdev_athletics",
           "children": []
         },
         {
-          "id": "physdev.heavy",
+          "id": "physdev.acrobatics",
           "weight": 1.5,
-          "labelKey": "SPACEHOLDER.Skills.Nodes.physdev_heavy",
+          "labelKey": "SPACEHOLDER.Skills.Nodes.physdev_acrobatics",
+          "children": []
+        },
+        {
+          "id": "physdev.endurance",
+          "weight": 1.5,
+          "labelKey": "SPACEHOLDER.Skills.Nodes.physdev_endurance",
           "children": []
         }
       ]

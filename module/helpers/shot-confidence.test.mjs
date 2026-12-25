@@ -89,6 +89,13 @@ assert('range: a cover near by may hide or not',
   // Moving 2, in cover 2.
   assert('cover: what a shot may hit', ['red', 'orange', 'yellow', 'green'].map((z) => mode(z)).join() === 'miss,any hard,any,open',
     ['red', 'orange', 'yellow', 'green'].map((z) => mode(z)));
+  const byCover = createTokenJudge({
+    confidence: zoneConfidence('yellow'),
+    resistanceFor: (token, { cover } = {}) => computeHitResistance({ states: ['moving'], cover }),
+    coverFor: () => line,
+  })({ object: {} }).details;
+  assert('cover: the resistance that made the bullet go for any part is told', byCover.resistance === 2 && byCover.withCover.value === 4
+    && byCover.withCover.states.join() === 'moving,cover', byCover);
   assert('cover: through it on purpose', mode('yellow', { through: true }) === 'hidden' && mode('red', { through: true }) === 'miss');
   assert('cover: nothing in the open, nothing to choose', mode('purple', { line: { ...line, share: 1, open: [] } }) === 'hidden');
 }

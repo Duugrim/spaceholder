@@ -3,7 +3,8 @@
  * its tags, whatever its functions (`system.itemFunctions`) let it do.
  *
  * Tags come by themselves: from the functions of an item, the skill branch of its weapon, calibres and materials of
- * its armour; from the anatomy and the statuses of an actor. On top of them the flag {@link TAGS_FLAG} keeps what
+ * its armour; from the anatomy of an actor. They say what a thing is, not what is happening to it: a status is not a
+ * tag, rules ask `actor.statuses`. On top of them the flag {@link TAGS_FLAG} keeps what
  * people changed: `own` — tags added by hand, `off` — tags switched off.
  *
  * Names are looked up through `game` when there is one, so the rules run in Node (`node module/helpers/tags.test.mjs`).
@@ -23,7 +24,7 @@ export const TAGS_FLAG = 'tags';
 const FUNCTION_TAGS = Object.freeze({ isWeapon: 'weapon', isArmor: 'armor', isAmmo: 'ammo', isContainer: 'container' });
 
 /** Tags that carry a value after the prefix. */
-const PREFIX = Object.freeze({ CALIBER: 'caliber:', MATERIAL: 'material:', ANATOMY: 'anatomy:', STATUS: 'status:' });
+const PREFIX = Object.freeze({ CALIBER: 'caliber:', MATERIAL: 'material:', ANATOMY: 'anatomy:' });
 
 /** The root of the weapon branches: it says nothing about a weapon and gives no tag. */
 const SKILL_ROOT = 'combat';
@@ -40,8 +41,7 @@ export const NAMED_TAGS = Object.freeze([
 
 const localize = (key) => globalThis.game?.i18n?.localize?.(key) ?? key;
 const plain = (text) => String(text ?? '').trim().toLocaleLowerCase().replace(/ё/g, 'е');
-/** «Кевлар» → «кевлар»; abbreviations stay. */
-const lowerFirst = (text) => (/^\p{Lu}(?!\p{Lu})/u.test(text) ? text[0].toLocaleLowerCase() + text.slice(1) : text);
+const upperFirst = (text) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 const unique = (list) => [...new Set(list.filter(Boolean))];
 
 /**
@@ -79,7 +79,7 @@ function automaticItemTags(item) {
 function automaticActorTags(actor) {
   const anatomy = actor?.system?.anatomy;
   const anatomyId = String(anatomy?.id || anatomy?.type || '').trim();
-  return unique([anatomyId && PREFIX.ANATOMY + anatomyId, ...[...(actor?.statuses ?? [])].map((id) => PREFIX.STATUS + id)]);
+  return anatomyId ? [PREFIX.ANATOMY + anatomyId] : [];
 }
 
 /**
@@ -94,21 +94,17 @@ function changesOf(doc) {
 }
 
 /**
- * The name of a tag for people.
+ * The name of a tag for people, with a capital letter; a calibre as it is written.
  * @param {string} id
  * @returns {string}
  */
 export function tagLabel(id) {
   const value = id.slice(id.indexOf(':') + 1);
+  const system = globalThis.game?.spaceholder;
   if (id.startsWith(PREFIX.CALIBER)) return value;
-  if (id.startsWith(PREFIX.MATERIAL)) {
-    return lowerFirst(globalThis.game?.spaceholder?.materialsManager?.getMaterial?.(value)?.name || value);
-  }
-  if (id.startsWith(PREFIX.ANATOMY)) {
-    return lowerFirst(globalThis.game?.spaceholder?.anatomyManager?.getAnatomyDisplayName?.(value) || value);
-  }
-  if (id.startsWith(PREFIX.STATUS)) return lowerFirst(localize(globalThis.CONFIG?.statusEffects?.[value]?.name ?? value));
-  return NAMED_TAGS.includes(id) ? localize(LANG + id) : id;
+  if (id.startsWith(PREFIX.MATERIAL)) return upperFirst(system?.materialsManager?.getMaterial?.(value)?.name || value);
+  if (id.startsWith(PREFIX.ANATOMY)) return upperFirst(system?.anatomyManager?.getAnatomyDisplayName?.(value) || value);
+  return upperFirst(NAMED_TAGS.includes(id) ? localize(LANG + id) : id);
 }
 
 /**

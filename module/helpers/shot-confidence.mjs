@@ -197,10 +197,12 @@ export function createTokenJudge({ confidence, resistanceFor, coverFor = null, t
     let resistance = resistanceFor(collision?.object, { cover: line ? coverResistance(line.share) : null });
     let verdict = judgeShot(shotConfidence, resistance.value);
     let mode = COVER_MODE.OPEN;
+    let withCover = null;
     if (line) {
       if (throughCover) mode = COVER_MODE.HIDDEN;
       else if (verdict === SHOT_VERDICT.MISS) mode = COVER_MODE.ANY;
       else if (!line.open.length) mode = COVER_MODE.HIDDEN;
+      if (mode === COVER_MODE.ANY) withCover = resistance;
       if (mode !== COVER_MODE.OPEN) {
         resistance = resistanceFor(collision?.object, { cover: 0 });
         verdict = judgeShot(shotConfidence, resistance.value);
@@ -216,6 +218,8 @@ export function createTokenJudge({ confidence, resistanceFor, coverFor = null, t
         resistanceStates: resistance.states,
         resistanceValues: resistance.stateValues,
         resistanceMod: resistance.modifier,
+        // The resistance that decided for the hidden parts: it was the cover that robbed the shot of its confidence.
+        ...(withCover && { withCover }),
       },
     };
   };

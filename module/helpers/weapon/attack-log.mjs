@@ -10,7 +10,7 @@
  * Shape:
  * - `AttackLog`: `{ v, id, startedAt, endedAt, actorUuid, actorName, tokenUuid, tokenName, weaponUuid,
  *   weaponName, lineName, modeName, fireMode, shots: ShotEntry[] }`
- * - `ShotEntry`: one trigger pull — `{ n, at, apCost, baseApCost, rays, luck, spread, passes: string[],
+ * - `ShotEntry`: one trigger pull — `{ n, at, apCost, baseApCost, rays, luck, spread, passes: string[], misses: Miss[],
  *   impacts: Impact[], ids: string[], records: ShotRecord[], tracks: PenetrationTrack[] }` — a
  *   multishot volley is several rays of one shot, `ids` their ids (`shot_…`; the penetration view opens by one
  *   of them); `records` are the rays' trails (`shot-trail.mjs`), kept for redrawing;
@@ -25,13 +25,19 @@
  *   the part's HP gone / disabled / destroyed; absent while the damage waits for the GM);
  *   `aim` is what the hit went for (`AIM_TARGETS` of `hit-location.mjs`), `drift` how far it could drift from it, m;
  *   `picked` — the shooter picked the part (a crit) and neither applies;
- *   `hard` — the hit has the penalty of a shot whose confidence only just equals the resistance (the text says
- *   why, `shot-confidence.mjs`), `countsAs` the centrality it counts as (`centrality` stays the ray's own);
+ *   `check` — the confidence of the shot against the resistance of the target: `{ confidence, resistance, why,
+ *   byCover? }` (`shot-confidence.mjs`; `AimingManager#_checkOf`), absent when the shot was not judged; `cover` the
+ *   name of the cover the projectile went through on its way (may be empty);
+ *   `hard` — the hit has the penalty of a shot whose confidence only just equals the resistance, `countsAs` the
+ *   centrality it counts as (`centrality` stays the ray's own);
  *   a line hit carries the hit quality (`hit-quality.mjs`: how centrally the hitbox was met
  *   and the share of the projectile's energy that reached the target); `pass` is a projectile that flew
  *   past the token; `exit` is the damage of the bullet that left the target's body and flew on, `through`
  *   the name of the target it left before it reached this one (the impacts of a ray are in flight order).
- *   A ray's extra trail (the bullet that flew on) is one more record in `records`
+ * - `Miss`: a token the shot touched and did not hit: `{ tokenUuid, name, check, cover?, part? }` — flown past, or,
+ *   with `cover`, saved by the cover the projectile got stuck in on its way to `part`
+ *
+ * A ray's extra trail (the bullet that flew on) is one more record in `records`.
  */
 
 import { MAX_TRACKS_PER_LOG } from '../damage/penetration-track.mjs';
@@ -112,6 +118,7 @@ export function addShot(log, entry = {}) {
     luck: entry.luck ?? null,
     spread: entry.spread ?? null,
     passes: Array.isArray(entry.passes) ? entry.passes : [],
+    misses: Array.isArray(entry.misses) ? entry.misses : [],
     impacts: Array.isArray(entry.impacts) ? entry.impacts : [],
     ids: (Array.isArray(entry.ids) ? entry.ids : []).filter((id) => typeof id === 'string' && id),
     records: records.slice(0, Math.max(0, MAX_RECORDED_TRAILS - kept)),
@@ -133,6 +140,32 @@ export function finishAttackLog(log, endedAt = Date.now()) {
  */
 export function isHitImpact(impact) {
   return HIT_OUTCOMES.has(String(impact?.outcome ?? ''));
+}
+
+/**
+ * The sign between the confidence and the resistance: what came of the shot.
+ * @param {{ confidence: number, resistance: number }} check
+ * @returns {'>'|'='|'<'}
+ */
+export function checkSign({ confidence, resistance }) {
+  if (confidence > resistance) return '>';
+  return confidence === resistance ? '=' : '<';
+}
+
+/**
+ * Tokens a shot touched and did not hit, each once: the pellets of a volley fly past the same one.
+ * @param {object} shot ShotEntry
+ * @returns {object[]} `Miss`es; not those the shot has hit all the same
+ */
+export function missedTargets(shot) {
+  const keyOf = ({ tokenUuid, name }) => toText(tokenUuid) || toText(name);
+  const seen = new Set((shot?.impacts ?? []).filter(isHitImpact).map(keyOf));
+  return (shot?.misses ?? []).filter((miss) => {
+    const key = keyOf(miss);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /**

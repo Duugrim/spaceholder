@@ -22,6 +22,7 @@
  * @property {string} [sourceItemName] - Owning item name when source === "item" (preview/UI)
  * @property {string} label - Localized label
  * @property {Item} [item] - the item the action is made with: the action has its tags
+ * @property {Item|null} [skillItem] - the weapon whose skill prices an action that is not made with an item
  * @property {string[]} [tags] - own tags of the action (`action-tags.mjs`); by default it stops a run
  * @property {string} [icon] - FontAwesome class, e.g. "fa-solid fa-person-walking"
  * @property {number} [apCost] - Action Points cost, evaluated at runtime if needed
@@ -87,7 +88,7 @@ import { ensureCharacterApSynced, getStoredActionPoints, spendAp } from './trans
 import { activeCombat, beginCombatAction, combatantForActor, logCombatAction } from './combat-action-log.mjs';
 import { STATUS_IDS, activeBlockers } from '../status-effects.mjs';
 import { hangStatus } from '../status-lifecycle.mjs';
-import { ABILITY_NORM, applyActionSpeedToCost } from '../derived-stats.mjs';
+import { actorActionCost } from '../weapon/weapon-skill.mjs';
 import { getWeaponLineMode, listWeaponAttacks, resolveActiveWeaponAttack, AMMO_BLOCK_TYPES } from '../weapon/weapon-model.mjs';
 import {
   getWeaponData,
@@ -528,6 +529,7 @@ function _buildAimAction(ctx) {
     label: plan.label,
     icon: 'fa-solid fa-crosshairs',
     apCost: Math.max(0, Math.floor(_num(CONFIG.SPACEHOLDER?.actorActionAp?.aim, 0))),
+    skillItem: ctx.actor.items.find((item) => item.uuid === plan.weapon?.weaponUuid) ?? null,
     grantsStatus: STATUS_IDS.AIMING,
     visible: () => !!plan.weapon,
     enabled: () => !plan.reason,
@@ -535,10 +537,6 @@ function _buildAimAction(ctx) {
     prepare: (runCtx) => prepareAim(runCtx.actor),
     run: (runCtx) => takeAim(runCtx.actor, runCtx.prepared),
   };
-}
-
-function _coordinationValue(actor) {
-  return _num(actor?.system?.abilities?.cor?.value, ABILITY_NORM);
 }
 
 /**
@@ -568,17 +566,22 @@ export function getMovementDistanceApBase(actor, distance, coreReportedCost = 0)
 /**
  * Coordination (action speed) scales positive base costs: cost = base / m, m = 2·COR / (COR + 100).
  * Negative (refund) bases stay as they are; a positive base never drops below 1.
+ * What is done with a weapon also depends on the skill with it (`weapon/weapon-skill.mjs`).
  * Movement is NOT passed through this function: distance cost is final.
  * @param {Actor} actor
  * @param {number} baseCost
+ * @param {Item|null} [item] what the action is made with
  */
-export function getEffectiveActionCost(actor, baseCost) {
-  return applyActionSpeedToCost(baseCost, _coordinationValue(actor));
+export function getEffectiveActionCost(actor, baseCost, item = null) {
+  return actorActionCost(actor, baseCost, item);
 }
+
+/** What the skill for an action is taken from. */
+const _skillItemOf = (action) => action?.item ?? action?.skillItem ?? null;
 
 /**
  * The AP a menu / HUD / sheet shows for an action: what executing it will really cost.
- * A descriptor's `apCost` is the base and goes through the actor's action speed (COR) when the action runs.
+ * A descriptor's `apCost` is the base and goes through the actor's action speed (COR) and skill when the action runs.
  * `previewApCost` (actions whose `run` charges AP itself, e.g. the chain of a mode switch) is already final.
  * @param {Actor|null|undefined} actor
  * @param {ActionDescriptor} action
@@ -586,7 +589,7 @@ export function getEffectiveActionCost(actor, baseCost) {
  */
 export function actionApShown(actor, action) {
   if (action?.previewApCost != null) return Math.max(0, Number(action.previewApCost) || 0);
-  return Math.max(0, getEffectiveActionCost(actor, Math.floor(_num(action?.apCost, 0))));
+  return Math.max(0, getEffectiveActionCost(actor, Math.floor(_num(action?.apCost, 0)), _skillItemOf(action)));
 }
 
 /** Base AP of a simple item action (`CONFIG.SPACEHOLDER.itemActionAp`). */
@@ -2050,6 +2053,7 @@ function _buildWeaponBoltActions(actor, item) {
           line,
           block,
           label: _blockMenuPrefix(line, block, { blockCount }),
+          item,
           apCost: Math.max(0, Number(block.apActions.bolt.value) || 0),
           can: canBoltBlock(block, actor),
         });
@@ -2488,7 +2492,7 @@ export async function executeActorAction(actor, action, partialCtx = {}) {
   }
 
   const baseCost = Math.floor(_num(action.apCost, 0));
-  const cost = getEffectiveActionCost(actor, baseCost);
+  const cost = getEffectiveActionCost(actor, baseCost, _skillItemOf(action));
   await ensureCharacterApSynced(actor);
 
   // The first action of a round can start the actor's official turn.

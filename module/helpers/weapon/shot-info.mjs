@@ -11,7 +11,7 @@
 import { getDamageType } from '../damage/damage-types.mjs';
 import { clockToHitFace } from '../hit-luck.mjs';
 import { foundryLocalizer } from '../i18n-localizer.mjs';
-import { formatClock, formatNumber, isHitImpact } from './attack-log.mjs';
+import { checkSign, formatClock, formatNumber, isHitImpact } from './attack-log.mjs';
 
 const I18N = 'SPACEHOLDER.PenetrationView';
 const AIMING_MESSAGES = 'SPACEHOLDER.AimingManager.Messages';
@@ -32,6 +32,13 @@ function aimText(impact, t) {
   if (impact.picked) return t(`${I18N}.Hit.AimPicked`, 'picked by the shooter');
   if (impact.aimedPart) return impact.aimedPart;
   return impact.aim ? t(`SPACEHOLDER.AimTarget.${impact.aim}`, impact.aim) : '';
+}
+
+/** `3 > 2 (moving 2)`: the confidence, the resistance and what it is made of. */
+function checkText(check) {
+  if (!check) return '';
+  const numbers = `${formatNumber(check.confidence)} ${checkSign(check)} ${formatNumber(check.resistance)}`;
+  return check.why ? `${numbers} (${check.why})` : numbers;
 }
 
 /** The centrality the ray had, and the one the hit counts as when it was a hard one: `1 → 0.5`. */
@@ -70,7 +77,7 @@ export function buildHitInfo(impact, { t, f } = foundryLocalizer()) {
       row('Quality', impact.qualityLabel ?? impact.quality, 'Quality');
     }
   }
-  row('Hard', impact.hard, 'Penalty: confidence = resistance', 'warn');
+  row('Check', checkText(impact.check), 'Confidence and resistance', impact.hard ? 'warn' : undefined);
   row('Aim', aimText(impact, t), 'Aimed at');
   if (Number(impact.drift) > 0) row('Drift', f(`${I18N}.Hit.DriftValue`, { m: formatNumber(impact.drift) }, `${formatNumber(impact.drift)} m`), 'Drift');
   row('Part', impact.partName, 'Body part');
@@ -150,7 +157,7 @@ export function buildHitsInfo(impacts, { t, f } = foundryLocalizer()) {
     row('Energy', `×${rangeText(list.map((impact) => impact.energyScale).filter((value) => value !== undefined))}`, 'Energy');
     row('Quality', countedText(list.map((impact) => String(impact.qualityLabel ?? impact.quality ?? '')), t, f), 'Quality');
   }
-  row('Hard', [...new Set(hard.map((impact) => impact.hard))].join(', '), 'Penalty: confidence = resistance', 'warn');
+  row('Check', [...new Set(list.map((impact) => checkText(impact.check)).filter(Boolean))].join(', '), 'Confidence and resistance', hard.length ? 'warn' : undefined);
   row('Aim', [...new Set(list.map((impact) => aimText(impact, t)).filter(Boolean))].join(', '), 'Aimed at');
   const drifts = list.map((impact) => impact.drift).filter((value) => Number(value) > 0);
   if (drifts.length) row('Drift', f(`${I18N}.Hit.DriftValue`, { m: rangeText(drifts) }, `${rangeText(drifts)} m`), 'Drift');

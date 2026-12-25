@@ -60,6 +60,8 @@
     },
     "heightM": 1.75,
     "speedMps": 3,
+    "massKg": 80,
+    "footing": 1,
     "health": {
       "injuries": [],
       "bodyParts": {
@@ -1132,6 +1134,23 @@
       "luc": {
         "value": 100
       }
+    },
+    "skills": {
+      "levels": {
+        "combat": 5,
+        "combat_ranged": 5,
+        "combat_ranged_firearms": 5,
+        "combat_ranged_firearms_pistol": 5
+      },
+      "extras": [
+        {
+          "id": "shc4ca7596597a5b",
+          "parentId": "combat.ranged.firearms.pistol",
+          "category": "physical",
+          "name": "Револьвер .44",
+          "level": 5
+        }
+      ]
     }
   },
   "prototypeToken": {
@@ -1304,7 +1323,8 @@
               "enabled": true,
               "value": 4
             },
-            "aimSteps": 1
+            "aimSteps": 1,
+            "difficulty": 1
           },
           "lines": [
             {

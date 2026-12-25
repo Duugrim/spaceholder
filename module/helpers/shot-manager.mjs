@@ -491,9 +491,12 @@ export class ShotManager {
         thickness: piece.thickness,
       };
     });
+    const coverName = inFront.map(({ piece }) => piece.tile.name).filter(Boolean).join(', ');
     const note = (penetrated) => shot.coverNotes.push({
-      cover: inFront.map(({ piece }) => piece.tile.name).filter(Boolean).join(', '),
+      cover: coverName,
       target: token.name,
+      tokenUuid: token.document?.uuid ?? null,
+      details,
       part: token.actor.system.health.bodyParts[part]?.displayName || token.actor.system.health.bodyParts[part]?.name || part,
       penetrated,
     });
@@ -518,7 +521,7 @@ export class ShotManager {
     note(!plan.block);
     for (const event of plan.events) event.cover = inFront.find(({ piece }) => piece.material === event.material)?.piece.tile.name || '';
     if (plan.block) return { block: plan.block.collision, events: plan.events };
-    return { events: plan.events, details: { ...fixed, carry: plan.carryAt(collision.distance) } };
+    return { events: plan.events, details: { ...fixed, throughCover: coverName, carry: plan.carryAt(collision.distance) } };
   }
 
   /**

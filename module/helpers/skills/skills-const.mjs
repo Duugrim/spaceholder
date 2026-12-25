@@ -5,8 +5,11 @@ export const SKILL_LEVEL_MAX = 10;
 /** Categories on the Skills tab (practice → theory). */
 export const SKILL_CATEGORIES = Object.freeze(['physical', 'mixed', 'knowledge']);
 
-/** Weight of a free-form leaf under a class node (Glock under pistol). */
-export const SKILL_CUSTOM_WEIGHT = 5;
+/**
+ * Weight of a free-form leaf under a class node (Glock under pistol). Small: the whole branch weighs 9, so a model never
+ * held costs a tenth of the skill at most.
+ */
+export const SKILL_CUSTOM_WEIGHT = 1;
 
 /** Missing / untrained node contributes 0. */
 export const SKILL_UNTRAINED_LEVEL = 0;

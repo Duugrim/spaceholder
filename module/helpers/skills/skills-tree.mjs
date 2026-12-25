@@ -1,4 +1,4 @@
-import { PHYSICAL_SKILL_TREES } from './physical-tree.mjs';
+import { MIXED_SKILL_TREES, PHYSICAL_SKILL_TREES } from './physical-tree.mjs';
 import { SKILL_CUSTOM_WEIGHT, SKILL_UNTRAINED_LEVEL, clampSkillLevel } from './skills-const.mjs';
 
 /**
@@ -23,13 +23,20 @@ function _indexNode(node, parentId) {
   for (const child of kids) _indexNode(child, id);
 }
 
-for (const root of PHYSICAL_SKILL_TREES) _indexNode(root, null);
+for (const root of [...PHYSICAL_SKILL_TREES, ...MIXED_SKILL_TREES]) _indexNode(root, null);
 
 /**
  * @returns {readonly object[]}
  */
 export function getPhysicalSkillTrees() {
   return PHYSICAL_SKILL_TREES;
+}
+
+/**
+ * @returns {readonly object[]}
+ */
+export function getMixedSkillTrees() {
+  return MIXED_SKILL_TREES;
 }
 
 /**

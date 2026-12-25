@@ -190,6 +190,31 @@ assert('panel ids are unique', (() => {
 }
 
 /* -------------------------------------------- */
+/*  Confidence against resistance, covers       */
+/* -------------------------------------------- */
+
+{
+  const judged = createAttackLog({ weapon: { name: 'Rifle' } });
+  addShot(judged, { apCost: 10, ids: ['c1'], impacts: [hit('Orc', { check: { confidence: 3, resistance: 2, why: 'moving 2' } })], misses: [
+    { tokenUuid: 'Token.Orc', name: 'Orc', check: { confidence: 3, resistance: 4, why: 'moving 4' } },
+    { tokenUuid: 'Token.Elf', name: 'Elf', check: { confidence: 3, resistance: 4, why: 'moving 4' } },
+    { tokenUuid: 'Token.Elf', name: 'Elf', check: { confidence: 3, resistance: 4, why: 'moving 4' } },
+  ] });
+  addShot(judged, { apCost: 5, ids: ['c2'], impacts: [], misses: [{ tokenUuid: 'Token.Orc', name: 'Orc', part: 'Leg', cover: 'Crate', check: { confidence: 3, resistance: 3, why: 'in cover 3', byCover: true } }] });
+  addShot(judged, { apCost: 5, ids: ['c3'], impacts: [hit('Orc', { hard: true, cover: '', check: { confidence: 1, resistance: 1, why: 'combat ready 1' } })] });
+  const out = render(judged);
+  const r = rows(out);
+  const checks = [...out.matchAll(/hit-check">(.*?)<\/span>/g)].map((m) => m[1].replace(/<[^>]*>/g, ''));
+  const notes = [...out.matchAll(/hit-note">([^<]*)</g)].map((m) => m[1]);
+  assert('hits and misses show the confidence, the resistance and the sign', checks.join('|') === '3 &gt; 2|1 = 1|3 &lt; 4|3 = 3', checks);
+  assert('a token flown past is named once; one that was hit all the same is not a miss; the AP is not written twice',
+    r.map((x) => `${x.part}:${x.ap}`).join('|') === 'Torso:10|Torso:5|Miss: Elf:|Miss: Orc:5', r.map((x) => `${x.part}:${x.ap}`));
+  assert('under the row: what the resistance is made of, a hard hit, the cover',
+    notes.join('|') === 'moving 2|only just · combat ready 1 · went through the cover &quot;Cover&quot;|moving 4|in cover 3 · stuck in the cover &quot;Crate&quot;', notes);
+  assert('the title says what came of the numbers', attr(r[2].attrs, 'title') === 'Confidence 3 is below resistance 4: a miss', attr(r[2].attrs, 'title'));
+}
+
+/* -------------------------------------------- */
 /*  Misses, nested, empty                       */
 /* -------------------------------------------- */
 

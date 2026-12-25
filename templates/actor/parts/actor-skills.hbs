@@ -1,95 +1,38 @@
+{{#with skillsUi}}
 <div class="sh-skills">
-  <div class="sh-skills-layout">
-    <section class="sh-skills-panel sh-skills-panel--physical" data-category="physical">
-      <header class="sh-skills-panel__head" data-category="physical">
-        <div class="sh-skills-panel__title">
-          <i class="fas fa-hand-fist" aria-hidden="true"></i>
-          <span class="sh-skills-panel__title-label">{{localize 'SPACEHOLDER.Skills.Subtabs.Physical'}}</span>
-          {{#if skillsUi.editable}}
-          <button type="button" class="sh-skills-panel__add" data-action="sh-skill-add" data-category="physical" data-tooltip="{{localize 'SPACEHOLDER.Skills.AddSkill'}}" aria-label="{{localize 'SPACEHOLDER.Skills.AddSkill'}}">
-            <i class="fas fa-plus" aria-hidden="true"></i>
-          </button>
-          {{/if}}
-        </div>
-        <span class="sh-skills-panel__metric">{{localize 'SPACEHOLDER.Skills.Level'}}</span>
-        <span class="sh-skills-panel__metric">{{localize 'SPACEHOLDER.Skills.Effect'}}</span>
-      </header>
-      <div class="sh-skills-panel__body">
-        {{#each skillsUi.physicalTrees}}
+  <section class="sh-skills-list">
+    <div class="sh-skills-filters">
+      {{#each filters}}
+      <button type="button" class="sh-skills-filter {{#if active}}is-active{{/if}}" data-skill-do="filter" data-id="{{id}}" aria-pressed="{{#if active}}true{{else}}false{{/if}}">
+        {{#if icon}}<i class="{{icon}}" aria-hidden="true"></i>{{/if}}<span>{{localize labelKey}}</span>
+      </button>
+      {{/each}}
+      <button type="button" class="sh-skills-filter sh-skills-filter--icon {{#if learned}}is-active{{/if}}" data-skill-do="learned" aria-pressed="{{#if learned}}true{{else}}false{{/if}}"
+        data-tooltip="{{localize 'SPACEHOLDER.Skills.Learned'}}" aria-label="{{localize 'SPACEHOLDER.Skills.Learned'}}"><i class="fas fa-graduation-cap" aria-hidden="true"></i></button>
+    </div>
+    <div class="sh-skills-columns" aria-hidden="true">
+      <span></span>
+      <span>{{localize 'SPACEHOLDER.Skills.Level'}}</span>
+      <span>{{localize 'SPACEHOLDER.Skills.Total'}}</span>
+    </div>
+    <div class="sh-skills-scroll" data-skills-scroll>
+      {{#each groups}}
+      <div class="sh-skills-group">
+        <div class="sh-skills-group__title"><i class="{{icon}}" aria-hidden="true"></i>{{label}}</div>
+        {{#if nodes.length}}
         <ul class="sh-skill-tree">
-          {{> "systems/spaceholder/templates/actor/parts/actor-skills-node.hbs"}}
+          {{#each nodes}}{{> "systems/spaceholder/templates/actor/parts/actor-skills-node.hbs"}}{{/each}}
         </ul>
-        {{/each}}
-        {{#if skillsUi.physicalExtras.length}}
-        <ul class="sh-skill-tree sh-skill-tree--extras">
-          {{#each skillsUi.physicalExtras}}
-            {{> "systems/spaceholder/templates/actor/parts/actor-skills-node.hbs"}}
-          {{/each}}
-        </ul>
+        {{else}}
+        <div class="sh-skills-empty">{{localize 'SPACEHOLDER.Skills.EmptyCategory'}}</div>
+        {{/if}}
+        {{#if ../editable}}
+        <button type="button" class="sh-skills-add" data-skill-do="add" data-category="{{id}}"><i class="fas fa-plus" aria-hidden="true"></i>{{localize 'SPACEHOLDER.Skills.Add'}}</button>
         {{/if}}
       </div>
-    </section>
-
-    <div class="sh-skills-secondary">
-      <section class="sh-skills-panel sh-skills-panel--mixed" data-category="mixed">
-        <header class="sh-skills-panel__head" data-category="mixed">
-          <div class="sh-skills-panel__title">
-            <i class="fas fa-hammer" aria-hidden="true"></i>
-            <span class="sh-skills-panel__title-label">{{localize 'SPACEHOLDER.Skills.Subtabs.Mixed'}}</span>
-            {{#if skillsUi.editable}}
-            <button type="button" class="sh-skills-panel__add" data-action="sh-skill-add" data-category="mixed" data-tooltip="{{localize 'SPACEHOLDER.Skills.AddSkill'}}" aria-label="{{localize 'SPACEHOLDER.Skills.AddSkill'}}">
-              <i class="fas fa-plus" aria-hidden="true"></i>
-            </button>
-            {{/if}}
-          </div>
-          <span class="sh-skills-panel__metric">{{localize 'SPACEHOLDER.Skills.Level'}}</span>
-          <span class="sh-skills-panel__metric">{{localize 'SPACEHOLDER.Skills.Effect'}}</span>
-        </header>
-        <div class="sh-skills-panel__body">
-          {{#if skillsUi.mixedExtras.length}}
-          <ul class="sh-skill-tree sh-skill-tree--extras">
-            {{#each skillsUi.mixedExtras}}
-              {{> "systems/spaceholder/templates/actor/parts/actor-skills-node.hbs"}}
-            {{/each}}
-          </ul>
-          {{else}}
-          <div class="sh-skills-empty">
-            <i class="fas fa-hammer" aria-hidden="true"></i>
-            <span>{{localize 'SPACEHOLDER.Skills.EmptyCategory'}}</span>
-          </div>
-          {{/if}}
-        </div>
-      </section>
-
-      <section class="sh-skills-panel sh-skills-panel--knowledge" data-category="knowledge">
-        <header class="sh-skills-panel__head" data-category="knowledge">
-          <div class="sh-skills-panel__title">
-            <i class="fas fa-book" aria-hidden="true"></i>
-            <span class="sh-skills-panel__title-label">{{localize 'SPACEHOLDER.Skills.Subtabs.Knowledge'}}</span>
-            {{#if skillsUi.editable}}
-            <button type="button" class="sh-skills-panel__add" data-action="sh-skill-add" data-category="knowledge" data-tooltip="{{localize 'SPACEHOLDER.Skills.AddSkill'}}" aria-label="{{localize 'SPACEHOLDER.Skills.AddSkill'}}">
-              <i class="fas fa-plus" aria-hidden="true"></i>
-            </button>
-            {{/if}}
-          </div>
-          <span class="sh-skills-panel__metric">{{localize 'SPACEHOLDER.Skills.Level'}}</span>
-          <span class="sh-skills-panel__metric">{{localize 'SPACEHOLDER.Skills.Effect'}}</span>
-        </header>
-        <div class="sh-skills-panel__body">
-          {{#if skillsUi.knowledgeExtras.length}}
-          <ul class="sh-skill-tree sh-skill-tree--extras">
-            {{#each skillsUi.knowledgeExtras}}
-              {{> "systems/spaceholder/templates/actor/parts/actor-skills-node.hbs"}}
-            {{/each}}
-          </ul>
-          {{else}}
-          <div class="sh-skills-empty">
-            <i class="fas fa-book" aria-hidden="true"></i>
-            <span>{{localize 'SPACEHOLDER.Skills.EmptyCategory'}}</span>
-          </div>
-          {{/if}}
-        </div>
-      </section>
+      {{/each}}
     </div>
-  </div>
+  </section>
+  {{#with inspect}}{{> "systems/spaceholder/templates/actor/parts/actor-skills-inspect.hbs"}}{{/with}}
 </div>
+{{/with}}
