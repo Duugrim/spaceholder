@@ -1,6 +1,6 @@
 /**
- * Steps of deliberate aiming: the upper half of the scale it shares with recoil (zero is the usual state). Pure
- * rules, no Foundry globals (`node module/helpers/aim-steps.test.mjs`); the action and its hooks — `aim-action.mjs`.
+ * The scale of the aim: steps of deliberate aiming above zero, recoil gathered while shooting below it, zero is the
+ * usual state. Pure rules, no Foundry globals (`node module/helpers/aim-steps.test.mjs`); the action and its hooks — `aim-action.mjs`.
  *
  * The aim is the «aiming» status of the shooter, what it is at lies in the flag {@link AIM_FLAG} of the effect.
  */
@@ -42,8 +42,18 @@ const PART_WEIGHT_PER_STEP = 4;
 /** The same for the organ aimed at, once the part is hit: the exponent of its chance. */
 const ORGAN_WEIGHT_PER_STEP = 2.5;
 
-/** Recoil an untrained shooter of average strength holds without losing the aim. */
+/** Recoil an untrained shooter of average strength can hold, and what a level of skill adds. */
 const RECOIL_HELD = 2;
+const RECOIL_HELD_PER_LEVEL = 0.7;
+
+/** How sharply the recoil dies away once the shooter holds more than it. */
+const RECOIL_CONTROL = 2;
+
+/** The share of the recoil not held that gathers below zero. */
+const RECOIL_GATHERED = 0.5;
+
+/** The sway of the aim: how much wider and faster it gets with each unit of recoil. */
+const SWAY_PER_RECOIL = 0.25;
 
 /** Strength of an average person. */
 const STR_NORM = 100;
@@ -106,16 +116,64 @@ export function aimSway(steps) {
 }
 
 /**
- * Steps a shot takes away: the recoil the shooter could not hold, rounded up. Skill and stability are not in the
- * system yet: everyone is untrained and stands (`docs/Kanban/B Отдача.md`).
- * @param {{ enabled?: boolean, value?: number }|null|undefined} recoil `line.recoil` of the weapon
- * @param {number} [str] strength of the shooter
+ * Recoil the shooter can hold.
+ * @param {{ str?: number, skill?: number, stability?: number }} [shooter] skill with the weapon, 0–10 and below zero
  * @returns {number}
  */
-export function stepsLostToRecoil(recoil, str = STR_NORM) {
+export function heldRecoil({ str = STR_NORM, skill = 0, stability = 1 } = {}) {
+  return Math.max(0, RECOIL_HELD + RECOIL_HELD_PER_LEVEL * skill) * Math.sqrt(Math.max(0, Number(str) || 0) / STR_NORM) * stability;
+}
+
+/**
+ * The recoil of a shot that gets past the shooter. All of it when he holds nothing; a third when he holds as much as
+ * the weapon kicks. Below that it grows nearly as fast as the gap, above it dies away and never reaches zero.
+ * @param {{ enabled?: boolean, value?: number }|null|undefined} recoil `line.recoil` of the weapon
+ * @param {object} [shooter] as in {@link heldRecoil}
+ * @returns {number} 0 only for a weapon without recoil
+ */
+export function unheldRecoil(recoil, shooter = {}) {
   const value = recoil?.enabled ? Math.max(0, Number(recoil.value) || 0) : 0;
-  const held = RECOIL_HELD * Math.sqrt(Math.max(0, Number(str) || 0) / STR_NORM);
-  return Math.max(0, Math.ceil(value - held - 1e-9));
+  if (!value) return 0;
+  const held = heldRecoil(shooter);
+  const soft = (margin) => Math.log1p(Math.exp(RECOIL_CONTROL * margin));
+  return value * (soft(1 - held / value) / soft(1));
+}
+
+/**
+ * What the recoil that was not held does to the scale: it takes steps away, and what is left of it gathers below zero.
+ * @param {number} unheld
+ * @param {number} steps the shooter has
+ * @param {number} [wear] recoil of the shots before that has not made a whole step yet
+ * @returns {{ stepsLost: number, wear: number, recoil: number }} `recoil`: what is added to the recoil gathered
+ */
+export function spendRecoil(unheld, steps, wear = 0) {
+  const total = wear + unheld;
+  if (total < steps) return { stepsLost: Math.floor(total), wear: total % 1, recoil: 0 };
+  return { stepsLost: steps, wear: 0, recoil: (total - steps) * RECOIL_GATHERED };
+}
+
+/**
+ * @param {number} recoil gathered
+ * @returns {{ radius: number, time: number }} what the radius of the sway and its time are multiplied by
+ */
+export function recoilSway(recoil) {
+  const times = 1 + SWAY_PER_RECOIL * recoil;
+  return { radius: times, time: 1 / times };
+}
+
+/**
+ * The ring of recoil around the cursor: full means the shooter is thrown off balance.
+ * @param {number} recoil gathered
+ * @param {number} next what one more shot adds
+ * @param {number} threshold the recoil the shooter still stands with
+ * @returns {{ filled: number, next: number, last: boolean }|null} shares of the ring, `next` counts from `filled`;
+ *   `last`: one more shot throws him off balance; `null`: nothing to show
+ */
+export function recoilRing(recoil, next, threshold) {
+  const last = recoil + next > threshold;
+  if (!(recoil > 0) && !last) return null;
+  const filled = Math.min(1, recoil / threshold);
+  return { filled, next: Math.min(1 - filled, next / threshold), last };
 }
 
 /**

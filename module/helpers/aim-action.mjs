@@ -7,14 +7,16 @@
  */
 
 import { isHipFireChosen } from './hip-fire.mjs';
-import { AIM_FLAG, aimEffectOf, aimOf, stepsLostToRecoil } from './aim-steps.mjs';
+import { AIM_FLAG, aimEffectOf, aimOf, spendRecoil, unheldRecoil } from './aim-steps.mjs';
 import { resolveInnerDisplayName } from '../anatomy-manager.mjs';
 import { INNER_STATUS, isPartAlive, isVisibleInner } from './anatomy-groups.mjs';
 import { askChoice, askHitPart } from './hit-part-picker.mjs';
 import { getSelectedItemIds } from './hud-selection.mjs';
+import { stabilityOfActor } from './push.mjs';
 import { STATUS_EVENTS, STATUS_IDS, activeBlockers } from './status-effects.mjs';
 import { activeStatusIds, endStatuses } from './status-lifecycle.mjs';
 import { getWeaponData } from './weapon/weapon-ammo-runtime.mjs';
+import { AVERAGE_SKILL, weaponSkillOf } from './weapon/weapon-skill.mjs';
 import { resolveActiveWeaponAttack, resolveEffectiveAttackParams } from './weapon/weapon-model.mjs';
 
 const FLAG_SCOPE = 'spaceholder';
@@ -172,6 +174,8 @@ export async function takeAim(actor, aim) {
   // One who aims looks out, like one who shoots.
   await endStatuses(actor, STATUS_EVENTS.AIM);
   await writeAim(actor, aim);
+  // The scale is one: deliberate aiming starts from zero.
+  game.spaceholder?.aimingManager?.calmRecoil(actor);
 }
 
 /**
@@ -185,16 +189,37 @@ export async function keepAimFor(actor, weapon) {
 }
 
 /**
- * A shot was fired: the recoil takes steps away.
- * @param {Actor|null|undefined} actor
+ * What the recoil of one shot would do to the aim of the shooter now.
+ * @param {Actor} actor
+ * @param {Item|null} weaponItem
  * @param {{ enabled?: boolean, value?: number }} recoil
+ * @param {number} wear as in `spendRecoil`
+ * @returns {{ stepsLost: number, wear: number, recoil: number }} as in `spendRecoil`
  */
-export async function kickAim(actor, recoil) {
+export function shotRecoil(actor, weaponItem, recoil, wear) {
+  const unheld = unheldRecoil(recoil, {
+    str: actor.system?.abilities?.str?.value,
+    skill: weaponSkillOf(actor, weaponItem) ?? AVERAGE_SKILL,
+    stability: stabilityOfActor(actor),
+  });
+  return spendRecoil(unheld, aimOf(actor)?.steps ?? 0, wear);
+}
+
+/**
+ * A shot was fired: the recoil the shooter could not hold takes steps of aiming away.
+ * @param {Actor|null|undefined} actor
+ * @param {Item|null} weaponItem
+ * @param {{ enabled?: boolean, value?: number }} recoil
+ * @param {number} wear as in `spendRecoil`
+ * @returns {Promise<{ wear: number, recoil: number }>} what the attack keeps, as in `spendRecoil`
+ */
+export async function kickAim(actor, weaponItem, recoil, wear) {
+  if (!actor) return { wear: 0, recoil: 0 };
   const aim = aimOf(actor);
-  const lost = aim ? stepsLostToRecoil(recoil, actor.system?.abilities?.str?.value) : 0;
-  if (!lost) return;
-  if (lost >= aim.steps) await dropAim(actor);
-  else await writeAim(actor, { ...aim, steps: aim.steps - lost });
+  const kick = shotRecoil(actor, weaponItem, recoil, wear);
+  if (aim && kick.stepsLost >= aim.steps) await dropAim(actor);
+  else if (kick.stepsLost) await writeAim(actor, { ...aim, steps: aim.steps - kick.stepsLost });
+  return kick;
 }
 
 /** Tokens of an actor on the scene that is open. */

@@ -1,13 +1,7 @@
-// Skills tab (character sheet)
+// Skills tab (character sheet): the list on the left, the inspection of the chosen skill on the right
 
 .window-app.spaceholder,
 .spaceholder {
-  --sh-skill-metric-level: 50px;
-  --sh-skill-metric-effect: 52px;
-  --sh-skill-fold-ms: 150ms;
-  --sh-skill-tree-indent: 16px;
-  --sh-skill-tree-line: color-mix(in srgb, var(--sh-sheet-tab-accent) 58%, var(--sh-border));
-
   .spaceholder-sheet-stack > .sheet-body.sheet-body--character-primary > .tab.active.skills {
     overflow: hidden;
   }
@@ -21,393 +15,590 @@
 
     > .sh-skills {
       flex: 1 1 auto;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      background: #141414;
     }
   }
 
-  .sh-skills-layout {
-    flex: 1 1 auto;
-    min-width: 0;
+  .sh-skills {
+    // The sheet sets the accent on a form inside itself; the sheet of a character is the form
+    --sh-sheet-tab-accent: #6b8a6e;
+    --sh-skill-metric: 50px;
+    --sh-skill-indent: 18px;
+    --sh-skill-line: color-mix(in srgb, var(--sh-sheet-tab-accent) 45%, var(--sh-border));
+    --sh-skill-path: color-mix(in srgb, var(--sh-sheet-tab-accent) 55%, #dfffe4);
+
     min-height: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+    background: #141414;
+
+    button {
+      appearance: none;
+      width: auto;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: var(--sh-text);
+      font: inherit;
+      line-height: 1.2;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 1px solid var(--sh-skill-path);
+        outline-offset: -1px;
+      }
+
+      &[aria-disabled='true'] {
+        cursor: default;
+      }
+
+      i {
+        margin: 0;
+      }
+    }
+
+    ul,
+    li {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .is-zero {
+      color: var(--sh-text-dim);
+    }
   }
 
-  .sh-skills-panel {
+  // --- The list ---------------------------------------------------------------------------------
+
+  .sh-skills-list {
     min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    border: 0;
-    border-radius: 0;
-    background: #141414;
-  }
-
-  .sh-skills-panel--physical {
     border-right: 1px solid var(--sh-border);
   }
 
-  .sh-skills-secondary {
-    min-width: 0;
-    min-height: 0;
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .sh-skills-panel--mixed {
-    border-bottom: 1px solid var(--sh-border);
-  }
-
-  .sh-skills-panel__head {
-    flex: 0 0 auto;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--sh-skill-metric-level) var(--sh-skill-metric-effect);
-    align-items: center;
-    column-gap: 4px;
-    min-height: 38px;
-    padding: 0 8px;
+  .sh-skills-filters {
+    flex: 0 0 34px;
+    display: flex;
     border-bottom: 1px solid var(--sh-border);
     background: color-mix(in srgb, var(--sh-surface-2) 94%, var(--sh-sheet-tab-accent));
-    cursor: context-menu;
-  }
 
-  .sh-skills-panel__title {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    overflow: hidden;
-    color: var(--sh-text);
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 0.025em;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-
-    > i {
-      flex: 0 0 auto;
-      width: 16px;
-      margin-right: 5px;
-      color: color-mix(in srgb, var(--sh-sheet-tab-accent) 74%, var(--sh-text-muted));
+    .sh-skills-filter {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 0 6px;
+      border-right: 1px solid var(--sh-border);
+      color: var(--sh-text-muted);
       font-size: 12px;
-      text-align: center;
+      white-space: nowrap;
+
+      &:last-child {
+        border-right: 0;
+      }
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.05);
+        color: #fff;
+      }
+
+      &.is-active {
+        background: color-mix(in srgb, var(--sh-sheet-tab-accent) 38%, transparent);
+        color: #fff;
+      }
+
+      i {
+        font-size: 11px;
+      }
+    }
+
+    .sh-skills-filter--icon {
+      flex: 0 0 36px;
     }
   }
 
-  .sh-skills-panel__title-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .sh-skills-panel__add {
-    appearance: none;
-    flex: 0 0 24px;
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    min-height: 24px;
-    display: inline-flex;
+  .sh-skills-columns,
+  .sh-skill-row {
+    display: grid;
     align-items: center;
-    justify-content: center;
-    margin: 0 0 0 auto;
-    padding: 0;
-    border: 1px solid var(--sh-border);
-    border-radius: var(--sh-radius-sm);
-    background: rgba(255, 255, 255, 0.045);
-    color: var(--sh-text-muted);
-    box-shadow: none;
-    cursor: pointer;
-
-    &:hover {
-      border-color: color-mix(in srgb, var(--sh-sheet-tab-accent) 75%, var(--sh-border));
-      background: color-mix(in srgb, var(--sh-sheet-tab-accent) 14%, rgba(255, 255, 255, 0.05));
-      color: #fff;
-    }
-
-    i {
-      margin: 0;
-      font-size: 10px;
-      line-height: 1;
-    }
   }
 
-  .sh-skills-panel__metric {
+  .sh-skills-columns {
+    flex: 0 0 20px;
+    grid-template-columns: minmax(0, 1fr) var(--sh-skill-metric) var(--sh-skill-metric);
+    padding: 0 6px;
+    // The same gutter as in the list below, so that the columns meet
+    overflow: hidden;
+    scrollbar-gutter: stable;
     color: var(--sh-text-dim);
     font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
     text-align: center;
-    text-transform: uppercase;
   }
 
-  .sh-skills-panel__body {
-    flex: 1 1 auto;
+  .sh-skills-scroll,
+  .sh-skills-inspect {
+    min-width: 0;
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
-    padding: 6px;
+  }
+
+  .sh-skills-scroll {
+    flex: 1 1 auto;
     scrollbar-gutter: stable;
+    padding: 0 6px 6px;
   }
 
-  .sh-skill-tree,
-  .sh-skill-children {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
+  .sh-skills-group__title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    margin: 0 -6px 3px;
+    padding: 0 8px;
+    border-block: 1px solid var(--sh-border);
+    background: var(--sh-surface-2);
+    color: var(--sh-text-muted);
+    font-size: 11px;
 
-  .sh-skill-tree + .sh-skill-tree {
-    margin-top: 7px;
-  }
-
-  .sh-skill-tree--extras {
-    padding-top: 6px;
-    border-top: 1px solid color-mix(in srgb, var(--sh-sheet-tab-accent) 25%, var(--sh-border));
+    i {
+      color: var(--sh-skill-line);
+    }
   }
 
   .sh-skill-node {
     position: relative;
     min-width: 0;
-    font-size: 13px;
   }
 
-  .sh-skill-children {
-    position: relative;
-    margin-left: 9px;
-    padding-left: var(--sh-skill-tree-indent);
-  }
+  // Every child draws its part of the stem and its own elbow; the last one ends the stem at its elbow. The way from the
+  // root to the chosen skill is brighter: the stem beside the children before it, then its own elbow.
+  .sh-skills .sh-skill-children {
+    padding-left: var(--sh-skill-indent);
 
-  // Every child draws a continuous vertical stem and its own horizontal elbow.
-  // The final child truncates the stem at row center, making the dependency chain explicit.
-  .sh-skill-children > .sh-skill-node {
-    &::before,
-    &::after {
-      content: '';
-      position: absolute;
-      left: calc(-1 * var(--sh-skill-tree-indent));
-      pointer-events: none;
-    }
+    > .sh-skill-node {
+      &::before,
+      &::after {
+        content: '';
+        position: absolute;
+        left: -9px;
+        pointer-events: none;
+      }
 
-    &::before {
-      top: 0;
-      bottom: 0;
-      border-left: 1px solid var(--sh-skill-tree-line);
-    }
+      &::before {
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: var(--sh-skill-line);
+      }
 
-    &::after {
-      top: 15px;
-      width: calc(var(--sh-skill-tree-indent) - 4px);
-      border-top: 1px solid var(--sh-skill-tree-line);
-    }
+      &::after {
+        top: 13px;
+        width: 9px;
+        height: 1px;
+        background: var(--sh-skill-line);
+      }
 
-    &:last-child::before {
-      bottom: auto;
-      height: 16px;
+      &:last-child::before {
+        bottom: auto;
+        height: 14px;
+      }
+
+      &:has(~ .is-path)::before,
+      &.is-path::after {
+        background: var(--sh-skill-path);
+      }
+
+      &.is-path::before {
+        background: linear-gradient(var(--sh-skill-path) 14px, var(--sh-skill-line) 14px);
+      }
     }
   }
 
   .sh-skill-row {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--sh-skill-metric-level) var(--sh-skill-metric-effect);
-    align-items: center;
-    column-gap: 4px;
-    min-height: 31px;
-    padding: 2px 4px;
-    border-radius: 5px;
-    cursor: context-menu;
-    transition: background 100ms ease;
-
-    &::after {
-      content: '';
-      position: absolute;
-      right: 4px;
-      bottom: 0;
-      left: 25px;
-      height: 1px;
-      background: rgba(255, 255, 255, 0.035);
-      pointer-events: none;
-    }
+    grid-template-columns: 18px minmax(0, 1fr) var(--sh-skill-metric) var(--sh-skill-metric);
+    height: 27px;
+    font-size: 13px;
 
     &:hover {
-      background: color-mix(in srgb, var(--sh-sheet-tab-accent) 10%, rgba(255, 255, 255, 0.045));
+      background: rgba(255, 255, 255, 0.05);
     }
-  }
 
-  .sh-skill-node:not([data-collapsed]) > .sh-skill-row:has(+ .sh-skill-children)::before {
-    content: '';
-    position: absolute;
-    left: 9px;
-    top: 50%;
-    bottom: -3px;
-    border-left: 1px solid var(--sh-skill-tree-line);
-    pointer-events: none;
+    &.is-selected {
+      background: color-mix(in srgb, var(--sh-sheet-tab-accent) 38%, transparent);
+    }
+
+    .sh-skill-row__fold,
+    .sh-skill-row__name {
+      height: 100%;
+    }
+
+    .sh-skill-row__fold {
+      color: var(--sh-text-muted);
+      font-size: 9px;
+
+      &:hover {
+        color: #fff;
+      }
+    }
+
+    .sh-skill-row__name {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 7px;
+      text-align: left;
+    }
   }
 
   .sh-skill-node[data-depth='0'] > .sh-skill-row {
-    min-height: 39px;
-    margin-bottom: 2px;
-    padding-right: 6px;
-    border-left: 2px solid color-mix(in srgb, var(--sh-sheet-tab-accent) 68%, var(--sh-border));
-    background: color-mix(in srgb, var(--sh-sheet-tab-accent) 12%, var(--sh-surface-2));
-
-    &::after {
-      display: none;
-    }
-
-    .sh-skill-row__label {
-      font-size: 14px;
-      font-weight: 700;
-    }
+    font-weight: 700;
   }
 
-  .sh-skill-row__name {
-    appearance: none;
-    min-width: 0;
-    width: auto;
-    min-height: 27px;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    justify-self: stretch;
-    gap: 8px;
-    margin: 0;
-    padding: 0 4px;
-    overflow: hidden;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--sh-text);
-    font: inherit;
-    line-height: 1.2;
-    text-align: left;
-    box-shadow: none;
-    user-select: none;
+  .sh-skill-node.is-path > .sh-skill-row .sh-skill-row__label {
+    color: #fff;
+  }
 
-    &.is-branch {
-      cursor: pointer;
-      font-weight: 600;
-    }
-
-    &.is-branch:hover {
-      color: #fff;
-    }
-
-    &.is-branch:focus-visible {
-      outline: 1px solid color-mix(in srgb, var(--sh-sheet-tab-accent) 75%, #fff);
-      outline-offset: -1px;
-    }
+  .sh-skill-row__leaf {
+    justify-self: center;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--sh-skill-line);
   }
 
   .sh-skill-row__label {
-    min-width: 0;
     overflow: hidden;
-    font-size: 13px;
-    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .sh-skill-row__chevron {
+  .sh-skill-row__hand,
+  .sh-skill-weapons__name > i {
     flex: 0 0 auto;
-    width: 10px;
-    color: color-mix(in srgb, var(--sh-sheet-tab-accent) 75%, var(--sh-text-muted));
-    font-size: 9px;
-    text-align: center;
-    transform: rotate(0deg);
-    transition: transform var(--sh-skill-fold-ms) ease;
-  }
-
-  .sh-skill-node:not([data-collapsed]) > .sh-skill-row .sh-skill-row__chevron {
-    transform: rotate(90deg);
-  }
-
-  .sh-skill-row__leaf-mark {
-    flex: 0 0 auto;
-    width: 5px;
-    height: 5px;
-    margin-left: 3px;
-    border: 1px solid color-mix(in srgb, var(--sh-sheet-tab-accent) 72%, var(--sh-text-dim));
-    border-radius: 50%;
-  }
-
-  .sh-skill-row__name--empty .sh-skill-row__label {
-    color: var(--sh-text-muted);
-    font-style: italic;
+    color: var(--sh-skill-path);
+    font-size: 11px;
   }
 
   .sh-skill-row__level,
   .sh-skill-row__effect {
-    justify-self: center;
-    min-width: 36px;
-    padding: 2px 6px;
-    border: 1px solid var(--sh-border);
-    border-radius: var(--sh-radius-sm);
-    background: rgba(255, 255, 255, 0.06);
-    color: #fff;
-    font-family: $font-mono;
-    font-size: 11px;
-    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    line-height: 1;
     text-align: center;
-    user-select: none;
   }
 
   .sh-skill-row__level {
-    &.is-zero {
-      background: rgba(255, 255, 255, 0.035);
-      color: var(--sh-text-dim);
-    }
+    font-weight: 700;
   }
 
   .sh-skill-row__effect {
-    color: var(--sh-text);
-  }
-
-  .sh-skill-node--extra {
-    > .sh-skill-row .sh-skill-row__label {
-      font-style: italic;
-    }
-
-    > .sh-skill-row .sh-skill-row__leaf-mark {
-      border-radius: 1px;
-      transform: rotate(45deg);
-    }
+    color: var(--sh-text-muted);
   }
 
   .sh-skills-empty {
-    min-height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    padding: 20px;
+    padding: 4px 8px;
     color: var(--sh-text-dim);
-    font-size: 13px;
-    text-align: center;
+    font-size: 12px;
+  }
+
+  .sh-skills .sh-skills-add {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+    width: 100%;
+    height: 27px;
+    padding: 0 5px;
+    color: var(--sh-text-dim);
+    font-size: 12px;
+    text-align: left;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+    }
 
     i {
-      color: color-mix(in srgb, var(--sh-sheet-tab-accent) 54%, var(--sh-text-dim));
-      font-size: 24px;
-      opacity: 0.72;
+      font-size: 9px;
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .sh-skill-row,
-    .sh-skill-row__chevron {
-      transition: none;
+  // --- The inspection ---------------------------------------------------------------------------
+
+  .sh-skills-inspect {
+    .sh-skills-inspect__head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--sh-border);
+      background: color-mix(in srgb, var(--sh-surface-2) 94%, var(--sh-sheet-tab-accent));
+    }
+
+    input[type='text'] {
+      min-width: 0;
+      height: 24px;
+      padding: 0 5px;
+      border: 1px solid var(--sh-border);
+      border-radius: var(--sh-radius-sm);
+      background: rgba(0, 0, 0, 0.25);
+      color: var(--sh-text);
+      font-size: 13px;
+    }
+
+    .sh-skills-inspect__name {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin: 0;
+      border-bottom: 0;
+      overflow: hidden;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    input.sh-skills-inspect__name {
+      height: 30px;
+      border-bottom: 1px solid var(--sh-border);
+    }
+
+    .sh-skills-inspect__title {
+      height: 24px;
+      margin: 0;
+      padding: 0 12px;
+      border: 0;
+      border-block: 1px solid var(--sh-border);
+      background: var(--sh-surface-2);
+      color: var(--sh-text-muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 400;
+      line-height: 22px;
+    }
+  }
+
+  .sh-skills-inspect__total {
+    flex: 0 0 auto;
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sh-skills .sh-skills-remove {
+    flex: 0 0 22px;
+    height: 22px;
+    color: var(--sh-text-dim);
+    font-size: 11px;
+
+    &:hover {
+      color: #e5806f;
+    }
+  }
+
+  .sh-skills-inspect__level {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .sh-skills .sh-skill-step {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    b {
+      min-width: 22px;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    button {
+      width: 20px;
+      height: 20px;
+      border: 1px solid var(--sh-border);
+      border-radius: var(--sh-radius-sm);
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 9px;
+
+      &:hover:not([aria-disabled='true']) {
+        border-color: var(--sh-skill-path);
+        color: #fff;
+      }
+
+      &[aria-disabled='true'] {
+        opacity: 0.35;
+      }
+    }
+  }
+
+  .sh-skills .sh-skills-inspect__level .sh-skill-step {
+    b {
+      min-width: 34px;
+      font-size: 20px;
+    }
+
+    button {
+      width: 28px;
+      height: 28px;
+      font-size: 11px;
+    }
+  }
+
+  .sh-skills .sh-skill-pips {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 2px;
+    height: 16px;
+
+    button {
+      flex: 1 1 0;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.12);
+
+      &.is-on {
+        background: var(--sh-skill-path);
+      }
+
+      &.is-blocked {
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      &:hover:not([aria-disabled='true']) {
+        filter: brightness(1.3);
+      }
+    }
+  }
+
+  .sh-skill-chain {
+    padding: 4px 0;
+  }
+
+  .sh-skills .sh-skill-chain__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 25px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+  }
+
+  .sh-skill-chain__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sh-skill-chain__level {
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .sh-skill-chain__bar > span {
+    display: block;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.12);
+
+    > span {
+      display: block;
+      height: 100%;
+      background: var(--sh-skill-path);
+    }
+  }
+
+  .sh-skill-chain__gives {
+    color: var(--sh-text-muted);
+    text-align: right;
+  }
+
+  .sh-skill-weapons {
+    --sh-weapon-metrics: 44px 48px 48px;
+
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+
+    > .sh-skills-add {
+      padding-left: 12px;
+    }
+  }
+
+  .sh-skill-weapons--ranged {
+    --sh-weapon-metrics: 44px 48px 48px 48px;
+  }
+
+  .sh-skill-weapons__head,
+  .sh-skill-weapons__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 68px var(--sh-weapon-metrics);
+    align-items: center;
+    padding: 3px 8px 3px 12px;
+
+    > span {
+      text-align: center;
+    }
+  }
+
+  .sh-skill-weapons__head {
+    color: var(--sh-text-dim);
+    font-size: 10px;
+  }
+
+  .sh-skill-weapons__row {
+    min-height: 30px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+
+    &.is-held {
+      background: color-mix(in srgb, var(--sh-sheet-tab-accent) 20%, transparent);
+    }
+
+    &.is-unknown {
+      color: var(--sh-text-muted);
+    }
+
+    > small {
+      grid-column: 1 / -1;
+      color: var(--sh-text-dim);
+      font-size: 11px;
+    }
+  }
+
+  .sh-skill-weapons__row > .sh-skill-weapons__name {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    text-align: left;
+
+    input[type='text'] {
+      flex: 1 1 0;
+      width: 0;
+    }
+
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 }

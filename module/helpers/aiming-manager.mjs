@@ -6,8 +6,10 @@ import { ACTION_TAGS } from './action-tags.mjs';
 import { shootsFromHip } from './hip-fire.mjs';
 import { setForcedAimingArcOverlay } from './aiming-arc-overlay.mjs';
 import { resolveAimingArcZones } from './aiming-arc-zones.mjs';
-import { aimOf, aimStepsOf, aimSway, aimedPartOn } from './aim-steps.mjs';
-import { keepAimFor, kickAim } from './aim-action.mjs';
+import { aimOf, aimStepsOf, aimSway, aimedPartOn, recoilRing, recoilSway } from './aim-steps.mjs';
+import { aimSight } from './aim-sight.mjs';
+import { keepAimFor, kickAim, shotRecoil } from './aim-action.mjs';
+import { applyPush, pushThresholdOf } from './push.mjs';
 import {
   AP_PER_SECOND,
   FIRE_MODES,
@@ -35,6 +37,7 @@ import { activeStatusIds, endStatuses } from './status-lifecycle.mjs';
 import { announceCombatAction, beginCombatAction } from './actions/combat-action-log.mjs';
 import { reportAttack } from './actions/attack-report.mjs';
 import { shotApCost } from './weapon/attack-chain.mjs';
+import { skillSway, swayRadius, weaponSkillLevels, weaponSkillOf } from './weapon/weapon-skill.mjs';
 import { addShot, createAttackLog, formatNumber } from './weapon/attack-log.mjs';
 import { classifyBodyResult, worseBodyResult } from './weapon/hit-result.mjs';
 import {
@@ -139,16 +142,17 @@ function _accuracyScore(actor) {
   return Number.isFinite(n) && n > 0 ? n : 100;
 }
 
-function _wanderRadiusPx(actor) {
+/** Radius of the sway: accuracy, steps of aiming and how the weapon is handled (`_handlingSway`). */
+function _wanderRadiusPx(actor, handling) {
   const cfg = _aimingCfg();
   const ref = Math.max(0.001, Number(cfg.accuracyRefScore) || 100);
   const score = Math.max(1, _accuracyScore(actor));
-  return _gridSizePx() * (ref / score) * aimSway(aimStepsOf(actor)).radius;
+  return _gridSizePx() * swayRadius((ref / score) * aimSway(aimStepsOf(actor)).radius * handling.radius);
 }
 
 /** Time the aim takes to sway from one point to the next. */
-function _wanderDurationMs(actor) {
-  return Math.max(200, Number(_aimingCfg().wanderDurationMs) || 2000) * aimSway(aimStepsOf(actor)).time;
+function _wanderDurationMs(actor, handling) {
+  return Math.max(200, Number(_aimingCfg().wanderDurationMs) || 2000) * aimSway(aimStepsOf(actor)).time * handling.time;
 }
 
 function _turnRateDegPerSec(ergo) {
@@ -157,11 +161,6 @@ function _turnRateDegPerSec(ergo) {
   const min = Math.max(0, Number(cfg.turnRateMinDegPerSec) || 30);
   const overall = Math.max(0, Number(ergo?.overall ?? 100) || 100);
   return Math.max(min, base * (overall / 100));
-}
-
-function _laserLengthPx() {
-  const cells = Math.max(0.1, Number(_aimingCfg().laserLengthCells) || 6);
-  return cells * _gridSizePx();
 }
 
 function _randomPointInDisk(radius) {
@@ -414,7 +413,6 @@ export class AimingManager {
       ergonomics,
       weaponV3: { weaponItemUuid: weaponItem.uuid, lineId, modeId, hipFire },
     });
-    setForcedAimingArcOverlay(token, true, ergonomics);
     return true;
   }
   
@@ -443,7 +441,7 @@ export class AimingManager {
     const ergonomics = { ...eff.ergonomics, hipFire: cfg.hipFire === true };
     this.currentOptions.ergonomics = ergonomics;
     this._aimingErgo = ergonomics;
-    setForcedAimingArcOverlay(this.currentToken, true, ergonomics);
+    this._showArc();
     return true;
   }
 
@@ -644,10 +642,14 @@ export class AimingManager {
     this.currentPayload = payload;
     this.currentOptions = options;
     this._aimingErgo = options?.ergonomics ?? null;
+    // Recoil gathered in this attack, the lower half of the scale of `aim-steps.mjs`: a new attack starts from zero.
+    this._recoil = 0;
+    // Recoil on its way to take the next whole step of aiming (`spendRecoil`).
+    this._stepWear = 0;
 
     const aimingType = _normalizeAimingType(options?.type);
     if (aimingType === 'standard') {
-      setForcedAimingArcOverlay(token, true, this._aimingErgo);
+      this._showArc();
       this._startStandardAiming();
     } else {
       this._startSimpleAiming();
@@ -763,25 +765,87 @@ export class AimingManager {
     }
   }
 
+  /** The arc of the shooter stays while he aims. */
+  _showArc() {
+    setForcedAimingArcOverlay(this.currentToken, true, { ergonomics: this._aimingErgo, weaponItem: this._aimedWeapon() });
+  }
+
+  /** The weapon in the sights. */
+  _aimedWeapon() {
+    const uuid = this.currentOptions?.weaponV3?.weaponItemUuid;
+    return this.currentToken?.actor?.items?.find((item) => item.uuid === uuid) ?? null;
+  }
+
+  /** The ring of recoil around the cursor as it is now (`recoilRing`). */
+  _recoilRing() {
+    const actor = this.currentToken?.actor;
+    const item = this._aimedWeapon();
+    if (!actor || !item) return null;
+    const { lineId, modeId } = this.currentOptions.weaponV3;
+    const eff = resolveEffectiveAttackParams(getWeaponData(item), lineId, modeId);
+    return recoilRing(this._recoil, shotRecoil(actor, item, eff?.line?.recoil, this._stepWear).recoil, pushThresholdOf(actor));
+  }
+
+  /** What the skill with the weapon in the sights and the recoil gathered do to the sway. */
+  _handlingSway() {
+    const actor = this.currentToken?.actor;
+    const skill = skillSway(weaponSkillOf(actor, this._aimedWeapon()));
+    const recoil = recoilSway(this._recoil);
+    return { radius: skill.radius * recoil.radius, time: skill.time * recoil.time };
+  }
+
+  /** The aim starts for another point of the sway, from where it is now. */
+  _swayOn() {
+    const state = this._standardState;
+    const actor = this.currentToken?.actor;
+    if (!state) return;
+    state.handling = this._handlingSway();
+    state.ring = this._recoilRing();
+    state.sight = aimSight(weaponSkillLevels(actor, this._aimedWeapon()));
+    state.radius = _wanderRadiusPx(actor, state.handling);
+    state.fromX = state.localX;
+    state.fromY = state.localY;
+    const next = _randomPointInDisk(state.radius);
+    state.toX = next.x;
+    state.toY = next.y;
+    state.wanderStartedAt = Date.now();
+    state.wanderDurationMs = _wanderDurationMs(actor, state.handling);
+  }
+
+  /**
+   * The recoil of a shot shakes the aim: it takes steps of aiming away, then gathers. More than the shooter can stand
+   * on his feet with goes into a push and is gone.
+   * @private
+   * @param {Token} token the shooter
+   * @param {Item} weaponItem
+   * @param {{ enabled?: boolean, value?: number }} recoil
+   */
+  async _kick(token, weaponItem, recoil) {
+    const kick = await kickAim(token.actor, weaponItem, recoil, this._stepWear);
+    // The attack may have ended meanwhile.
+    if (this.currentToken !== token) return;
+    this._stepWear = kick.wear;
+    if (!(kick.recoil > 0)) return;
+    this._recoil += kick.recoil;
+    const push = await applyPush(token.actor, this._recoil);
+    if (push?.outcome) this._recoil = 0;
+    this._swayOn();
+  }
+
+  /**
+   * The recoil gathered is gone.
+   * @param {Actor} actor the shooter
+   */
+  calmRecoil(actor) {
+    if (this.currentToken?.actor !== actor) return;
+    this._recoil = 0;
+    this._stepWear = 0;
+    this._swayOn();
+  }
+
   _initStandardState() {
-    const pointerDeg = _pointerDeg(this.currentToken);
-    const radius = _wanderRadiusPx(this.currentToken?.actor);
-    const duration = _wanderDurationMs(this.currentToken?.actor);
-    const from = { x: 0, y: 0 };
-    const to = _randomPointInDisk(radius);
-    this._standardState = {
-      localX: 0,
-      localY: 0,
-      fromX: from.x,
-      fromY: from.y,
-      toX: to.x,
-      toY: to.y,
-      wanderStartedAt: Date.now(),
-      wanderDurationMs: duration,
-      lineDeg: pointerDeg,
-      clamped: false,
-      radius,
-    };
+    this._standardState = { localX: 0, localY: 0, lineDeg: _pointerDeg(this.currentToken), cursorDeg: _pointerDeg(this.currentToken), cursorOut: false };
+    this._swayOn();
   }
 
   _startAimingTicker() {
@@ -810,21 +874,14 @@ export class AimingManager {
     const token = this.currentToken;
     if (!state || !token) return;
 
-    state.radius = _wanderRadiusPx(token.actor);
+    state.radius = _wanderRadiusPx(token.actor, state.handling);
     const duration = Math.max(200, Number(state.wanderDurationMs) || 2000);
     const elapsed = Date.now() - Number(state.wanderStartedAt || 0);
-    let t = duration > 0 ? elapsed / duration : 1;
+    const t = duration > 0 ? elapsed / duration : 1;
     if (t >= 1) {
       state.localX = state.toX;
       state.localY = state.toY;
-      state.fromX = state.localX;
-      state.fromY = state.localY;
-      const next = _randomPointInDisk(state.radius);
-      state.toX = next.x;
-      state.toY = next.y;
-      state.wanderStartedAt = Date.now();
-      state.wanderDurationMs = _wanderDurationMs(token.actor);
-      t = 0;
+      this._swayOn();
     } else {
       state.localX = state.fromX + (state.toX - state.fromX) * t;
       state.localY = state.fromY + (state.toY - state.fromY) * t;
@@ -844,7 +901,9 @@ export class AimingManager {
     const pointerDeg = _pointerDeg(token);
     const { allowedPerSideDeg } = resolveAimingArcZones(token.actor, this._aimingErgo);
     const clampedAim = _clampDesiredToArcs(pointerDeg, desiredDeg, allowedPerSideDeg);
-    state.clamped = clampedAim.clamped;
+    const cursor = _clampDesiredToArcs(pointerDeg, Math.atan2(mouse.y - center.y, mouse.x - center.x) * (180 / Math.PI), allowedPerSideDeg);
+    state.cursorDeg = cursor.deg;
+    state.cursorOut = cursor.clamped;
     const rate = _turnRateDegPerSec(this._aimingErgo);
     state.lineDeg = _rotateTowardDeg(state.lineDeg, clampedAim.deg, rate * dt);
     const lineClamp = _clampDesiredToArcs(pointerDeg, state.lineDeg, allowedPerSideDeg);
@@ -908,45 +967,97 @@ export class AimingManager {
 
     const mouse = canvas?.mousePosition ?? { x: 0, y: 0 };
     const center = token.center;
+    const { sight } = state;
     const zoneR = Math.max(0, Number(state.radius) || 0);
-    const reticleX = mouse.x + state.localX;
-    const reticleY = mouse.y + state.localY;
     const cfg = _aimingCfg();
-    const laserLen = _laserLengthPx();
-    const rad = (Number(state.lineDeg) * Math.PI) / 180;
-    const endX = center.x + Math.cos(rad) * laserLen;
-    const endY = center.y + Math.sin(rad) * laserLen;
-    const color = Number(cfg.laserColor) || 0xff4444;
-    const width = Math.max(1, Number(cfg.laserWidth) || 2);
+    const zoom = Number(canvas?.stage?.scale?.x) || 1;
+    // An unskilled shooter does not feel where the barrel looks: the line is turned from the cursor to the real aim.
+    const lineDeg = state.cursorDeg + _signedDeltaDeg(state.cursorDeg, state.lineDeg) * sight.follow;
+    const rad = (lineDeg * Math.PI) / 180;
+    const lineFrom = Math.max(token.w, token.h) / 2;
+    const lineLen = sight.lineCells * _gridSizePx();
     const segments = Math.max(4, Math.floor(Number(cfg.laserSegments) || 14));
-    const zoneAlpha = Math.max(0, Math.min(1, Number(cfg.zoneDebugAlpha) || 0));
-    const zoneColor = Number(cfg.zoneDebugColor) || 0x88c8ff;
-    const reticleR = Math.max(2, Number(cfg.reticleRadiusPx) || 5);
-    const reticleColor = Number(cfg.reticleColor) || 0xff6666;
 
     g.clear();
-
-    if (zoneAlpha > 0 && zoneR > 0) {
-      const debugColor = state.clamped ? 0xe05252 : zoneColor;
-      g.lineStyle(1, debugColor, Math.max(zoneAlpha, state.clamped ? 0.45 : 0));
-      g.drawCircle(mouse.x, mouse.y, zoneR);
-    }
+    this._drawSwayArea(sight.haze, mouse.x, mouse.y, zoneR);
 
     for (let i = 0; i < segments; i += 1) {
-      const t0 = i / segments;
-      const t1 = (i + 1) / segments;
-      const a = 0.9 * (1 - t0);
-      g.lineStyle(width, color, a);
-      g.moveTo(center.x + (endX - center.x) * t0, center.y + (endY - center.y) * t0);
-      g.lineTo(center.x + (endX - center.x) * t1, center.y + (endY - center.y) * t1);
+      const r0 = lineFrom + (lineLen * i) / segments;
+      const r1 = lineFrom + (lineLen * (i + 1)) / segments;
+      g.lineStyle(cfg.laserWidth, cfg.laserColor, 0.9 * (1 - i / segments));
+      g.moveTo(center.x + Math.cos(rad) * r0, center.y + Math.sin(rad) * r0);
+      g.lineTo(center.x + Math.cos(rad) * r1, center.y + Math.sin(rad) * r1);
     }
 
-    g.lineStyle(2, reticleColor, 1);
-    g.drawCircle(reticleX, reticleY, reticleR);
-    g.moveTo(reticleX - reticleR - 3, reticleY);
-    g.lineTo(reticleX + reticleR + 3, reticleY);
-    g.moveTo(reticleX, reticleY - reticleR - 3);
-    g.lineTo(reticleX, reticleY + reticleR + 3);
+    // The cursor of the system is hidden while aiming
+    const mark = 6 / zoom;
+    g.lineStyle(1.5 / zoom, state.cursorOut ? cfg.outOfArcColor : cfg.cursorColor, 0.9);
+    g.moveTo(mouse.x - mark, mouse.y);
+    g.lineTo(mouse.x + mark, mouse.y);
+    g.moveTo(mouse.x, mouse.y - mark);
+    g.lineTo(mouse.x, mouse.y + mark);
+
+    if (sight.reticleAlpha > 0) {
+      const x = mouse.x + state.localX;
+      const y = mouse.y + state.localY;
+      const reticleR = cfg.reticleRadiusPx;
+      g.lineStyle(2, cfg.reticleColor, sight.reticleAlpha);
+      g.drawCircle(x, y, reticleR);
+      g.moveTo(x - reticleR - 3, y);
+      g.lineTo(x + reticleR + 3, y);
+      g.moveTo(x, y - reticleR - 3);
+      g.lineTo(x, y + reticleR + 3);
+    }
+    if (state.ring) this._drawRecoilRing(state.ring, mouse.x, mouse.y);
+  }
+
+  /**
+   * The area the aim sways in, as the shooter feels it.
+   * @private
+   * @param {number|null} haze `AimSight.haze`
+   */
+  _drawSwayArea(haze, x, y, radius) {
+    if (haze === null || !(radius > 0)) return;
+    const g = this.pointerGraphics;
+    const { swayAreaAlpha: alpha, swayAreaColor: color } = _aimingCfg();
+    if (!haze) {
+      g.lineStyle(1.5 / (Number(canvas?.stage?.scale?.x) || 1), color, alpha);
+      g.drawCircle(x, y, radius);
+      return;
+    }
+    // Rings side by side, the faintest at the edges of the haze
+    const rings = 12;
+    const width = (2 * haze * radius) / rings;
+    for (let i = 0; i < rings; i += 1) {
+      const t = ((i + 0.5) / rings) * 2 - 1;
+      g.lineStyle(width, color, alpha * 0.5 * (1 - haze) * (1 - t * t));
+      g.drawCircle(x, y, radius * (1 + haze * t));
+    }
+  }
+
+  /**
+   * The ring of recoil around the cursor (the reticle darts about too fast to watch): gathered, and paler what one more shot adds. It keeps its size on the screen at any zoom.
+   * @private
+   */
+  _drawRecoilRing(ring, x, y) {
+    const g = this.pointerGraphics;
+    const cfg = _aimingCfg();
+    const zoom = Number(canvas?.stage?.scale?.x) || 1;
+    const width = cfg.recoilRingWidthPx / zoom;
+    const radius = cfg.recoilRingRadiusPx / zoom;
+    const [calm, danger] = cfg.recoilRingColors.map((value) => Color.from(value));
+    const color = Number(calm.mix(danger, ring.filled));
+    const arc = (from, share, tint, alpha) => {
+      if (!(share > 0)) return;
+      const start = (from - 0.25) * 2 * Math.PI;
+      g.lineStyle(width, tint, alpha);
+      g.moveTo(x + Math.cos(start) * radius, y + Math.sin(start) * radius);
+      g.arc(x, y, radius, start, start + share * 2 * Math.PI);
+    };
+    const after = ring.filled + ring.next;
+    arc(after, 1 - after, 0x000000, 0.45);
+    arc(ring.filled, ring.next, ring.last ? Number(danger) : color, 0.5);
+    arc(0, ring.filled, color, 1);
   }
 
   /**
@@ -1529,13 +1640,13 @@ export class AimingManager {
       }
 
       // --- ОД ---------------------------------------------------------
-      // Action speed (COR) prices shots like every other action. In combat a shot the pool cannot pay is
+      // Action speed (COR) and skill price the first shot, the rate of fire the next ones. In combat a shot the pool cannot pay is
       // refused (`spendAp`): a burst or an auto series stops there, and nothing is consumed.
       const baseCost = first
         ? Math.max(0, eff.line.aiming) + Math.max(0, eff.line.trigger)
         : Math.max(0, eff.mode.fireDelayAp);
       const baseApCost = Math.ceil(baseCost);
-      const apCost = shotApCost(actor, baseCost);
+      const apCost = shotApCost(actor, weaponItem, baseCost, { first });
       if (apCost > 0 && actor?.type === 'character') {
         const { combatant } = await beginCombatAction(actor, token.document ?? null);
         let spend = null;
@@ -1656,7 +1767,7 @@ export class AimingManager {
       }
       // What this shot aimed at is settled before its recoil shakes the aim.
       const aim = aimOf(actor);
-      await kickAim(actor, eff.line.recoil);
+      await this._kick(token, weaponItem, eff.line.recoil);
       const volleyImpacts = await this._resolveVolleyImpacts(uids, {
         projectile,
         weaponItem,

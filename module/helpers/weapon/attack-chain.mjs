@@ -44,7 +44,7 @@ import { keepAimFor } from '../aim-action.mjs';
 import { STATUS_IDS } from '../status-effects.mjs';
 import { activeStatusIds } from '../status-lifecycle.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from '../hud-selection.mjs';
-import { ABILITY_NORM, applyActionSpeedToCost } from '../derived-stats.mjs';
+import { actorActionCost } from './weapon-skill.mjs';
 
 /**
  * The confirmation dialog of a costly attack chain is legacy: an attack no longer asks anything (the
@@ -59,39 +59,36 @@ function takeWeaponAp() {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 10;
 }
 
-function _actorCor(actor) {
-  const cor = Number(actor?.system?.abilities?.cor?.value);
-  return Number.isFinite(cor) ? cor : ABILITY_NORM;
-}
-
 /**
- * Chain steps priced for this actor: action speed (COR) applies to the steps like it does to every
- * other action, so the cost the button shows is the cost that is charged. `baseApCost` keeps the
- * price before the actor's speed (the combat log shows both).
+ * Chain steps priced for this actor: action speed (COR) and the skill with the weapon apply to the steps
+ * like they do to every other action, so the cost the button shows is the cost that is charged.
+ * `baseApCost` keeps the price before them (the combat log shows both).
  * @param {Actor|null|undefined} actor
+ * @param {Item|null} weaponItem
  * @param {AttackChainStep[]} steps
  * @returns {AttackChainStep[]}
  */
-function _priceSteps(actor, steps) {
-  const cor = _actorCor(actor);
+function _priceSteps(actor, weaponItem, steps) {
   return steps.map((s) => {
     const base = Math.max(0, Number(s.apCost) || 0);
-    return { ...s, baseApCost: base, apCost: applyActionSpeedToCost(base, cor) };
+    return { ...s, baseApCost: base, apCost: actorActionCost(actor, base, weaponItem) };
   });
 }
 
 /**
- * AP of a weapon timing (aiming + trigger of the first shot, the delay of a following shot of a series)
- * priced for this actor: action speed (COR) applies to shots like it does to every other action.
- * The same function prices the button and the charge. The real rate of fire (auto-fire timer, RPM)
- * is not touched: it stays on the global `AP_PER_SECOND`.
+ * AP of a shot, the same for the button and the charge. The first shot (aiming + trigger) is an action: action
+ * speed (COR) and the skill with the weapon price it. A following shot of a series costs what the rate of fire
+ * says, the same for everyone: the pace is set by the weapon, not by the finger.
  *
  * @param {Actor|null|undefined} actor
+ * @param {Item|null} weaponItem
  * @param {number} baseAp timing in AP, as the weapon defines it
+ * @param {{ first?: boolean }} [options]
  * @returns {number} whole AP
  */
-export function shotApCost(actor, baseAp) {
-  return applyActionSpeedToCost(Math.ceil(Math.max(0, Number(baseAp) || 0)), _actorCor(actor));
+export function shotApCost(actor, weaponItem, baseAp, { first = true } = {}) {
+  const base = Math.ceil(Math.max(0, Number(baseAp) || 0));
+  return first ? actorActionCost(actor, base, weaponItem) : base;
 }
 
 const AUTO_CONFIRM_FLAG = 'autoConfirmComplexActions';
@@ -248,7 +245,7 @@ export function buildAttackChain({ actor, weaponItem, lineId, modeId }) {
   // 5. Enter aiming UI (free when readied / readying disabled).
   steps.push({ kind: 'aim', label: _t('SPACEHOLDER.WeaponV3.Chain.Aim'), apCost: 0 });
 
-  const priced = _priceSteps(actor, steps);
+  const priced = _priceSteps(actor, weaponItem, steps);
   const totalAp = priced.reduce((sum, s) => sum + Math.max(0, Number(s.apCost) || 0), 0);
   return { ok: true, steps: priced, totalAp, weapon };
 }
@@ -260,13 +257,14 @@ export function buildAttackChain({ actor, weaponItem, lineId, modeId }) {
  * @param {object} weapon normalized v3 weapon
  * @param {string} lineId
  * @param {string} modeId
- * @param {Actor|null} [actor] whose action speed prices the shot
+ * @param {Actor|null} [actor] whose action speed and skill price the shot
+ * @param {Item|null} [weaponItem]
  * @returns {number} whole AP
  */
-export function firstShotAp(weapon, lineId, modeId, actor = null) {
+export function firstShotAp(weapon, lineId, modeId, actor = null, weaponItem = null) {
   const eff = resolveEffectiveAttackParams(weapon, lineId, modeId);
   if (!eff) return 0;
-  return shotApCost(actor, Math.max(0, Number(eff.line.aiming) || 0) + Math.max(0, Number(eff.line.trigger) || 0));
+  return shotApCost(actor, weaponItem, Math.max(0, Number(eff.line.aiming) || 0) + Math.max(0, Number(eff.line.trigger) || 0));
 }
 
 /**
@@ -696,7 +694,7 @@ export async function runWeaponAttack({ actor, weaponItem, token, lineId, modeId
   // The confirmation dialog is legacy and off (`CONFIRM_ATTACK_CHAIN_ENABLED`): the steps just run.
   if (CONFIRM_ATTACK_CHAIN_ENABLED && chain.totalAp > 0) {
     const title = `${weaponItem.name}: ${line?.name || _t('SPACEHOLDER.WeaponV3.Line.Default')} / ${mode?.name || _t('SPACEHOLDER.WeaponV3.Mode.Default')}`;
-    const shotAp = firstShotAp(chain.weapon, lineId, modeId, actor);
+    const shotAp = firstShotAp(chain.weapon, lineId, modeId, actor, weaponItem);
     const confirmed = await confirmAttackChain({
       actor,
       steps: describeChainForConfirm(chain.steps, shotAp),
@@ -712,7 +710,7 @@ export async function runWeaponAttack({ actor, weaponItem, token, lineId, modeId
     lineId,
     modeId,
     steps: chain.steps,
-    reserveAp: firstShotAp(chain.weapon, lineId, modeId, actor),
+    reserveAp: firstShotAp(chain.weapon, lineId, modeId, actor, weaponItem),
   });
   if (started) await _borrowWeaponForAttack({ actor, weaponItem, prevSelected, wasHeld });
   return started;
@@ -746,7 +744,7 @@ export function previewModeSwitchAp(weaponItem, lineId, modeId) {
   const { line, mode } = getWeaponLineMode(weapon, lineId, modeId);
   if (!line || !mode) return 0;
   const actor = weaponItem?.actor ?? weaponItem?.parent ?? null;
-  return _priceSteps(actor, _buildModeSwitchSteps(weapon, line, mode))
+  return _priceSteps(actor, weaponItem, _buildModeSwitchSteps(weapon, line, mode))
     .reduce((sum, s) => sum + Math.max(0, Number(s.apCost) || 0), 0);
 }
 
@@ -767,7 +765,7 @@ export async function switchWeaponMode({ actor, weaponItem, lineId, modeId }) {
   const { line, mode } = getWeaponLineMode(weapon, lineId, modeId);
   if (!line || !mode) return false;
 
-  const steps = _priceSteps(actor, _buildModeSwitchSteps(weapon, line, mode));
+  const steps = _priceSteps(actor, weaponItem, _buildModeSwitchSteps(weapon, line, mode));
   const aiming = game.spaceholder?.aimingManager;
   if (!steps.length) {
     await aiming?.syncWeaponV3Attack?.({ weaponItem, lineId, modeId });
@@ -806,10 +804,10 @@ export function previewItemAttack({ actor, item }) {
   const chain = buildAttackChain({ actor, weaponItem: item, lineId: attack.lineId, modeId: attack.modeId });
   if (!chain.ok) return { ok: false, reason: chain.reason, prepAp: 0, shotAp: 0, nextShotAp: 0, totalAp: 0, lineName, modeName };
 
-  const shotAp = firstShotAp(weapon, attack.lineId, attack.modeId, actor);
+  const shotAp = firstShotAp(weapon, attack.lineId, attack.modeId, actor, item);
   const eff = resolveEffectiveAttackParams(weapon, attack.lineId, attack.modeId);
   const series = eff?.mode?.fireMode && eff.mode.fireMode !== 'single';
-  const nextShotAp = series ? shotApCost(actor, eff.mode.fireDelayAp) : 0;
+  const nextShotAp = series ? shotApCost(actor, item, eff.mode.fireDelayAp, { first: false }) : 0;
   const totalAp = chain.totalAp + shotAp;
   const afford = canAffordAp(actor, totalAp);
   return {

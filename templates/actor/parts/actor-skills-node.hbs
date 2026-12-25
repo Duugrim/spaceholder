@@ -1,37 +1,22 @@
-{{!-- Skill tree node (preset or extra). Toggle branches with LMB; actions via RMB. --}}
-<li
-  class="sh-skill-node {{#if isExtra}}sh-skill-node--extra{{/if}} {{#unless hasChildren}}sh-skill-node--leaf{{/unless}}"
-  data-node-id="{{id}}"
-  data-depth="{{depth}}"
-  data-category="{{category}}"
-  {{#if isExtra}}data-extra="1"{{/if}}
-  {{#if collapsed}}data-collapsed="1"{{/if}}
->
-  <div class="sh-skill-row">
+{{!-- A skill in the list: the arrow folds its branch, the name chooses it. --}}
+<li class="sh-skill-node {{#if onPath}}is-path{{/if}}" data-depth="{{depth}}">
+  <div class="sh-skill-row {{#if selected}}is-selected{{/if}} {{#if children.length}}is-open{{/if}}">
     {{#if hasChildren}}
-    <button
-      type="button"
-      class="sh-skill-row__name is-branch {{#if nameEmpty}}sh-skill-row__name--empty{{/if}}"
-      data-node-id="{{id}}"
-      aria-expanded="{{#if collapsed}}false{{else}}true{{/if}}"
-    >
-      <i class="fas fa-chevron-right sh-skill-row__chevron" aria-hidden="true"></i>
-      <span class="sh-skill-row__label">{{label}}</span>
-    </button>
+    <button type="button" class="sh-skill-row__fold" data-skill-do="fold" data-id="{{id}}" data-collapsed="{{#if collapsed}}1{{/if}}"
+      aria-expanded="{{#if collapsed}}false{{else}}true{{/if}}" aria-label="{{localize 'SPACEHOLDER.Skills.ToggleBranch'}}"><i class="fas fa-chevron-{{#if collapsed}}right{{else}}down{{/if}}" aria-hidden="true"></i></button>
     {{else}}
-    <span class="sh-skill-row__name {{#if nameEmpty}}sh-skill-row__name--empty{{/if}}">
-      <span class="sh-skill-row__leaf-mark" aria-hidden="true"></span>
-      <span class="sh-skill-row__label">{{label}}</span>
-    </span>
+    <span class="sh-skill-row__leaf" aria-hidden="true"></span>
     {{/if}}
+    <button type="button" class="sh-skill-row__name" data-skill-do="select" data-id="{{id}}" {{#if hasChildren}}data-collapsed="{{#if collapsed}}1{{/if}}"{{/if}} {{#if selected}}aria-current="true"{{/if}}>
+      <span class="sh-skill-row__label">{{label}}</span>
+      {{#if inHands}}<i class="fas fa-hand sh-skill-row__hand" data-tooltip="{{localize 'SPACEHOLDER.Skills.InHands' name=inHands}}" aria-hidden="true"></i>{{/if}}
+    </button>
     <span class="sh-skill-row__level {{#unless level}}is-zero{{/unless}}">{{level}}</span>
-    <span class="sh-skill-row__effect">{{effect}}</span>
+    <span class="sh-skill-row__effect {{#unless level}}is-zero{{/unless}}">{{effect}}</span>
   </div>
-  {{#if hasChildren}}
-  <ul class="sh-skill-children" {{#if collapsed}}hidden{{/if}}>
-    {{#each children}}
-      {{> "systems/spaceholder/templates/actor/parts/actor-skills-node.hbs"}}
-    {{/each}}
+  {{#if children.length}}
+  <ul class="sh-skill-children">
+    {{#each children}}{{> "systems/spaceholder/templates/actor/parts/actor-skills-node.hbs"}}{{/each}}
   </ul>
   {{/if}}
 </li>

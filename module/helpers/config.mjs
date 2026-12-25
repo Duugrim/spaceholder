@@ -137,14 +137,21 @@ SPACEHOLDER.aiming = {
   wanderDurationMs: 2000,
   turnRateDegPerSec: 180,
   turnRateMinDegPerSec: 30,
-  laserLengthCells: 6,
   laserColor: 0xff4444,
   laserWidth: 2,
   laserSegments: 14,
-  zoneDebugAlpha: 0.22,
-  zoneDebugColor: 0x88c8ff,
+  /** The area of the sway and the mark of the cursor in it. */
+  swayAreaAlpha: 0.4,
+  swayAreaColor: 0x88c8ff,
+  cursorColor: 0xe8e6f0,
+  /** The cursor is where the shooter cannot turn the weapon. */
+  outOfArcColor: 0xe05252,
   reticleRadiusPx: 5,
   reticleColor: 0xff6666,
+  /** Ring of recoil around the cursor: size on the screen, colours from little recoil to a loss of balance. */
+  recoilRingRadiusPx: 18,
+  recoilRingWidthPx: 4,
+  recoilRingColors: [0xffd84a, 0xff3b30],
   boardAimingClass: 'spaceholder-aiming-standard',
 };
 

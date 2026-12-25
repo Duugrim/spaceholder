@@ -1,5 +1,7 @@
 import { resolveAimingArcZones } from './aiming-arc-zones.mjs';
-import { ARC_STYLE, arcSegments, fadeSlices } from './aiming-arc-style.mjs';
+import { ARC_STYLE, arcSlices } from './aiming-arc-style.mjs';
+import { aimSight } from './aim-sight.mjs';
+import { weaponSkillLevels } from './weapon/weapon-skill.mjs';
 import { screenUnit } from '../canvas/tag-plate.mjs';
 import { STATUS_IDS } from './status-effects.mjs';
 
@@ -9,8 +11,8 @@ const OVERLAY_KEY = 'aimingArcOverlay';
 const OVERLAY_Z_INDEX = -0.6;
 let _installed = false;
 const _forcedTokenKeys = new Set();
-/** tokenKey → normalized weapon ergonomics applied while force-shown. */
-const _forcedErgonomics = new Map();
+/** tokenKey → `{ ergonomics, weaponItem }` of the weapon aimed with, applied while force-shown. */
+const _forcedWeapons = new Map();
 
 function _tokenKey(token) {
   return String(token?.document?.uuid ?? token?.document?.id ?? token?.id ?? '');
@@ -82,6 +84,11 @@ function _fillSector(graphics, fromDeg, toDeg, radiusInner, radiusOuter, color, 
   graphics.endFill();
 }
 
+/** The weapon in hands that asks for a skill. */
+function _heldWeapon(actor) {
+  return actor?.items?.find((item) => item.system?.held && item.system.weapon?.skill) ?? null;
+}
+
 function _renderOverlay(token) {
   const container = _ensureOverlay(token);
   if (!container?.graphics) return;
@@ -91,8 +98,9 @@ function _renderOverlay(token) {
   const cfg = CONFIG?.SPACEHOLDER?.aimingArc ?? {};
   const colors = Array.isArray(cfg.overlayColors) ? cfg.overlayColors : [0x9b59ff, 0x46d36a, 0xf0d04a, 0xf39c3d, 0xe05252];
   const direction = Number(token.document?.getFlag(MODULE_NS, 'tokenpointerDirection') ?? 90);
-  const forcedErgo = _forcedErgonomics.get(_tokenKey(token)) ?? null;
-  const { zones, visiblePerSideDeg } = resolveAimingArcZones(token.actor, forcedErgo);
+  const { ergonomics = null, weaponItem = _heldWeapon(token.actor) } = _forcedWeapons.get(_tokenKey(token)) ?? {};
+  const { zones, visiblePerSideDeg } = resolveAimingArcZones(token.actor, ergonomics);
+  const { arcLevel: level } = aimSight(weaponSkillLevels(token.actor, weaponItem));
 
   // The size is the size on screen: a band of the same width at the same distance from the token at any zoom
   const unit = screenUnit();
@@ -104,17 +112,9 @@ function _renderOverlay(token) {
   container.angle = direction;
   container.visible = true;
 
-  // Local forward axis is +X. Both shoulders up/down around it, the zones edge to edge; the outermost zone of each
-  // shoulder (the red one) fades out into transparency.
-  for (const segment of arcSegments({ zones, visiblePerSideDeg })) {
-    const color = Number(colors[segment.zone] ?? 0xffffff);
-    if (segment.outer) {
-      for (const slice of fadeSlices(segment)) {
-        _fillSector(g, slice.from, slice.to, radiusInner, radiusOuter, color, ARC_STYLE.ALPHA * slice.alpha);
-      }
-    } else {
-      _fillSector(g, segment.from, segment.to, radiusInner, radiusOuter, color, ARC_STYLE.ALPHA);
-    }
+  // Local forward axis is +X. Both shoulders up/down around it, as well as the shooter tells the zones apart.
+  for (const slice of arcSlices({ zones, visiblePerSideDeg, colors, level })) {
+    _fillSector(g, slice.from, slice.to, radiusInner, radiusOuter, slice.color, ARC_STYLE.ALPHA * slice.alpha);
   }
 }
 
@@ -154,19 +154,19 @@ export function drawAimingArcOverlayForToken(token, hovered = token?.hover) {
 /**
  * @param {Token} token
  * @param {boolean} forced
- * @param {object|null} [ergonomics] weapon ergonomics to apply to the arcs
- *   while the overlay is force-shown (v3 aiming).
+ * @param {{ ergonomics: object|null, weaponItem: Item|null }} [weapon] what is aimed with: its ergonomics change the
+ *   arcs, the skill with it tells their zones apart
  */
-export function setForcedAimingArcOverlay(token, forced, ergonomics = null) {
+export function setForcedAimingArcOverlay(token, forced, weapon = null) {
   const key = _tokenKey(token);
   if (!key) return;
   if (forced) {
     _forcedTokenKeys.add(key);
-    if (ergonomics) _forcedErgonomics.set(key, ergonomics);
-    else _forcedErgonomics.delete(key);
+    if (weapon) _forcedWeapons.set(key, weapon);
+    else _forcedWeapons.delete(key);
   } else {
     _forcedTokenKeys.delete(key);
-    _forcedErgonomics.delete(key);
+    _forcedWeapons.delete(key);
   }
   drawAimingArcOverlayForToken(token, token?.hover);
 }
@@ -214,9 +214,17 @@ export function installAimingArcOverlayHooks() {
   Hooks.on('deleteToken', (tokenDoc) => {
     if (tokenDoc?.object) {
       _forcedTokenKeys.delete(_tokenKey(tokenDoc.object));
-      _forcedErgonomics.delete(_tokenKey(tokenDoc.object));
+      _forcedWeapons.delete(_tokenKey(tokenDoc.object));
       _destroyOverlay(tokenDoc.object);
     }
+  });
+
+  // The zones are told apart by the skill with the weapon in hands.
+  Hooks.on('updateActor', (_actor, changes) => {
+    if (changes.system?.skills) refreshAimingArcOverlays();
+  });
+  Hooks.on('updateItem', (item, changes) => {
+    if (item.actor && changes.system?.held !== undefined) refreshAimingArcOverlays();
   });
 
   // The steps of aiming narrow the arc.

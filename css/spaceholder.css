@@ -4204,14 +4204,6 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   }
 }
 
-.window-app.spaceholder,
-.spaceholder {
-  --sh-skill-metric-level: 50px;
-  --sh-skill-metric-effect: 52px;
-  --sh-skill-fold-ms: 150ms;
-  --sh-skill-tree-indent: 16px;
-  --sh-skill-tree-line: color-mix(in srgb, var(--sh-sheet-tab-accent) 58%, var(--sh-border));
-}
 .window-app.spaceholder .spaceholder-sheet-stack > .sheet-body.sheet-body--character-primary > .tab.active.skills,
 .spaceholder .spaceholder-sheet-stack > .sheet-body.sheet-body--character-primary > .tab.active.skills {
   overflow: hidden;
@@ -4227,388 +4219,583 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 .window-app.spaceholder .tab.skills > .sh-skills,
 .spaceholder .tab.skills > .sh-skills {
   flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #141414;
 }
-.window-app.spaceholder .sh-skills-layout,
-.spaceholder .sh-skills-layout {
-  flex: 1 1 auto;
-  min-width: 0;
+.window-app.spaceholder .sh-skills,
+.spaceholder .sh-skills {
+  --sh-sheet-tab-accent: #6b8a6e;
+  --sh-skill-metric: 50px;
+  --sh-skill-indent: 18px;
+  --sh-skill-line: color-mix(in srgb, var(--sh-sheet-tab-accent) 45%, var(--sh-border));
+  --sh-skill-path: color-mix(in srgb, var(--sh-sheet-tab-accent) 55%, #dfffe4);
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0;
-}
-.window-app.spaceholder .sh-skills-panel,
-.spaceholder .sh-skills-panel {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+  grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
-  border: 0;
-  border-radius: 0;
   background: #141414;
 }
-.window-app.spaceholder .sh-skills-panel--physical,
-.spaceholder .sh-skills-panel--physical {
-  border-right: 1px solid var(--sh-border);
-}
-.window-app.spaceholder .sh-skills-secondary,
-.spaceholder .sh-skills-secondary {
-  min-width: 0;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0;
-}
-.window-app.spaceholder .sh-skills-panel--mixed,
-.spaceholder .sh-skills-panel--mixed {
-  border-bottom: 1px solid var(--sh-border);
-}
-.window-app.spaceholder .sh-skills-panel__head,
-.spaceholder .sh-skills-panel__head {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--sh-skill-metric-level) var(--sh-skill-metric-effect);
-  align-items: center;
-  column-gap: 4px;
-  min-height: 38px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--sh-border);
-  background: color-mix(in srgb, var(--sh-surface-2) 94%, var(--sh-sheet-tab-accent));
-  cursor: context-menu;
-}
-.window-app.spaceholder .sh-skills-panel__title,
-.spaceholder .sh-skills-panel__title {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  color: var(--sh-text);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.025em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.window-app.spaceholder .sh-skills-panel__title > i,
-.spaceholder .sh-skills-panel__title > i {
-  flex: 0 0 auto;
-  width: 16px;
-  margin-right: 5px;
-  color: color-mix(in srgb, var(--sh-sheet-tab-accent) 74%, var(--sh-text-muted));
-  font-size: 12px;
-  text-align: center;
-}
-.window-app.spaceholder .sh-skills-panel__title-label,
-.spaceholder .sh-skills-panel__title-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.window-app.spaceholder .sh-skills-panel__add,
-.spaceholder .sh-skills-panel__add {
+.window-app.spaceholder .sh-skills button,
+.spaceholder .sh-skills button {
   appearance: none;
-  flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 0 0 auto;
+  width: auto;
+  min-height: 0;
+  margin: 0;
   padding: 0;
-  border: 1px solid var(--sh-border);
-  border-radius: var(--sh-radius-sm);
-  background: rgba(255, 255, 255, 0.045);
-  color: var(--sh-text-muted);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
+  color: var(--sh-text);
+  font: inherit;
+  line-height: 1.2;
   cursor: pointer;
 }
-.window-app.spaceholder .sh-skills-panel__add:hover,
-.spaceholder .sh-skills-panel__add:hover {
-  border-color: color-mix(in srgb, var(--sh-sheet-tab-accent) 75%, var(--sh-border));
-  background: color-mix(in srgb, var(--sh-sheet-tab-accent) 14%, rgba(255, 255, 255, 0.05));
-  color: #fff;
+.window-app.spaceholder .sh-skills button:focus-visible,
+.spaceholder .sh-skills button:focus-visible {
+  outline: 1px solid var(--sh-skill-path);
+  outline-offset: -1px;
 }
-.window-app.spaceholder .sh-skills-panel__add i,
-.spaceholder .sh-skills-panel__add i {
+.window-app.spaceholder .sh-skills button[aria-disabled=true],
+.spaceholder .sh-skills button[aria-disabled=true] {
+  cursor: default;
+}
+.window-app.spaceholder .sh-skills button i,
+.spaceholder .sh-skills button i {
   margin: 0;
-  font-size: 10px;
-  line-height: 1;
 }
-.window-app.spaceholder .sh-skills-panel__metric,
-.spaceholder .sh-skills-panel__metric {
-  color: var(--sh-text-dim);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-align: center;
-  text-transform: uppercase;
-}
-.window-app.spaceholder .sh-skills-panel__body,
-.spaceholder .sh-skills-panel__body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: 6px;
-  scrollbar-gutter: stable;
-}
-.window-app.spaceholder .sh-skill-tree,
-.window-app.spaceholder .sh-skill-children,
-.spaceholder .sh-skill-tree,
-.spaceholder .sh-skill-children {
+.window-app.spaceholder .sh-skills ul,
+.window-app.spaceholder .sh-skills li,
+.spaceholder .sh-skills ul,
+.spaceholder .sh-skills li {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.window-app.spaceholder .sh-skill-tree + .sh-skill-tree,
-.spaceholder .sh-skill-tree + .sh-skill-tree {
-  margin-top: 7px;
+.window-app.spaceholder .sh-skills .is-zero,
+.spaceholder .sh-skills .is-zero {
+  color: var(--sh-text-dim);
 }
-.window-app.spaceholder .sh-skill-tree--extras,
-.spaceholder .sh-skill-tree--extras {
-  padding-top: 6px;
-  border-top: 1px solid color-mix(in srgb, var(--sh-sheet-tab-accent) 25%, var(--sh-border));
+.window-app.spaceholder .sh-skills-list,
+.spaceholder .sh-skills-list {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--sh-border);
+}
+.window-app.spaceholder .sh-skills-filters,
+.spaceholder .sh-skills-filters {
+  flex: 0 0 34px;
+  display: flex;
+  border-bottom: 1px solid var(--sh-border);
+  background: color-mix(in srgb, var(--sh-surface-2) 94%, var(--sh-sheet-tab-accent));
+}
+.window-app.spaceholder .sh-skills-filters .sh-skills-filter,
+.spaceholder .sh-skills-filters .sh-skills-filter {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 6px;
+  border-right: 1px solid var(--sh-border);
+  color: var(--sh-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.window-app.spaceholder .sh-skills-filters .sh-skills-filter:last-child,
+.spaceholder .sh-skills-filters .sh-skills-filter:last-child {
+  border-right: 0;
+}
+.window-app.spaceholder .sh-skills-filters .sh-skills-filter:hover,
+.spaceholder .sh-skills-filters .sh-skills-filter:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+.window-app.spaceholder .sh-skills-filters .sh-skills-filter.is-active,
+.spaceholder .sh-skills-filters .sh-skills-filter.is-active {
+  background: color-mix(in srgb, var(--sh-sheet-tab-accent) 38%, transparent);
+  color: #fff;
+}
+.window-app.spaceholder .sh-skills-filters .sh-skills-filter i,
+.spaceholder .sh-skills-filters .sh-skills-filter i {
+  font-size: 11px;
+}
+.window-app.spaceholder .sh-skills-filters .sh-skills-filter--icon,
+.spaceholder .sh-skills-filters .sh-skills-filter--icon {
+  flex: 0 0 36px;
+}
+.window-app.spaceholder .sh-skills-columns,
+.window-app.spaceholder .sh-skill-row,
+.spaceholder .sh-skills-columns,
+.spaceholder .sh-skill-row {
+  display: grid;
+  align-items: center;
+}
+.window-app.spaceholder .sh-skills-columns,
+.spaceholder .sh-skills-columns {
+  flex: 0 0 20px;
+  grid-template-columns: minmax(0, 1fr) var(--sh-skill-metric) var(--sh-skill-metric);
+  padding: 0 6px;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  color: var(--sh-text-dim);
+  font-size: 10px;
+  text-align: center;
+}
+.window-app.spaceholder .sh-skills-scroll,
+.window-app.spaceholder .sh-skills-inspect,
+.spaceholder .sh-skills-scroll,
+.spaceholder .sh-skills-inspect {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.window-app.spaceholder .sh-skills-scroll,
+.spaceholder .sh-skills-scroll {
+  flex: 1 1 auto;
+  scrollbar-gutter: stable;
+  padding: 0 6px 6px;
+}
+.window-app.spaceholder .sh-skills-group__title,
+.spaceholder .sh-skills-group__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin: 0 -6px 3px;
+  padding: 0 8px;
+  border-block: 1px solid var(--sh-border);
+  background: var(--sh-surface-2);
+  color: var(--sh-text-muted);
+  font-size: 11px;
+}
+.window-app.spaceholder .sh-skills-group__title i,
+.spaceholder .sh-skills-group__title i {
+  color: var(--sh-skill-line);
 }
 .window-app.spaceholder .sh-skill-node,
 .spaceholder .sh-skill-node {
   position: relative;
   min-width: 0;
-  font-size: 13px;
 }
-.window-app.spaceholder .sh-skill-children,
-.spaceholder .sh-skill-children {
-  position: relative;
-  margin-left: 9px;
-  padding-left: var(--sh-skill-tree-indent);
+.window-app.spaceholder .sh-skills .sh-skill-children,
+.spaceholder .sh-skills .sh-skill-children {
+  padding-left: var(--sh-skill-indent);
 }
-.window-app.spaceholder .sh-skill-children > .sh-skill-node::before, .window-app.spaceholder .sh-skill-children > .sh-skill-node::after,
-.spaceholder .sh-skill-children > .sh-skill-node::before,
-.spaceholder .sh-skill-children > .sh-skill-node::after {
+.window-app.spaceholder .sh-skills .sh-skill-children > .sh-skill-node::before, .window-app.spaceholder .sh-skills .sh-skill-children > .sh-skill-node::after,
+.spaceholder .sh-skills .sh-skill-children > .sh-skill-node::before,
+.spaceholder .sh-skills .sh-skill-children > .sh-skill-node::after {
   content: "";
   position: absolute;
-  left: calc(-1 * var(--sh-skill-tree-indent));
+  left: -9px;
   pointer-events: none;
 }
-.window-app.spaceholder .sh-skill-children > .sh-skill-node::before,
-.spaceholder .sh-skill-children > .sh-skill-node::before {
+.window-app.spaceholder .sh-skills .sh-skill-children > .sh-skill-node::before,
+.spaceholder .sh-skills .sh-skill-children > .sh-skill-node::before {
   top: 0;
   bottom: 0;
-  border-left: 1px solid var(--sh-skill-tree-line);
+  width: 1px;
+  background: var(--sh-skill-line);
 }
-.window-app.spaceholder .sh-skill-children > .sh-skill-node::after,
-.spaceholder .sh-skill-children > .sh-skill-node::after {
-  top: 15px;
-  width: calc(var(--sh-skill-tree-indent) - 4px);
-  border-top: 1px solid var(--sh-skill-tree-line);
+.window-app.spaceholder .sh-skills .sh-skill-children > .sh-skill-node::after,
+.spaceholder .sh-skills .sh-skill-children > .sh-skill-node::after {
+  top: 13px;
+  width: 9px;
+  height: 1px;
+  background: var(--sh-skill-line);
 }
-.window-app.spaceholder .sh-skill-children > .sh-skill-node:last-child::before,
-.spaceholder .sh-skill-children > .sh-skill-node:last-child::before {
+.window-app.spaceholder .sh-skills .sh-skill-children > .sh-skill-node:last-child::before,
+.spaceholder .sh-skills .sh-skill-children > .sh-skill-node:last-child::before {
   bottom: auto;
-  height: 16px;
+  height: 14px;
+}
+.window-app.spaceholder .sh-skills .sh-skill-children > .sh-skill-node:has(~ .is-path)::before, .window-app.spaceholder .sh-skills .sh-skill-children > .sh-skill-node.is-path::after,
+.spaceholder .sh-skills .sh-skill-children > .sh-skill-node:has(~ .is-path)::before,
+.spaceholder .sh-skills .sh-skill-children > .sh-skill-node.is-path::after {
+  background: var(--sh-skill-path);
+}
+.window-app.spaceholder .sh-skills .sh-skill-children > .sh-skill-node.is-path::before,
+.spaceholder .sh-skills .sh-skill-children > .sh-skill-node.is-path::before {
+  background: linear-gradient(var(--sh-skill-path) 14px, var(--sh-skill-line) 14px);
 }
 .window-app.spaceholder .sh-skill-row,
 .spaceholder .sh-skill-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--sh-skill-metric-level) var(--sh-skill-metric-effect);
-  align-items: center;
-  column-gap: 4px;
-  min-height: 31px;
-  padding: 2px 4px;
-  border-radius: 5px;
-  cursor: context-menu;
-  transition: background 100ms ease;
-}
-.window-app.spaceholder .sh-skill-row::after,
-.spaceholder .sh-skill-row::after {
-  content: "";
-  position: absolute;
-  right: 4px;
-  bottom: 0;
-  left: 25px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.035);
-  pointer-events: none;
+  grid-template-columns: 18px minmax(0, 1fr) var(--sh-skill-metric) var(--sh-skill-metric);
+  height: 27px;
+  font-size: 13px;
 }
 .window-app.spaceholder .sh-skill-row:hover,
 .spaceholder .sh-skill-row:hover {
-  background: color-mix(in srgb, var(--sh-sheet-tab-accent) 10%, rgba(255, 255, 255, 0.045));
+  background: rgba(255, 255, 255, 0.05);
 }
-.window-app.spaceholder .sh-skill-node:not([data-collapsed]) > .sh-skill-row:has(+ .sh-skill-children)::before,
-.spaceholder .sh-skill-node:not([data-collapsed]) > .sh-skill-row:has(+ .sh-skill-children)::before {
-  content: "";
-  position: absolute;
-  left: 9px;
-  top: 50%;
-  bottom: -3px;
-  border-left: 1px solid var(--sh-skill-tree-line);
-  pointer-events: none;
+.window-app.spaceholder .sh-skill-row.is-selected,
+.spaceholder .sh-skill-row.is-selected {
+  background: color-mix(in srgb, var(--sh-sheet-tab-accent) 38%, transparent);
 }
-.window-app.spaceholder .sh-skill-node[data-depth="0"] > .sh-skill-row,
-.spaceholder .sh-skill-node[data-depth="0"] > .sh-skill-row {
-  min-height: 39px;
-  margin-bottom: 2px;
-  padding-right: 6px;
-  border-left: 2px solid color-mix(in srgb, var(--sh-sheet-tab-accent) 68%, var(--sh-border));
-  background: color-mix(in srgb, var(--sh-sheet-tab-accent) 12%, var(--sh-surface-2));
+.window-app.spaceholder .sh-skill-row .sh-skill-row__fold,
+.window-app.spaceholder .sh-skill-row .sh-skill-row__name,
+.spaceholder .sh-skill-row .sh-skill-row__fold,
+.spaceholder .sh-skill-row .sh-skill-row__name {
+  height: 100%;
 }
-.window-app.spaceholder .sh-skill-node[data-depth="0"] > .sh-skill-row::after,
-.spaceholder .sh-skill-node[data-depth="0"] > .sh-skill-row::after {
-  display: none;
+.window-app.spaceholder .sh-skill-row .sh-skill-row__fold,
+.spaceholder .sh-skill-row .sh-skill-row__fold {
+  color: var(--sh-text-muted);
+  font-size: 9px;
 }
-.window-app.spaceholder .sh-skill-node[data-depth="0"] > .sh-skill-row .sh-skill-row__label,
-.spaceholder .sh-skill-node[data-depth="0"] > .sh-skill-row .sh-skill-row__label {
-  font-size: 14px;
-  font-weight: 700;
+.window-app.spaceholder .sh-skill-row .sh-skill-row__fold:hover,
+.spaceholder .sh-skill-row .sh-skill-row__fold:hover {
+  color: #fff;
 }
-.window-app.spaceholder .sh-skill-row__name,
-.spaceholder .sh-skill-row__name {
-  appearance: none;
+.window-app.spaceholder .sh-skill-row .sh-skill-row__name,
+.spaceholder .sh-skill-row .sh-skill-row__name {
   min-width: 0;
-  width: auto;
-  min-height: 27px;
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  justify-self: stretch;
-  gap: 8px;
-  margin: 0;
-  padding: 0 4px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--sh-text);
-  font: inherit;
-  line-height: 1.2;
+  gap: 7px;
   text-align: left;
-  box-shadow: none;
-  user-select: none;
 }
-.window-app.spaceholder .sh-skill-row__name.is-branch,
-.spaceholder .sh-skill-row__name.is-branch {
-  cursor: pointer;
-  font-weight: 600;
+.window-app.spaceholder .sh-skill-node[data-depth="0"] > .sh-skill-row,
+.spaceholder .sh-skill-node[data-depth="0"] > .sh-skill-row {
+  font-weight: 700;
 }
-.window-app.spaceholder .sh-skill-row__name.is-branch:hover,
-.spaceholder .sh-skill-row__name.is-branch:hover {
+.window-app.spaceholder .sh-skill-node.is-path > .sh-skill-row .sh-skill-row__label,
+.spaceholder .sh-skill-node.is-path > .sh-skill-row .sh-skill-row__label {
   color: #fff;
 }
-.window-app.spaceholder .sh-skill-row__name.is-branch:focus-visible,
-.spaceholder .sh-skill-row__name.is-branch:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--sh-sheet-tab-accent) 75%, #fff);
-  outline-offset: -1px;
+.window-app.spaceholder .sh-skill-row__leaf,
+.spaceholder .sh-skill-row__leaf {
+  justify-self: center;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--sh-skill-line);
 }
 .window-app.spaceholder .sh-skill-row__label,
 .spaceholder .sh-skill-row__label {
-  min-width: 0;
   overflow: hidden;
-  font-size: 13px;
-  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.window-app.spaceholder .sh-skill-row__chevron,
-.spaceholder .sh-skill-row__chevron {
+.window-app.spaceholder .sh-skill-row__hand,
+.window-app.spaceholder .sh-skill-weapons__name > i,
+.spaceholder .sh-skill-row__hand,
+.spaceholder .sh-skill-weapons__name > i {
   flex: 0 0 auto;
-  width: 10px;
-  color: color-mix(in srgb, var(--sh-sheet-tab-accent) 75%, var(--sh-text-muted));
-  font-size: 9px;
-  text-align: center;
-  transform: rotate(0deg);
-  transition: transform var(--sh-skill-fold-ms) ease;
-}
-.window-app.spaceholder .sh-skill-node:not([data-collapsed]) > .sh-skill-row .sh-skill-row__chevron,
-.spaceholder .sh-skill-node:not([data-collapsed]) > .sh-skill-row .sh-skill-row__chevron {
-  transform: rotate(90deg);
-}
-.window-app.spaceholder .sh-skill-row__leaf-mark,
-.spaceholder .sh-skill-row__leaf-mark {
-  flex: 0 0 auto;
-  width: 5px;
-  height: 5px;
-  margin-left: 3px;
-  border: 1px solid color-mix(in srgb, var(--sh-sheet-tab-accent) 72%, var(--sh-text-dim));
-  border-radius: 50%;
-}
-.window-app.spaceholder .sh-skill-row__name--empty .sh-skill-row__label,
-.spaceholder .sh-skill-row__name--empty .sh-skill-row__label {
-  color: var(--sh-text-muted);
-  font-style: italic;
+  color: var(--sh-skill-path);
+  font-size: 11px;
 }
 .window-app.spaceholder .sh-skill-row__level,
 .window-app.spaceholder .sh-skill-row__effect,
 .spaceholder .sh-skill-row__level,
 .spaceholder .sh-skill-row__effect {
-  justify-self: center;
-  min-width: 36px;
-  padding: 2px 6px;
-  border: 1px solid var(--sh-border);
-  border-radius: var(--sh-radius-sm);
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  font-size: 11px;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
   text-align: center;
-  user-select: none;
 }
-.window-app.spaceholder .sh-skill-row__level.is-zero,
-.spaceholder .sh-skill-row__level.is-zero {
-  background: rgba(255, 255, 255, 0.035);
-  color: var(--sh-text-dim);
+.window-app.spaceholder .sh-skill-row__level,
+.spaceholder .sh-skill-row__level {
+  font-weight: 700;
 }
 .window-app.spaceholder .sh-skill-row__effect,
 .spaceholder .sh-skill-row__effect {
-  color: var(--sh-text);
-}
-.window-app.spaceholder .sh-skill-node--extra > .sh-skill-row .sh-skill-row__label,
-.spaceholder .sh-skill-node--extra > .sh-skill-row .sh-skill-row__label {
-  font-style: italic;
-}
-.window-app.spaceholder .sh-skill-node--extra > .sh-skill-row .sh-skill-row__leaf-mark,
-.spaceholder .sh-skill-node--extra > .sh-skill-row .sh-skill-row__leaf-mark {
-  border-radius: 1px;
-  transform: rotate(45deg);
+  color: var(--sh-text-muted);
 }
 .window-app.spaceholder .sh-skills-empty,
 .spaceholder .sh-skills-empty {
-  min-height: 100%;
+  padding: 4px 8px;
+  color: var(--sh-text-dim);
+  font-size: 12px;
+}
+.window-app.spaceholder .sh-skills .sh-skills-add,
+.spaceholder .sh-skills .sh-skills-add {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  height: 27px;
+  padding: 0 5px;
+  color: var(--sh-text-dim);
+  font-size: 12px;
+  text-align: left;
+}
+.window-app.spaceholder .sh-skills .sh-skills-add:hover,
+.spaceholder .sh-skills .sh-skills-add:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+.window-app.spaceholder .sh-skills .sh-skills-add i,
+.spaceholder .sh-skills .sh-skills-add i {
+  font-size: 9px;
+}
+.window-app.spaceholder .sh-skills-inspect .sh-skills-inspect__head,
+.spaceholder .sh-skills-inspect .sh-skills-inspect__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--sh-border);
+  background: color-mix(in srgb, var(--sh-surface-2) 94%, var(--sh-sheet-tab-accent));
+}
+.window-app.spaceholder .sh-skills-inspect input[type=text],
+.spaceholder .sh-skills-inspect input[type=text] {
+  min-width: 0;
+  height: 24px;
+  padding: 0 5px;
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-sm);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--sh-text);
+  font-size: 13px;
+}
+.window-app.spaceholder .sh-skills-inspect .sh-skills-inspect__name,
+.spaceholder .sh-skills-inspect .sh-skills-inspect__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  border-bottom: 0;
+  overflow: hidden;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.window-app.spaceholder .sh-skills-inspect input.sh-skills-inspect__name,
+.spaceholder .sh-skills-inspect input.sh-skills-inspect__name {
+  height: 30px;
+  border-bottom: 1px solid var(--sh-border);
+}
+.window-app.spaceholder .sh-skills-inspect .sh-skills-inspect__title,
+.spaceholder .sh-skills-inspect .sh-skills-inspect__title {
+  height: 24px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-block: 1px solid var(--sh-border);
+  background: var(--sh-surface-2);
+  color: var(--sh-text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 22px;
+}
+.window-app.spaceholder .sh-skills-inspect__total,
+.spaceholder .sh-skills-inspect__total {
+  flex: 0 0 auto;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.window-app.spaceholder .sh-skills .sh-skills-remove,
+.spaceholder .sh-skills .sh-skills-remove {
+  flex: 0 0 22px;
+  height: 22px;
+  color: var(--sh-text-dim);
+  font-size: 11px;
+}
+.window-app.spaceholder .sh-skills .sh-skills-remove:hover,
+.spaceholder .sh-skills .sh-skills-remove:hover {
+  color: #e5806f;
+}
+.window-app.spaceholder .sh-skills-inspect__level,
+.spaceholder .sh-skills-inspect__level {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.window-app.spaceholder .sh-skills .sh-skill-step,
+.spaceholder .sh-skills .sh-skill-step {
+  flex: 0 0 auto;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  padding: 20px;
-  color: var(--sh-text-dim);
-  font-size: 13px;
+}
+.window-app.spaceholder .sh-skills .sh-skill-step b,
+.spaceholder .sh-skills .sh-skill-step b {
+  min-width: 22px;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
-.window-app.spaceholder .sh-skills-empty i,
-.spaceholder .sh-skills-empty i {
-  color: color-mix(in srgb, var(--sh-sheet-tab-accent) 54%, var(--sh-text-dim));
-  font-size: 24px;
-  opacity: 0.72;
+.window-app.spaceholder .sh-skills .sh-skill-step button,
+.spaceholder .sh-skills .sh-skill-step button {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 9px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .window-app.spaceholder .sh-skill-row,
-  .window-app.spaceholder .sh-skill-row__chevron,
-  .spaceholder .sh-skill-row,
-  .spaceholder .sh-skill-row__chevron {
-    transition: none;
-  }
+.window-app.spaceholder .sh-skills .sh-skill-step button:hover:not([aria-disabled=true]),
+.spaceholder .sh-skills .sh-skill-step button:hover:not([aria-disabled=true]) {
+  border-color: var(--sh-skill-path);
+  color: #fff;
+}
+.window-app.spaceholder .sh-skills .sh-skill-step button[aria-disabled=true],
+.spaceholder .sh-skills .sh-skill-step button[aria-disabled=true] {
+  opacity: 0.35;
+}
+.window-app.spaceholder .sh-skills .sh-skills-inspect__level .sh-skill-step b,
+.spaceholder .sh-skills .sh-skills-inspect__level .sh-skill-step b {
+  min-width: 34px;
+  font-size: 20px;
+}
+.window-app.spaceholder .sh-skills .sh-skills-inspect__level .sh-skill-step button,
+.spaceholder .sh-skills .sh-skills-inspect__level .sh-skill-step button {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.window-app.spaceholder .sh-skills .sh-skill-pips,
+.spaceholder .sh-skills .sh-skill-pips {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 2px;
+  height: 16px;
+}
+.window-app.spaceholder .sh-skills .sh-skill-pips button,
+.spaceholder .sh-skills .sh-skill-pips button {
+  flex: 1 1 0;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.12);
+}
+.window-app.spaceholder .sh-skills .sh-skill-pips button.is-on,
+.spaceholder .sh-skills .sh-skill-pips button.is-on {
+  background: var(--sh-skill-path);
+}
+.window-app.spaceholder .sh-skills .sh-skill-pips button.is-blocked,
+.spaceholder .sh-skills .sh-skill-pips button.is-blocked {
+  background: rgba(255, 255, 255, 0.04);
+}
+.window-app.spaceholder .sh-skills .sh-skill-pips button:hover:not([aria-disabled=true]),
+.spaceholder .sh-skills .sh-skill-pips button:hover:not([aria-disabled=true]) {
+  filter: brightness(1.3);
+}
+.window-app.spaceholder .sh-skill-chain,
+.spaceholder .sh-skill-chain {
+  padding: 4px 0;
+}
+.window-app.spaceholder .sh-skills .sh-skill-chain__row,
+.spaceholder .sh-skills .sh-skill-chain__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 25px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.window-app.spaceholder .sh-skills .sh-skill-chain__row:hover,
+.spaceholder .sh-skills .sh-skill-chain__row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.window-app.spaceholder .sh-skill-chain__label,
+.spaceholder .sh-skill-chain__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.window-app.spaceholder .sh-skill-chain__level,
+.spaceholder .sh-skill-chain__level {
+  font-weight: 700;
+  text-align: center;
+}
+.window-app.spaceholder .sh-skill-chain__bar > span,
+.spaceholder .sh-skill-chain__bar > span {
+  display: block;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.window-app.spaceholder .sh-skill-chain__bar > span > span,
+.spaceholder .sh-skill-chain__bar > span > span {
+  display: block;
+  height: 100%;
+  background: var(--sh-skill-path);
+}
+.window-app.spaceholder .sh-skill-chain__gives,
+.spaceholder .sh-skill-chain__gives {
+  color: var(--sh-text-muted);
+  text-align: right;
+}
+.window-app.spaceholder .sh-skill-weapons,
+.spaceholder .sh-skill-weapons {
+  --sh-weapon-metrics: 44px 48px 48px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.window-app.spaceholder .sh-skill-weapons > .sh-skills-add,
+.spaceholder .sh-skill-weapons > .sh-skills-add {
+  padding-left: 12px;
+}
+.window-app.spaceholder .sh-skill-weapons--ranged,
+.spaceholder .sh-skill-weapons--ranged {
+  --sh-weapon-metrics: 44px 48px 48px 48px;
+}
+.window-app.spaceholder .sh-skill-weapons__head,
+.window-app.spaceholder .sh-skill-weapons__row,
+.spaceholder .sh-skill-weapons__head,
+.spaceholder .sh-skill-weapons__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px var(--sh-weapon-metrics);
+  align-items: center;
+  padding: 3px 8px 3px 12px;
+}
+.window-app.spaceholder .sh-skill-weapons__head > span,
+.window-app.spaceholder .sh-skill-weapons__row > span,
+.spaceholder .sh-skill-weapons__head > span,
+.spaceholder .sh-skill-weapons__row > span {
+  text-align: center;
+}
+.window-app.spaceholder .sh-skill-weapons__head,
+.spaceholder .sh-skill-weapons__head {
+  color: var(--sh-text-dim);
+  font-size: 10px;
+}
+.window-app.spaceholder .sh-skill-weapons__row,
+.spaceholder .sh-skill-weapons__row {
+  min-height: 30px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.window-app.spaceholder .sh-skill-weapons__row.is-held,
+.spaceholder .sh-skill-weapons__row.is-held {
+  background: color-mix(in srgb, var(--sh-sheet-tab-accent) 20%, transparent);
+}
+.window-app.spaceholder .sh-skill-weapons__row.is-unknown,
+.spaceholder .sh-skill-weapons__row.is-unknown {
+  color: var(--sh-text-muted);
+}
+.window-app.spaceholder .sh-skill-weapons__row > small,
+.spaceholder .sh-skill-weapons__row > small {
+  grid-column: 1/-1;
+  color: var(--sh-text-dim);
+  font-size: 11px;
+}
+.window-app.spaceholder .sh-skill-weapons__row > .sh-skill-weapons__name,
+.spaceholder .sh-skill-weapons__row > .sh-skill-weapons__name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-align: left;
+}
+.window-app.spaceholder .sh-skill-weapons__row > .sh-skill-weapons__name input[type=text],
+.spaceholder .sh-skill-weapons__row > .sh-skill-weapons__name input[type=text] {
+  flex: 1 1 0;
+  width: 0;
+}
+.window-app.spaceholder .sh-skill-weapons__row > .sh-skill-weapons__name > span,
+.spaceholder .sh-skill-weapons__row > .sh-skill-weapons__name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .window-app.spaceholder.sheet .spaceholder-sheet-stack > .sheet-body.sheet-body--character-primary > .tab.health.active,

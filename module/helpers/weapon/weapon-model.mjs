@@ -16,6 +16,7 @@
  * skips the mechanic entirely (НЕ то же самое, что value = 0).
  */
 
+import { clampSkillLevel } from '../skills/skills-const.mjs';
 import {
   shNum,
   shInt,
@@ -227,6 +228,7 @@ export function defaultErgonomics() {
     critZoneSize: { enabled: false, value: 100 },
     readying: { enabled: true, value: 0 },
     aimSteps: 1,
+    difficulty: 0,
   };
 }
 
@@ -361,6 +363,8 @@ export function normalizeErgonomics(raw) {
     critZoneSize: _toggleable(raw.critZoneSize, { enabled: false, value: 100 }),
     readying: _toggleable(raw.readying, { enabled: true, value: 0 }),
     aimSteps: Math.max(0, shInt(raw.aimSteps, d.aimSteps, 0)),
+    // The skill the weapon asks for, 0–10: what the shooter lacks counts against them (`weapon-skill.mjs`)
+    difficulty: clampSkillLevel(raw.difficulty),
   };
 }
 

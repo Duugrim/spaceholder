@@ -11,19 +11,14 @@ import { getSelectedItemIds, setSelectedItemIds } from '../helpers/hud-selection
 import { lootErrorText, lootPartnerToken, tokenOfActor } from '../helpers/item-piles-sh/loot-partner.mjs';
 import { ACTION_DRAG_TYPE, actionApShown, collectActorActions, executeActorAction, getActorActionPoints, listableActions, openItemInteractMenu, getFavoriteActionIds, toggleFavoriteAction } from '../helpers/actions/action-service.mjs';
 import { describeApCounter, ensureCharacterApSynced } from '../helpers/actions/transaction-ledger.mjs';
-import { openSimpleContextMenu, closeSimpleContextMenu } from '../helpers/simple-context-menu.mjs';
 import {
-  SKILL_CATEGORIES,
-  SKILL_LEVEL_MAX,
   addSkillExtra,
-  clampSkillLevel,
-  buildSkillsSheetContext,
-  getSkillLevel,
-  getSkillParentId,
-  readActorSkills,
   removeSkillExtra,
   setSkillLevel,
+  updateSkillExtra,
 } from '../helpers/skills/skills.mjs';
+import { buildSkillsSheetContext } from '../helpers/skills/skills-view.mjs';
+import { firstShotAp } from '../helpers/weapon/attack-chain.mjs';
 import { resolveCoverageEntryToActorSlots, getCoverageFace, coverageKey } from '../helpers/body-part-coverage.mjs';
 import { materialsManager } from '../helpers/damage/materials-manager.mjs';
 import {
@@ -46,9 +41,12 @@ import {
   getBlockFillPreview,
   normalizeAmmoConfig,
   normalizeWeaponV3,
+  resolveActiveWeaponAttack,
+  resolveEffectiveAttackParams,
 } from '../helpers/weapon/weapon-model.mjs';
 import {
   getAmmoItemChargePreview,
+  getWeaponData,
 } from '../helpers/weapon/weapon-ammo-runtime.mjs';
 import {
   activateFactionSheetSections,
@@ -292,11 +290,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       context.characterDispositionLabel = game.i18n.localize(this._characterDispositionLabelKey(this.actor));
       context.characterDispositionIconClass = this._characterDispositionIconClass(this.actor);
       context.sheetPrimaryTabs = CHARACTER_SHEET_PRIMARY_TABS;
-      this._skillFold ??= {};
-      context.skillsUi = buildSkillsSheetContext(this.actor, {
-        editable: this.isEditable,
-        fold: this._skillFold,
-      });
+      context.skillsUi = this._skillsContext();
     } else if (actorData.type === 'loot') {
       await this._prepareItems(context);
       context.sheetPrimaryTabs = LOOT_SHEET_PRIMARY_TABS;
@@ -3997,213 +3991,114 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     return (rr << 16) + (gg << 8) + bb;
   }
 
-  /**
-   * Dialog to add a free-form skill (name + level) or change a level.
-   * @param {{ title?: string, extra?: object|null, parentId?: string|null, category?: string, showName?: boolean, maxLevel?: number }} opts
-   * @returns {Promise<{ name?: string, level: number }|null>}
-   * @private
-   */
-  async _openSkillExtraDialog({
-    title,
-    extra = null,
-    parentId = null,
-    category = 'physical',
-    showName = true,
-    maxLevel = null,
-  } = {}) {
-    const DialogV2 = foundry?.applications?.api?.DialogV2;
-    if (!DialogV2?.wait) {
-      ui.notifications?.warn?.(game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.FreeAction.DialogUnavailable') ?? 'Dialog is unavailable');
-      return null;
-    }
+  /** What the user has chosen on the «Skills» tab, kept between renders. */
+  get _skillsView() {
+    return this.__skillsView ??= { selected: '', category: '', learned: false, fold: {}, scroll: [0, 0], focusName: false };
+  }
 
-    const resolvedParent = String(extra?.parentId ?? parentId ?? '').trim() || null;
-    const parsedMax = Number(maxLevel);
-    const cap = Number.isFinite(parsedMax)
-      ? Math.min(SKILL_LEVEL_MAX, Math.max(0, parsedMax))
-      : (resolvedParent ? getSkillLevel(this.actor, resolvedParent) : SKILL_LEVEL_MAX);
-    const content = await foundry.applications.handlebars.renderTemplate(
-      'systems/spaceholder/templates/actor/parts/actor-skills-extra-dialog.hbs',
-      {
-        name: String(extra?.name ?? '').trim(),
-        level: extra ? extra.level : 0,
-        maxLevel: cap,
-        category,
-        showName,
+  /** @private */
+  _skillsContext() {
+    return buildSkillsSheetContext(this.actor, {
+      ...this._skillsView,
+      editable: this.isEditable,
+      shotOf: (item) => {
+        const weapon = getWeaponData(item);
+        const { lineId, modeId } = resolveActiveWeaponAttack(weapon);
+        const recoil = resolveEffectiveAttackParams(weapon, lineId, modeId)?.line?.recoil;
+        return { ap: firstShotAp(weapon, lineId, modeId, this.actor, item), recoil: recoil?.enabled ? recoil.value : 0 };
       },
-    );
-
-    const titleText = title
-      || (showName
-        ? (resolvedParent
-          ? (game.i18n?.localize?.('SPACEHOLDER.Skills.AddChild') ?? 'Add child')
-          : (game.i18n?.localize?.('SPACEHOLDER.Skills.AddSkill') ?? 'Add skill'))
-        : (game.i18n?.localize?.('SPACEHOLDER.Skills.ChangeValue') ?? 'Change'));
-
-    let outcome = null;
-    await DialogV2.wait({
-      classes: ['spaceholder'],
-      window: { title: titleText, icon: showName ? 'fa-solid fa-plus' : 'fa-solid fa-pen' },
-      position: { width: 420 },
-      content,
-      buttons: [
-        {
-          action: 'save',
-          label: game.i18n?.localize?.('SPACEHOLDER.Actions.Save') ?? 'Save',
-          icon: 'fa-solid fa-check',
-          default: true,
-          callback: (dlgEvent) => {
-            const root =
-              dlgEvent?.currentTarget?.form ||
-              dlgEvent?.target?.form ||
-              dlgEvent?.currentTarget?.closest?.('form') ||
-              dlgEvent?.target?.closest?.('form') ||
-              dlgEvent?.currentTarget;
-            const name = String(root?.querySelector?.('[name="name"]')?.value ?? '').trim();
-            if (showName && !name) {
-              ui.notifications?.warn?.(game.i18n?.localize?.('SPACEHOLDER.Skills.NameRequired') ?? 'Name is required');
-              return;
-            }
-            const level = Math.min(clampSkillLevel(root?.querySelector?.('[name="level"]')?.value), cap);
-            outcome = showName ? { name, level } : { level };
-          },
-        },
-        {
-          action: 'cancel',
-          label: game.i18n?.localize?.('SPACEHOLDER.Actions.Cancel') ?? 'Cancel',
-          icon: 'fa-solid fa-times',
-        },
-      ],
     });
-    return outcome;
+  }
+
+  /** Draw the «Skills» tab again without the rest of the sheet. */
+  async _refreshSkills() {
+    const old = this.element?.querySelector('.sh-skills');
+    if (!old) return;
+    const html = await foundry.applications.handlebars.renderTemplate(
+      'systems/spaceholder/templates/actor/parts/actor-skills.hbs',
+      { skillsUi: this._skillsContext() },
+    );
+    const box = document.createElement('template');
+    box.innerHTML = html.trim();
+    old.replaceWith(box.content.firstElementChild);
+    this._bindSkillsSheet(this.element);
   }
 
   /**
-   * Skills tab: branch folding and RMB actions.
+   * Skills tab: choosing, folding, filters, levels and records.
    * @param {HTMLElement} el
    * @private
    */
   _bindSkillsSheet(el) {
-    if (!el || this.actor?.type !== 'character') return;
-    this._skillFold ??= {};
-    closeSimpleContextMenu();
-    const root = el.querySelector('.sh-skills');
-    if (!root) return;
+    const root = el?.querySelector('.sh-skills');
+    if (!root || this.actor?.type !== 'character') return;
+    const view = this._skillsView;
 
-    root.addEventListener('click', async (ev) => {
-      const addButton = ev.target?.closest?.('[data-action="sh-skill-add"]');
-      if (addButton && root.contains(addButton)) {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        if (!this.isEditable) return;
-        const category = String(addButton.dataset.category ?? '').trim();
-        if (!SKILL_CATEGORIES.includes(category)) return;
-        const draft = await this._openSkillExtraDialog({ parentId: null, category, showName: true });
-        if (!draft) return;
-        await addSkillExtra(this.actor, { parentId: null, category, name: draft.name, level: draft.level });
-        this.render(false);
-        return;
-      }
+    // A change of the actor draws the whole sheet: the panes stay where they were
+    const panes = root.querySelectorAll('[data-skills-scroll]');
+    const scroll = [...view.scroll];
+    const settle = () => {
+      panes.forEach((pane, i) => { pane.scrollTop = scroll[i]; });
+      if (view.focusName) [...root.querySelectorAll('.sh-skills-inspect [data-skill-name]')].at(-1)?.focus();
+    };
+    settle();
+    // After a render of the sheet the tab is shown a moment later: a hidden one neither scrolls nor takes focus
+    setTimeout(() => {
+      settle();
+      view.focusName = false;
+      panes.forEach((pane, i) => pane.addEventListener('scroll', () => { view.scroll[i] = pane.scrollTop; }, { passive: true }));
+    }, 0);
 
-      const name = ev.target?.closest?.('.sh-skill-row__name.is-branch');
-      if (!name || !root.contains(name)) return;
+    const actions = {
+      select: ({ id, collapsed }) => {
+        // The way to the skill chosen before stays open: the list does not jump under the cursor
+        root.querySelectorAll('[data-skill-do="fold"]').forEach(({ dataset }) => { view.fold[dataset.id] = dataset.collapsed === '1'; });
+        // The name of a skill already chosen opens and closes its branch
+        if (collapsed !== undefined && (view.selected === id || collapsed === '1')) view.fold[id] = collapsed !== '1';
+        if (view.selected !== id) view.scroll[1] = 0;
+        view.selected = id;
+      },
+      fold: ({ id, collapsed }) => { view.fold[id] = collapsed !== '1'; },
+      filter: ({ id }) => {
+        view.category = id;
+        view.scroll[0] = 0;
+      },
+      learned: () => { view.learned = !view.learned; },
+    };
+    const edits = {
+      level: ({ id, value }) => setSkillLevel(this.actor, id, value),
+      // The first level of a weapon carried but never learned makes the record
+      learn: ({ parent, name, value }) => addSkillExtra(this.actor, { parentId: parent, name, level: value }),
+      addModel: ({ parent }) => {
+        view.focusName = true;
+        return addSkillExtra(this.actor, { parentId: parent, name: '', level: 0 });
+      },
+      add: ({ category }) => {
+        // The change itself draws the sheet: the new record has to be chosen by then
+        const id = foundry.utils.randomID();
+        Object.assign(view, { selected: id, learned: false, focusName: true });
+        return addSkillExtra(this.actor, { id, category, name: '', level: 0 });
+      },
+      remove: ({ id }) => removeSkillExtra(this.actor, id),
+    };
+
+    root.addEventListener('click', (ev) => {
+      const button = ev.target.closest('[data-skill-do]');
+      if (!button) return;
       ev.preventDefault();
-      ev.stopImmediatePropagation();
-      const node = name.closest('.sh-skill-node');
-      const id = String(node?.dataset?.nodeId ?? name.dataset.nodeId ?? '').trim();
-      if (!id || !node) return;
-      const wasCollapsed = node.hasAttribute('data-collapsed');
-      this._skillFold[id] = !wasCollapsed;
-      const kids = node.querySelector(':scope > .sh-skill-children');
-      if (wasCollapsed) {
-        node.removeAttribute('data-collapsed');
-        kids?.removeAttribute('hidden');
-        name.setAttribute('aria-expanded', 'true');
-      } else {
-        node.setAttribute('data-collapsed', '1');
-        kids?.setAttribute('hidden', '');
-        name.setAttribute('aria-expanded', 'false');
-      }
-    }, true);
-
-    root.addEventListener('contextmenu', (ev) => {
-      const header = ev.target?.closest?.('.sh-skills-panel__head');
-      if (header && root.contains(header)) {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        if (!this.isEditable) return;
-        const category = String(header.dataset.category ?? '').trim() || 'mixed';
-        const title = header.querySelector('.sh-skills-panel__title')?.textContent?.trim()
-          || (game.i18n?.localize?.('SPACEHOLDER.Skills.AddSkill') ?? 'Add skill');
-        openSimpleContextMenu(ev, {
-          title,
-          items: [{
-            id: 'add',
-            label: game.i18n?.localize?.('SPACEHOLDER.Skills.AddSkill') ?? 'Add skill',
-            run: async () => {
-              const draft = await this._openSkillExtraDialog({ parentId: null, category, showName: true });
-              if (!draft) return;
-              await addSkillExtra(this.actor, { parentId: null, category, name: draft.name, level: draft.level });
-              this.render(false);
-            },
-          }],
-        });
-        return;
-      }
-
-      const row = ev.target?.closest?.('.sh-skill-row');
-      if (!row || !root.contains(row)) return;
-      ev.preventDefault();
-      ev.stopImmediatePropagation();
-      if (!this.isEditable) return;
-      const node = row.closest('.sh-skill-node');
-      const id = String(node?.dataset?.nodeId ?? '').trim();
-      if (!id || !node) return;
-      const isExtra = node.hasAttribute('data-extra');
-      const category = String(node.dataset.category ?? '').trim() || 'physical';
-      const label = row.querySelector('.sh-skill-row__label')?.textContent?.trim() || id;
-      const extra = isExtra ? readActorSkills(this.actor).extras.find((e) => e.id === id) : null;
-      const parentId = extra?.parentId || getSkillParentId(id);
-      const items = [
-        {
-          id: 'change',
-          label: game.i18n?.localize?.('SPACEHOLDER.Skills.ChangeValue') ?? 'Change',
-          run: async () => {
-            const cap = parentId ? getSkillLevel(this.actor, parentId) : SKILL_LEVEL_MAX;
-            const draft = await this._openSkillExtraDialog({
-              extra: { level: getSkillLevel(this.actor, id) },
-              showName: false,
-              maxLevel: cap,
-            });
-            if (!draft) return;
-            await setSkillLevel(this.actor, id, draft.level);
-            this.render(false);
-          },
-        },
-        {
-          id: 'add',
-          label: game.i18n?.localize?.('SPACEHOLDER.Skills.AddChild') ?? 'Add child',
-          run: async () => {
-            const draft = await this._openSkillExtraDialog({ parentId: id, category, showName: true });
-            if (!draft) return;
-            this._skillFold[id] = false;
-            await addSkillExtra(this.actor, { parentId: id, category, name: draft.name, level: draft.level });
-            this.render(false);
-          },
-        },
-      ];
-      if (isExtra) {
-        items.push({
-          id: 'remove',
-          label: game.i18n?.localize?.('SPACEHOLDER.Skills.RemoveExtra') ?? 'Remove',
-          run: async () => {
-            await removeSkillExtra(this.actor, id);
-            this.render(false);
-          },
-        });
-      }
-      openSimpleContextMenu(ev, { title: label, items });
-    }, true);
+      ev.stopPropagation();
+      const { skillDo, ...args } = button.dataset;
+      if (actions[skillDo]) {
+        actions[skillDo](args);
+        void this._refreshSkills();
+      } else if (this.isEditable && button.getAttribute('aria-disabled') !== 'true') void edits[skillDo]?.(args);
+    });
+    root.addEventListener('change', (ev) => {
+      const input = ev.target.closest('[data-skill-name]');
+      if (!input) return;
+      ev.stopPropagation();
+      void updateSkillExtra(this.actor, input.dataset.skillName, { name: input.value });
+    });
   }
 }
 

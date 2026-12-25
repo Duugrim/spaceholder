@@ -24,6 +24,14 @@ export function stabilityOfActor(actor) {
 }
 
 /**
+ * @param {Actor} actor
+ * @returns {number} a push above it puts the actor off balance
+ */
+export function pushThresholdOf(actor) {
+  return PUSH_THRESHOLD * stabilityOfActor(actor);
+}
+
+/**
  * Push an actor. Pushes do not add up: each is judged alone. The dead and the dying do not stand on their feet.
  * @param {Actor} actor one the user may change
  * @param {number} push

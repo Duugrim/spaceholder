@@ -1547,6 +1547,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       { label: L('SPACEHOLDER.WeaponV3.Ergo.CritZoneSize'), display: _wv3FmtToggleable(ergo?.critZoneSize, '%') },
       { label: L('SPACEHOLDER.WeaponV3.Ergo.Readying'), display: _wv3FmtToggleable(ergo?.readying) },
       { label: L('SPACEHOLDER.WeaponV3.Ergo.AimSteps'), display: String(ergo?.aimSteps ?? 0) },
+      { label: L('SPACEHOLDER.WeaponV3.Ergo.Difficulty'), display: String(ergo?.difficulty ?? 0) },
     ];
   }
 

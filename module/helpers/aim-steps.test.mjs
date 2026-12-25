@@ -3,7 +3,8 @@
  *   node module/helpers/aim-steps.test.mjs
  */
 
-import { AIM_FLAG, PURPLE_DEG_PER_STEP, aimOf, aimStepsOf, aimSway, aimedPartOn, narrowArcs, stepsLostToRecoil } from './aim-steps.mjs';
+import { AIM_FLAG, PURPLE_DEG_PER_STEP, aimOf, aimStepsOf, aimSway, aimedPartOn, narrowArcs, recoilRing, recoilSway, spendRecoil, unheldRecoil } from './aim-steps.mjs';
+import { judgePush } from './stability.mjs';
 import { resolveAimingArcZones } from './aiming-arc-zones.mjs';
 
 let failed = 0;
@@ -38,10 +39,34 @@ assert('zones after a step', aimed.zones.join() === '2,2.5,7.5,12.5,15' && aimed
 assert('the aim sways less and slower', near(aimSway(2).radius, 0.7225) && near(aimSway(2).time, 1.3225) && aimSway(0).radius === 1);
 
 const recoil = (value) => ({ enabled: true, value });
-assert('recoil: AR 1, AK 2, Barrett 12', [3, 4, 14].map((v) => stepsLostToRecoil(recoil(v))).join() === '1,2,12');
-assert('recoil: held whole', stepsLostToRecoil(recoil(2)) === 0 && stepsLostToRecoil(recoil(0)) === 0);
-assert('recoil: a strong shooter holds more', stepsLostToRecoil(recoil(4), 400) === 0 && stepsLostToRecoil(recoil(4), 150) === 2);
-assert('recoil: switched off or absent', stepsLostToRecoil({ enabled: false, value: 9 }) === 0 && stepsLostToRecoil(null) === 0);
+assert('recoil: all of it when nothing is held', near(unheldRecoil(recoil(4), { skill: -5 }), 4));
+assert('recoil: a third when just held', Math.abs(unheldRecoil(recoil(2)) / 2 - 0.326) < 1e-3);
+assert('recoil: skill, strength and stability hold more', [{ skill: 5 }, { str: 400 }, { stability: 2 }]
+  .every((shooter) => unheldRecoil(recoil(4), shooter) < unheldRecoil(recoil(4)) * 0.6));
+assert('recoil: a master hardly has any, but never none', unheldRecoil(recoil(4), { skill: 10 }) < 0.2
+  && unheldRecoil(recoil(4), { skill: 10, str: 400, stability: 3 }) > 0);
+assert('recoil: switched off or absent', unheldRecoil({ enabled: false, value: 9 }) === 0 && unheldRecoil(null) === 0 && unheldRecoil(recoil(0)) === 0);
+assert('recoil: takes whole steps, the rest is kept for the next shot', JSON.stringify(spendRecoil(1.5, 3)) === '{"stepsLost":1,"wear":0.5,"recoil":0}'
+  && JSON.stringify(spendRecoil(0.5, 2, 0.5)) === '{"stepsLost":1,"wear":0,"recoil":0}');
+assert('recoil: past the steps gathers by half', JSON.stringify(spendRecoil(5, 1)) === '{"stepsLost":1,"wear":0,"recoil":2}' && spendRecoil(5, 0).recoil === 2.5);
+assert('ring: nothing gathered', recoilRing(0, 2, 6) === null);
+assert('ring: gathered and the next shot', JSON.stringify(recoilRing(3, 1.5, 6)) === '{"filled":0.5,"next":0.25,"last":false}');
+assert('ring: the next shot closes it', JSON.stringify(recoilRing(4.5, 3, 6)) === '{"filled":0.75,"next":0.25,"last":true}');
+assert('ring: thrown by the very first shot', recoilRing(0, 7, 6).last === true && recoilRing(0, 7, 6).next === 1);
+assert('recoil: wider and as many times faster', recoilSway(4).radius === 2 && recoilSway(4).time === 0.5 && recoilSway(0).radius === 1);
+{
+  /** The shot that puts the shooter off balance; 0: never. */
+  const lostAt = (value, skill, stability = 1) => {
+    let sum = 0;
+    for (let shot = 1; shot <= 100; shot += 1) {
+      sum += spendRecoil(unheldRecoil(recoil(value), { skill, stability }), 0).recoil;
+      if (judgePush(sum, stability)) return shot;
+    }
+    return 0;
+  };
+  const table = [[4, 1], [7, 1], [14, 1], [14, 2]].map(([value, stability]) => [0, 5, 10].map((skill) => lostAt(value, skill, stability)).join());
+  assert('recoil: the table of the card', table.join(' ') === '5,17,81 3,4,9 1,2,2 3,4,9', table);
+}
 
 const aim = { steps: 2, targetUuid: 'T1', part: 'head#1', partName: 'Голова' };
 assert('the part counts on its token only', aimedPartOn(aim, 'T1').slot === 'head#1' && aimedPartOn(aim, 'T2') === null);

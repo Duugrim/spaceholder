@@ -17,7 +17,7 @@ function n(id, weight, opts = {}, children = []) {
 const cls = (id, weight = 4) => n(id, weight, { allowCustom: true });
 
 /**
- * Draft physical skill trees (combat + physical development).
+ * Physical skill trees (combat + physical training).
  * Source of truth at runtime; mirrored in `data/skills/physical-tree.json`.
  */
 export const PHYSICAL_SKILL_TREES = Object.freeze([
@@ -64,7 +64,14 @@ export const PHYSICAL_SKILL_TREES = Object.freeze([
     ]),
   ]),
   n('physdev', 1, {}, [
-    n('physdev.light', 1.5),
-    n('physdev.heavy', 1.5),
+    n('physdev.athletics', 1.5),
+    n('physdev.acrobatics', 1.5),
+    n('physdev.endurance', 1.5),
   ]),
+]);
+
+/** Skills of the mixed category that the system knows by name; the rest are free records. */
+export const MIXED_SKILL_TREES = Object.freeze([
+  n('lockpicking', 1),
+  n('hacking', 1),
 ]);

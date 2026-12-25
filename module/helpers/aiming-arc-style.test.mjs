@@ -5,7 +5,7 @@
  * Each case prints a single PASS/FAIL line. Process exits with code 1 if any assertion fails.
  */
 
-import { ARC_STYLE, arcSegments, fadeSlices } from './aiming-arc-style.mjs';
+import { ARC_STYLE, arcSegments, arcSlices } from './aiming-arc-style.mjs';
 
 let failed = 0;
 
@@ -56,36 +56,43 @@ assert('segments: no zones, no arcs', arcSegments({ zones: [], visiblePerSideDeg
 assert('segments: a single zone is the outer one', arcSegments({ zones: [20], visiblePerSideDeg: 90 }).every((seg) => seg.outer));
 
 // ---------------------------------------------------------------------------------------------
-// Fade
+// The arc as it is seen
 // ---------------------------------------------------------------------------------------------
 
-const red = side(1).at(-1);
-const slices = fadeSlices(red);
-assert('fade: slices lie edge to edge over the whole zone', near(slices[0].from, red.from) && near(slices.at(-1).to, red.to)
-  && slices.every((s, i) => i === 0 || near(s.from, slices[i - 1].to)));
-assert('fade: from near the axis outwards the opacity only falls', slices.every((s, i) => i === 0 || s.alpha < slices[i - 1].alpha));
-assert('fade: it starts almost full and ends almost nothing', slices[0].alpha > 0.99 && slices.at(-1).alpha < 0.01, [slices[0].alpha, slices.at(-1).alpha]);
-assert('fade: the opacity stays within [0, 1]', slices.every((s) => s.alpha >= 0 && s.alpha <= 1));
-assert('fade: smooth — no step between neighbours bigger than a tenth', slices.every((s, i) => i === 0 || (slices[i - 1].alpha - s.alpha) < 0.1));
-assert('fade: it is the zone that is cut, not the angles shifted (36° in about one-degree slices)', slices.length === 36);
-assert('fade: a narrow zone still gets the minimum number of slices', fadeSlices({ side: 1, from: 0, to: 2, sweep: 2 }).length === ARC_STYLE.FADE_MIN_SLICES);
-assert('fade: a wide zone is capped', fadeSlices({ side: 1, from: 0, to: 300, sweep: 300 }).length === ARC_STYLE.FADE_MAX_SLICES);
-assert('fade: on the other shoulder the near end is at the axis too', (() => {
-  const left = side(-1).at(-1);
-  const sl = fadeSlices(left);
-  return sl[0].alpha > 0.99 && near(sl[0].to, left.to) && near(sl.at(-1).from, left.from) && sl.every((s) => s.from < s.to);
+const colors = [0x9b59ff, 0x46d36a, 0xf0d04a, 0xf39c3d, 0xe05252];
+const [purple, green, yellow, orange, red] = colors;
+const seenAt = (level, widths = zones) => arcSlices({ zones: widths, visiblePerSideDeg: 180, colors, level }).filter((s) => s.from >= 0);
+const colorAt = (level, deg, widths) => seenAt(level, widths).find((s) => s.from <= deg && deg < s.to)?.color;
+const pure = (level, widths) => colors.filter((color) => seenAt(level, widths).some((s) => s.color === color));
+
+assert('seen: without skill there is no arc', arcSlices({ zones, visiblePerSideDeg: 180, colors, level: 0 }).length === 0);
+for (let level = 1; level <= 10; level += 1) {
+  const slices = seenAt(level);
+  assert(`seen at ${level}: edge to edge over the whole reach`, near(slices[0].from, 0) && near(slices.at(-1).to, 91)
+    && slices.every((s, i) => s.from < s.to && (i === 0 || near(s.from, slices[i - 1].to))));
+  assert(`seen at ${level}: fades outwards smoothly to nothing`, slices[0].alpha === 1 && slices.at(-1).alpha < 0.01
+    && slices.every((s, i) => i === 0 || (slices[i - 1].alpha - s.alpha >= 0 && slices[i - 1].alpha - s.alpha < 0.1)));
+}
+assert('seen: the shoulders mirror each other', (() => {
+  const both = arcSlices({ zones, visiblePerSideDeg: 180, colors, level: 4 });
+  const left = both.filter((s) => s.to <= 0);
+  return left.length === both.length / 2 && seenAt(4).every((s, i) => near(s.from, -left[i].to) && s.color === left[i].color);
 })());
-
-// ---------------------------------------------------------------------------------------------
-// Look
-// ---------------------------------------------------------------------------------------------
+assert('seen at 1: one plain colour', seenAt(1).every((s) => s.color === ARC_STYLE.PLAIN_COLOR));
+assert('seen at 2: green into orange', pure(2).join() === [green, orange].join() && ![green, orange].includes(colorAt(2, 7.5)));
+assert('seen at 3: a clear green, yellow into orange', pure(3).join() === [green, yellow, orange].join()
+  && colorAt(3, 6.9) === green && colorAt(3, 7.1) === yellow && ![yellow, orange].includes(colorAt(3, 25)));
+assert('seen at 4: orange into red', colorAt(4, 24.9) === yellow && colorAt(4, 25.1) === orange && ![orange, red].includes(colorAt(4, 55.2)));
+assert('seen at 5: every ordinary zone is clear, no crit zone yet', colorAt(5, 54.9) === orange && colorAt(5, 55.1) === red && !pure(5).includes(purple));
+const wide = [10, 10, 18, 30, 36];
+assert('seen from 6: the crit zone, its border clearer with every level', [6, 7, 8, 9].every((level) => pure(level, wide).includes(purple)
+  && ![purple, green].includes(colorAt(level, 9.9, wide))) && colorAt(6, 7, wide) !== purple && colorAt(9, 7, wide) === purple);
+assert('seen at 10: everything is clear', colorAt(10, 9.9, wide) === purple && colorAt(10, 10.1, wide) === green && seenAt(10).filter((s) => s.alpha === 1).length === 4);
+assert('seen from the hip: no green to see', !pure(3, [0, 0, 24, 30, 36]).includes(green) && pure(2, [0, 0, 24, 30, 36]).join() === `${orange}`);
 
 assert('look: translucent, as it was', ARC_STYLE.ALPHA === 0.56);
 assert('look: the old thickness is kept, and the old distance from the token at zoom 1 (a 100 px token: 50 + 50 = its size)',
   ARC_STYLE.THICKNESS === 44 && ARC_STYLE.GAP === 50);
 
-if (failed) {
-  console.log(`\n${failed} assertion(s) failed`);
-  process.exit(1);
-}
-console.log('\nall passed');
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);
