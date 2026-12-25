@@ -8,7 +8,7 @@
 
 ## Как сейчас
 
-Цену меняет только COR: `shotApCost` в `module/helpers/weapon/attack-chain.mjs`, `round(база / m)`, `m = 2·COR / (COR + 100)`. Скидка идёт и на каждую пулю очереди, поэтому ловкий выпускает больше, чем может оружие. Множитель навыка — `getSkillEffect`; точка правки одна, кнопка «Атаковать» и списание берут цену оттуда.
+Сделано, проверено в Foundry: `actorActionCost` и `shotApCost`, см. `docs/code/reference/SKILLS.md`.
 
 ## Проверить руками
 

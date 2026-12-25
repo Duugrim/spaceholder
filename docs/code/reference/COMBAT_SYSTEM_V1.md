@@ -94,6 +94,7 @@ Off-turn actions are still logged into the action table under `turnStartIndex: 0
 - going below zero in combat with a GM's consent or by a character trait is not done yet (card «Механика овердрафта»)
 - coordination adjustment (action speed):
   - for positive base cost: `max(1, round(baseCost / m))`, `m = 2·COR / (COR + 100)`
+  - what is done with a weapon is also multiplied by the skill factor (`SKILLS.md`); following shots of a series are not adjusted at all
   - negative base costs stay negative
   - movement is not adjusted: its cost is distance × `system.speed`
 - every official turn start refills the pool; a round has three starts per character (`params.turnStarts`), so a round is ≈ 30 s of personal time
