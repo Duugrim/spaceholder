@@ -13,7 +13,7 @@ This document describes the implemented V1 combat architecture for SpaceHolder.
 ## Goals
 
 - Apply combat events to runtime state (flags on the `Combat` document) as they occur.
-- Use a hybrid multi-writer model: initiator produces an event, GM applies it authoritatively (including via socket for non-GM clients).
+- Use a hybrid multi-writer model: initiator produces an event, GM applies it authoritatively (for non-GM clients through the GM actions, [[GM_ACTIONS]]).
 - Support popcorn initiative with side alternation and GM override.
 - Track AP as `floor(√(AGI × INT))` with action-table spend per start (three starts per round; see `DERIVED_STATS.md`).
 - Track movement from Foundry v13 core movement history.
@@ -26,8 +26,8 @@ This document describes the implemented V1 combat architecture for SpaceHolder.
 This manager owns:
 
 - combat lifecycle hooks (`combatStart`, `updateCombat`, `deleteCombat`)
-- socket relay (`spaceholder.combatLog`) for client→GM requests (events and related combat actions)
-- persistent outbox on clients (`localStorage`) for retry/ACK
+- client→GM requests (`registerGmActions`, `_requestGm`: GM actions of types `combat.*`, refused when no GM is online)
+- persistent outbox on clients (`localStorage`) for the events that happened while no GM was online
 - runtime state and action tables in `Combat.flags.spaceholder.*` (no separate world-folder combat journal)
 - tracker panel UI and row controls (change side, undo, forced move)
 
@@ -79,7 +79,7 @@ Combat tracker **folder headers** are rendered in this same order.
 Spending AP on actions or movement **does not** start an official turn anymore. The runtime flag `flags.spaceholder.combatState.activeTurn` is advanced only when a turn is **picked**:
 
 - After `endTurn` (or round flush), if the new `currentSide` has **at least one** combatant with remaining starts, `combatState.turnPick` is set to `{ active: true, sideId, eligibleCombatantIds }` — including when there is only one eligible combatant (player still confirms via pick / overlay).
-- **GM** may pick any eligible combatant on the active side. **Players** may pick only a combatant whose token they **own** (`OWNER`). Requests go through the existing combat socket (`pickTurn`); the GM applies the result.
+- **GM** may pick any eligible combatant on the active side. **Players** may pick only a combatant whose token they **own** (`OWNER`). Requests go through the GM actions (`combat.pickTurn`); the GM applies the result.
 - **Token overlay** (`module/helpers/combat/turn-pick-overlay.mjs`): on the **viewed scene only**, eligible tokens get a thin rotating segmented ring with a black rim and round ends: one segment per start of the round (`maxStarts`), the ones left in the colour of the side and the spent ones grey and nearly transparent (`turn-pick-ring.mjs` has the look, see `TOKEN_LOOK.md`); the ring lies under the token's effect strip and name. Hovering the ring (when the user may pick) brightens it; click triggers `pickTurn` when allowed.
 
 Off-turn actions are still logged into the action table under `turnStartIndex: 0` for that round (`data.offTurn: true` on the stored row payload) until an official pick increments `startedTurns` for that combatant.

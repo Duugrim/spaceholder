@@ -30,7 +30,8 @@ tags:
 
 - `Actor.character.system.gFaction`: постоянная фракция персонажа (UUID Actor(faction)).
 - `Actor.character.system.speed`: скорость (если `<= 0`, действие «Движение» недоступно).
-- `Actor.character.system.actions[]`: кастомные действия персонажа.
+- `Actor.character.system.actions[]`: сохранённые свободные действия персонажа.
+- `flags.spaceholder.recentFreeActions` персонажа: последние 5 свободных действий, новые первыми.
 - `Item.*.system.actions[]`: кастомные действия предмета.
 - `Item.item.system.defaultActions`: флаги видимости стандартных «Надеть/Снять».
 
@@ -64,6 +65,7 @@ tags:
 - **«Прицелиться» / «Выжидание»** (`system.aim`, 20 ОД за ступень, `_buildAimAction`): [[AIMING]]. Часть тела спрашивает `prepare` — шаг до оплаты: вернул `null`, и действие отменено без траты ОД.
 - **«Лечь» 5, «Встать» 15, «Восстановить равновесие» 10** (`_buildStatusAction`, `takesOff` — снимает статус): [[STABILITY]].
 - **«Уклоняться»** (`system.dodge`, `_buildStatusAction`): у `character`, только в бою; цена — `CONFIG.SPACEHOLDER.actorActionAp.dodge` (30). Вешает статус `dodging` ([[EFFECTS]]); `grantsStatus` в описании действия не даёт действию снять собственный статус.
+- **«Свободное»** (`system.freeAction`, `_askFreeAction`; списки — чистые функции `actions/free-actions.mjs`, тест рядом): одно окно на всё. Сверху последние 5, ниже сохранённые, которых среди последних нет, под ними поля нового. Щелчок по строке сразу повторяет за ту же базовую цену; звёздочка кладёт действие в `system.actions` (и убирает оттуда), поэтому оно видно в общих списках. Отдельного редактора действий на листе персонажа нет. Сохранённое действие движение не прерывает, как и само свободное.
 - **Custom actions**: `actor.system.actions[]` и `item.system.actions[]` (у любого предмета). Флажок «Прерывает движение» — `breaksMovement`, по умолчанию включён.
 - **Оружие v3**: в общих списках действий нет ничего («Взаимодействовать» убрано: оно дублировало ПКМ по предмету). Атака **не является действием**: это возможность предмета `item.canAttack` / `item.attack({ token })` (`module/helpers/weapon/attack-chain.mjs`: `canAttackWithItem`, `attackWithItem`, `previewItemAttack`). Атака идёт активными линией/режимом из `system.weapon.state`.
   - **Цена атаки** (`previewItemAttack` → `{ prepAp, shotAp, nextShotAp, totalAp, affordable, apLeft }`): недостающие шаги цепочки (`prepAp`, например «Взять в руки») + первый выстрел (прицеливание + спуск, `firstShotAp`). Шаги (`_priceSteps`) и первый выстрел оцениваются с COR и навыком, следующие пули очереди — ровно по темпу оружия (`shotApCost(actor, weaponItem, baseAp, { first })`); та же функция берёт ОД при выстреле, поэтому кнопка показывает то, что спишется. Темп стрельбы (таймер автоогня, RPM) от COR и навыка не зависит — он на глобальном `AP_PER_SECOND`. На кнопке «Атаковать» в HUD: слово, под ним `prepAp` (тусклый, если есть) + красный значок прицела с `shotAp`; в подсказке ещё `nextShotAp` для очередей. В бою, если ОД не хватает на `totalAp`, кнопка остаётся нажимаемой, но выглядит недоступной (`is-unaffordable`), подсказка называет «нужно X, есть Y»; нажатие даёт то же предупреждение. **Окна подтверждения нет**: цепочка выполняется сразу, шаги списываются по мере выполнения (диалог `describeChainForConfirm` остаётся за флагом `CONFIRM_ATTACK_CHAIN_ENABLED = false` в `attack-chain.mjs`; так же смена режима/линии без окна). В бою цена **всей** цепочки + первого выстрела проверяется до первого шага (`executeAttackChain({ reserveAp })`): не хватает — не платится ничего. Каждый оплаченный шаг (взять в руки, смена режима/линии, перезарядка, затвор, изготовка) — отдельное действие в логе боя (`logCombatAction`), потому что происходит ДО атаки.
@@ -92,7 +94,7 @@ Lifecycle:
 
 ## Интеграция в UI
 
-- **Character sheet**: вывод ОД/скорости, доступных действий и редактора кастомных действий.\n  Файл: `module/sheets/actor-sheet.mjs` + partial `templates/actor/parts/actor-actions.hbs`.
+- **Character sheet**: вывод ОД/скорости, и доступных действий.\n  Файл: `module/sheets/actor-sheet.mjs` + partial `templates/actor/parts/actor-actions.hbs`.
 - **Item sheets**: вкладка `Теги` (`system.itemFunctions`) и условные вкладки; `Actions` с редактором `system.actions[]` при включённом теге «Действия».\n  Файл: `module/sheets/item-sheet.mjs` + `templates/item/item-wearable-sheet.hbs` + partial `templates/item/parts/item-actions.hbs`.
 
 ## Публичный API

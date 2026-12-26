@@ -16,7 +16,7 @@ tags:
 - The subsystem provides a focused in-system implementation for:
   - drop item to empty canvas position -> create pile token + actor
   - drop item on existing pile token -> merge quantity into pile
-  - non-GM player drops -> routed to GM through system socket
+  - non-GM player drops -> done by the GM's client through the GM actions ([[GM_ACTIONS]], types `loot.*`)
   - transfer operations between character inventory and loot containers (`transferItem`, `transferAll`, `splitItem`)
 
 ## Location
@@ -25,7 +25,7 @@ tags:
 - Public API: `module/helpers/item-piles-sh/api.mjs`
 - Internal drop logic: `module/helpers/item-piles-sh/private-api.mjs`
 - Stack merge identity hash: `module/helpers/item-piles-sh/stack-fingerprint.mjs`
-- GM execution/socket adapter: `module/helpers/item-piles-sh/socket-adapter.mjs`
+- GM execution adapter: `module/helpers/item-piles-sh/socket-adapter.mjs`
 - Optional wrapper adapter: `module/helpers/item-piles-sh/wrapper-adapter.mjs`
 - Who takes the loot and the texts of refusals: `module/helpers/item-piles-sh/loot-partner.mjs`
 
@@ -33,8 +33,7 @@ tags:
 
 `spaceholder` calls:
 
-- `registerItemPilesShSettings()` during `init`
-- `initializeItemPilesSh()` during `ready`
+- `initializeItemPilesSh()` during `ready`, after `installGmActions()`
 
 ## Flags and data model
 
@@ -56,11 +55,6 @@ When an item is dropped or transferred into a pile, the subsystem looks for an e
 - **New creates** from `item-piles-sh` set `stackFingerprint` on the create payload before `preCreateItem`; the hook skips recomputation when the field is already present so the hash stays aligned with the merge logic.
 - **Updates** (`preUpdateItem`) recompute the hash of a pile item and refresh the cached value when the identity changed (rename, system edit); quantity changes leave it alone. A stack stored with the never-merge suffix (`|fresh:<id>`, `STACK_FRESH_MARK`: a container moved together with its contents) keeps that suffix.
 - Test: `node module/helpers/item-piles-sh/stack-fingerprint.test.mjs`.
-
-## Settings
-
-- `spaceholder.itemPilesShEnabled` (world, boolean)
-- `spaceholder.itemPilesShDebug` (world, boolean)
 
 ## Public API
 
@@ -90,7 +84,7 @@ Available at `game.spaceholder.itemPilesSh.api`:
 
 ## Who executes a request, and who takes the loot
 
-- Only the **active GM** executes a request from the socket (`game.users.activeGM.isSelf`); with several GMs online each of them used to create a pile. Without a GM the request is refused at once (`no active GM`).
+- Only the **active GM** executes a request (`game.users.activeGM`). Without a GM the request is refused (`no active GM`): at once, or in 3 s when the GM's client does not answer.
 - The taker is the character token selected last (`installLootPartnerTracking`, `chooseLootPartner`): a double click on the pile selects the pile itself, so the current selection says nothing about the taker.
 - A refusal reaches the player as a translated notification: `lootErrorText(error, fallback)`, keys `SPACEHOLDER.ItemPilesSh.Errors.*`.
 - Test: `node module/helpers/item-piles-sh/loot-partner.test.mjs`.

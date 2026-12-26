@@ -41,6 +41,7 @@ tags:
 | `loadKg`, `loadFactor` | вес всех `item` у актёра; штраф скорости: 1 до `carry`, линейно до ×0.5 на `lift`, выше `lift` — 0 (`CONFIG.SPACEHOLDER.encumbrance.enabled`) |
 | `combatSpeed` | `speedMps × AGI/100 × Γv(γ) × loadFactor` м/с, `Γv = √min(γ, 1/γ)` |
 | `stability` | стоя, с нагрузкой: `(massKg + loadKg) / 80 × footing × γ` ([[STABILITY]]) |
+| `viewAngle` | угол обзора, градусы: `viewAngle вида × √(PER/100)`, не больше 360 (`field-of-view.mjs`); PER 50 / 100 / 150 / 200 у человека — 127 / 180 / 220 / 255 |
 | `sprintSpeed` | `2 × combatSpeed` |
 | `travelSpeed` / `travelSpeedKmh` | `min(7/15 × speedMps × √(END/100), speedMps × AGI/100) × Γv × loadFactor` |
 | `speedApPerMeter` → `system.speed` | `movementApTimeSlice / max(minDist, combatSpeed × slice / AP_PER_SECOND)` |
