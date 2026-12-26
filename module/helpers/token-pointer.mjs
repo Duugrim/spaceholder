@@ -3,6 +3,7 @@
 // Does not rotate the token by default. Optionally mirrors horizontally on left/right movement.
 
 import { isTokenPointerOffType } from './integration-registry.mjs';
+import { splitPointerOverrides } from './token-pointer-overrides.mjs';
 
 /** Faction rim of the pointer: width px, and PIXI line alignment 0 = inside the shape. */
 const POINTER_RIM_WIDTH = 2;
@@ -382,6 +383,10 @@ export function registerTokenPointerSettings() {
 
     default: false,
     type: Boolean,
+    onChange: (v) => {
+      const inst = game.spaceholder?.tokenpointer;
+      if (inst) inst.lockToGrid = !!v;
+    },
   });
 
   // Flip Horizontally on left/right movement
@@ -596,11 +601,8 @@ export function installTokenPointerHooks() {
             if (!token.tokenPointerIndicator || token.tokenPointerIndicator._destroyed) tp?.drawForToken(token);
             const g = token.tokenPointerIndicator?.graphics;
             if (g) {
-              const hexColor = Number(`0x${(color ?? '#000000').substring(1, 7)}`);
-              g.clear().beginFill(hexColor, 0.5).lineStyle(2, hexColor, 1).moveTo(0, 0);
-              const drawer = tp?.renderers?.get(type) || tp?.renderers?.get('markerV2');
-              drawer?.(g);
-              g.endFill();
+              g.clear();
+              tp._paintPointer(g, type, Number(`0x${color.substring(1, 7)}`), token.factionColor ?? null);
               // Recompute layout
               const maxSize = Math.max(token.w, token.h);
               g.x = (maxSize / 2) * distance;
@@ -640,6 +642,14 @@ export function installTokenPointerHooks() {
   Hooks.on('renderTokenConfig', renderHandler);
   Hooks.on('renderPrototypeTokenConfig', renderHandler);
   Hooks.on('closeTokenConfig', (app) => { try { const td = app?.document; if (td?.object) game.spaceholder?.tokenpointer?.drawForToken(td.object); } catch(_){} });
+
+  // The tab is filled with the values of the world: a token keeps only those that differ, else it stops following them
+  Hooks.on('preUpdateToken', (tokenDocument, updates) => {
+    _keepOnlyOverrides(tokenDocument, updates, tokenDocument.actor?.type);
+  });
+  Hooks.on('preUpdateActor', (actor, updates) => {
+    if (updates.prototypeToken) _keepOnlyOverrides(actor.prototypeToken, updates.prototypeToken, actor.type);
+  });
 
   // Pre-update: prevent automatic token rotation if disabled
   Hooks.on('preUpdateToken', (tokenDocument, updates, options, userId) => {
@@ -727,9 +737,7 @@ export function installTokenPointerHooks() {
             return; // Сохраняем текущее направление указателя
           }
           tokenDirection = (Math.atan2(dy, dx) * 180) / Math.PI;
-          const fp = tokenDocument.getFlag('spaceholder', 'tokenpointer') ?? {};
-          const lockToGrid = !!fp.lockToGrid || (!!game.spaceholder?.tokenpointer?.lockToGrid && !!canvas.grid?.type);
-          if (lockToGrid) tokenDirection = quantizeDirectionToGrid(tokenDirection);
+          if (_locksToGrid(tokenDocument)) tokenDirection = quantizeDirectionToGrid(tokenDirection);
 
           // Optional horizontal flip (global setting)
           const inst = game.spaceholder?.tokenpointer;
@@ -764,9 +772,7 @@ export function installTokenPointerHooks() {
 
         if (dx !== 0 || dy !== 0) {
           tokenDirection = (Math.atan2(dy, dx) * 180) / Math.PI;
-          const fp = tokenDocument.getFlag('spaceholder', 'tokenpointer') ?? {};
-          const lockToGrid = !!fp.lockToGrid || (!!game.spaceholder?.tokenpointer?.lockToGrid && !!canvas.grid?.type);
-          if (lockToGrid) tokenDirection = quantizeDirectionToGrid(tokenDirection);
+          if (_locksToGrid(tokenDocument)) tokenDirection = quantizeDirectionToGrid(tokenDirection);
           
           foundry.utils.setProperty(updates, 'flags.spaceholder.tokenpointerDirection', tokenDirection);
           
@@ -779,6 +785,32 @@ export function installTokenPointerHooks() {
       console.error('TokenPointer | preUpdateToken error', error);
     }
   });
+}
+
+/** What the pointer of a token is without settings of its own. */
+function _worldPointer(actorType) {
+  const { pointerType, color, distance, scale, mode, lockToGrid, underToken } = game.spaceholder.tokenpointer;
+  return {
+    pointerType, color, distance, scale, lockToGrid, underToken,
+    mode: isTokenPointerOffType(actorType) ? 0 : mode,
+    disableAutoRotation: true,
+  };
+}
+
+/** Take out of an update of a token the pointer settings equal to those of the world, stored ones included. */
+function _keepOnlyOverrides(tokenDocument, updates, actorType) {
+  const changes = updates.flags?.spaceholder?.tokenpointer;
+  if (!changes) return;
+  const stored = tokenDocument.flags?.spaceholder?.tokenpointer ?? {};
+  const { keep, drop } = splitPointerOverrides({ ...stored, ...changes }, _worldPointer(actorType));
+  for (const key of Object.keys(changes)) if (!(key in keep)) delete changes[key];
+  for (const key of drop) if (key in stored) changes[key] = new foundry.data.operators.ForcedDeletion();
+}
+
+/** Whether the pointer of a token sticks to the corners of the grid: its own setting, else that of the world. */
+function _locksToGrid(tokenDocument) {
+  if (!canvas.grid?.type) return false;
+  return !!(tokenDocument.getFlag('spaceholder', 'tokenpointer')?.lockToGrid ?? game.spaceholder?.tokenpointer?.lockToGrid);
 }
 
 // Система сохранения состояния указателя для undo

@@ -17,12 +17,15 @@
  * («3 > 2»), under the part what the resistance is made of and the cover in the way. A token the shot touched and did
  * not hit has a row too: the same numbers say why.
  *
+ * A change of the mode of fire in the middle of the attack has a thin row between the shots before it and after it.
+ *
  * Only a long list is cut: the rest of the rows of more than `MAX_HITS_SHOWN` wait behind a button that opens
  * them in the DOM (`sh-journal-toggle-panel`, see the journal's click handler); nothing is written to the message.
  */
 
 import {
   attackApTotals,
+  attackSegments,
   attackTotals,
   checkSign,
   formatNumber,
@@ -133,10 +136,10 @@ function _hitTitle(look, impact) {
 }
 
 /** One row: the painted block and the AP column (empty when the shot's AP is written in another row). */
-function _renderRow({ attrs, vars = '', title = '', open = '', part, note = '', check = null, ap = 0, miss = false }) {
+function _renderRow({ attrs, vars = '', title = '', open = '', part, note = '', check = null, ap = 0, kind = '' }) {
   const style = vars ? ` style="${vars}"` : '';
   const hint = title ? ` title="${_esc(title)}"` : '';
-  return `<li class="spaceholder-action-journal__hit${miss ? ' spaceholder-action-journal__hit--miss' : ''}"${open}${attrs ? ` ${attrs}` : ''}${style}${hint}>
+  return `<li class="spaceholder-action-journal__hit${kind ? ` spaceholder-action-journal__hit--${kind}` : ''}"${open}${attrs ? ` ${attrs}` : ''}${style}${hint}>
           <span class="spaceholder-action-journal__hit-block">
             <span class="spaceholder-action-journal__hit-fill spaceholder-action-journal__hit-fill--aim" aria-hidden="true"></span>
             <span class="spaceholder-action-journal__hit-fill spaceholder-action-journal__hit-fill--result" aria-hidden="true"></span>
@@ -183,7 +186,7 @@ function _renderMisses(shot) {
   const zoneName = zone ? _L(`${I18N}.Hit.Zone.${zone}`, zone) : '';
   const hasHits = (shot.impacts ?? []).some(isHitImpact);
   const targets = missedTargets(shot);
-  const common = { attrs: zone ? `data-zone="${zone}"` : '', open: _openAttrs(shot), miss: true };
+  const common = { attrs: zone ? `data-zone="${zone}"` : '', open: _openAttrs(shot), kind: 'miss' };
   const ap = hasHits ? 0 : Math.max(0, Number(shot.apCost) || 0);
   if (!targets.length) {
     if (hasHits) return [];
@@ -235,7 +238,15 @@ function _spreadAp(lists) {
   return ap;
 }
 
-function _renderTargets(log, idBase) {
+/** The row of a change of the mode of fire. */
+function _renderModeSwitch({ lineName, modeName, apCost }) {
+  const mode = [lineName, modeName].filter(Boolean).join(' / ');
+  const row = _renderRow({ attrs: '', part: _F(`${I18N}.ModeSwitch`, { mode }, mode), ap: apCost, kind: 'switch' });
+  return `<li class="spaceholder-action-journal__attack-target"><ul class="spaceholder-action-journal__hits">${row}</ul></li>`;
+}
+
+/** The targets and the misses of the shots between two changes of the mode. */
+function _renderSegment(log, idBase) {
   const shotsByN = new Map((log.shots ?? []).map((shot) => [shot.n, shot]));
   const summary = summarizeTargets(log);
   const lists = summary.map((target) => target.entries.map(({ shot: n, impact }) => ({ impact, shot: shotsByN.get(n) })));
@@ -259,10 +270,17 @@ function _renderTargets(log, idBase) {
       </li>`);
   }
 
-  if (!targets.length) {
+  return targets.join('');
+}
+
+function _renderTargets(log, idBase) {
+  const rows = attackSegments(log).map(({ modeSwitch, shots }, index) => (
+    (modeSwitch ? _renderModeSwitch(modeSwitch) : '') + _renderSegment({ shots }, index ? `${idBase}-${index}` : idBase)
+  )).join('');
+  if (!rows) {
     return `<div class="spaceholder-action-journal__attack-nohits">${_esc(_L(`${I18N}.NoHits`, 'No hits'))}</div>`;
   }
-  return `<ul class="spaceholder-action-journal__attack-targets">${targets.join('')}</ul>`;
+  return `<ul class="spaceholder-action-journal__attack-targets">${rows}</ul>`;
 }
 
 /**

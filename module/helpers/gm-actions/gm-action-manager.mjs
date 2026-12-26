@@ -6,6 +6,7 @@
  * - If no GM is online (or none acknowledges within `ackTimeoutMs`), the action is parked in the
  *   requester's own User flags (`flags.spaceholder.gmQueue`). The GM is offered the whole queue on
  *   login ("Player actions while you were away"); entries the GM leaves unselected are cancelled.
+ * - An action registered with `queue: false` is never parked: without a GM it is refused at once.
  * - Every parked action marks a chat message ("awaits GM"); the GM clears the mark when the action
  *   is applied or replaces it with "cancelled" / "failed".
  * - Execution is at-most-once: a queue entry is removed *before* its handler runs.
@@ -55,6 +56,14 @@ export class GmActionNoAckError extends Error {
   }
 }
 
+/** No GM to do an action that is not worth waiting for (`queue: false`). */
+export class GmActionOfflineError extends Error {
+  constructor(message = 'no active GM') {
+    super(message);
+    this.name = 'GmActionOfflineError';
+  }
+}
+
 /** A `validate` hook refused the action. */
 export class GmActionRejectedError extends Error {
   constructor(message = 'rejected') {
@@ -67,7 +76,7 @@ export class GmActionManager {
   /** @param {GmActionEnv} env */
   constructor(env) {
     this.env = env;
-    /** @type {Map<string, {category: string, handler: Function, validate?: Function}>} */
+    /** @type {Map<string, {category: string, handler: Function, validate?: Function, queue: boolean}>} */
     this._defs = new Map();
     /** live requests this client is waiting on: entryId → { onAck, onResponse } */
     this._pending = new Map();
@@ -92,6 +101,8 @@ export class GmActionManager {
    *   runs on the GM client; its (small, JSON-serializable) result goes back to a live requester
    * @param {(ctx: {entry: object, payload: object, requester: object|null}) => Promise<(true|string)>|(true|string)} [def.validate]
    *   return `true` to allow, or a reason string to reject
+   * @param {boolean} [def.queue=true] whether the action waits for a GM who is away; `false` — it is refused at once
+   *   ({@link GmActionOfflineError}): a loot or a turn makes no sense hours later
    */
   register(type, def) {
     const key = String(type ?? '').trim();
@@ -101,6 +112,7 @@ export class GmActionManager {
       category: String(def.category ?? '').trim() || GM_ACTION_DEFAULT_CATEGORY,
       handler: def.handler,
       validate: typeof def.validate === 'function' ? def.validate : undefined,
+      queue: def.queue !== false,
     });
   }
 
@@ -120,7 +132,7 @@ export class GmActionManager {
    * @param {number} [opts.ackTimeoutMs=3000] how long to wait for a GM to acknowledge before queueing
    * @param {number} [opts.resultTimeoutMs=30000] how long to wait for the result once acknowledged
    * @returns {Promise<{status: 'done', id: string, result: any} | {status: 'queued', id: string}>}
-   *   rejects when the action ran and failed, was rejected, or could not even be queued
+   *   rejects when the action ran and failed, was rejected, could not even be queued, or does not wait for a GM
    */
   async request(type, payload, { label = '', chatMessageId = null, ackTimeoutMs = 3000, resultTimeoutMs = 30000 } = {}) {
     const env = this.env;
@@ -154,6 +166,7 @@ export class GmActionManager {
       }
     }
 
+    if (!def.queue) throw new GmActionOfflineError();
     await this._enqueue(entry);
     return { status: 'queued', id: entry.id };
   }

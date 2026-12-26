@@ -86,6 +86,7 @@ export async function beginCombatAction(actor, tokenDoc = null) {
  * @param {Item|null} [p.item] item the action is made with
  * @param {string[]} [p.tags] own tags of the action
  * @param {string} [p.grantsStatus] id of the status the action hangs on the actor
+ * @param {boolean} [p.announced] the action was announced when it was made, only its row comes now
  */
 export async function logCombatAction({
   actor,
@@ -104,6 +105,7 @@ export async function logCombatAction({
   item = null,
   tags = DEFAULT_ACTION_TAGS,
   grantsStatus = '',
+  announced = false,
 }) {
   const combat = activeCombat();
   const combatant = combatantHint || combatantForActor(actor, tokenDoc, combat);
@@ -114,7 +116,7 @@ export async function logCombatAction({
   const anchorActor = anchorCombatant?.actor || actor;
   const isReaction = !!(combat && combatant && activeTurnId && activeTurnId !== combatant.id);
   // The shots of an attack have announced themselves; its report comes when the aim is left, maybe after a run.
-  if (combat && combatant && kind !== 'attack') announceCombatAction({ actor, tokenDoc, actionId, kind, item, tags, grantsStatus });
+  if (combat && combatant && kind !== 'attack' && !announced) announceCombatAction({ actor, tokenDoc, actionId, kind, item, tags, grantsStatus });
 
   let combatEventId = null;
   if (combat && combatant && game.spaceholder?.combatSessionManager?.logAction) {

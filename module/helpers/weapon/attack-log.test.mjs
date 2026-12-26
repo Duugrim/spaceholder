@@ -7,8 +7,10 @@
 
 import {
   MAX_RECORDED_TRAILS,
+  addModeSwitch,
   addShot,
   attackApTotals,
+  attackSegments,
   attackTotals,
   collectAttackRecords,
   createAttackLog,
@@ -127,6 +129,19 @@ const hit = (name, extra = {}) => ({ tokenUuid: `Token.${name}`, name, kind: 'li
   const s = addShot(l, { ids: ['shot_a', '', 5, 'shot_b'], tracks: [{ v: 1 }] });
   assert('addShot: keeps the ids of the rays of a shot (strings only)', s.ids.join() === 'shot_a,shot_b', s.ids);
   assert('addShot: a shot without ids has an empty list', addShot(l, {}).ids.length === 0);
+}
+
+{
+  const l = createAttackLog({});
+  addModeSwitch(l, { at: 5, modeName: 'Burst', apCost: 2, baseApCost: 3 });
+  addShot(l, { at: 10, apCost: 10 });
+  addShot(l, { at: 30, apCost: 4 });
+  addModeSwitch(l, { at: 20, modeName: 'Auto', apCost: 1 });
+  addModeSwitch(l, { at: 40, lineName: 'Launcher', modeName: 'Grenade' });
+  assert('segments: every change of the mode stands between its shots',
+    attackSegments(l).map(({ modeSwitch, shots }) => `${modeSwitch?.modeName ?? '-'}:${shots.map((s) => s.n).join('')}`).join() === '-:,Burst:1,Auto:2,Grenade:', attackSegments(l));
+  const totals = attackApTotals(l);
+  assert('the AP of the changes is a part of the attack', totals.ap === 17 && totals.baseAp === 18, totals);
 }
 
 if (failed > 0) {

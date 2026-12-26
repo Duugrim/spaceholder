@@ -1,9 +1,12 @@
 import { DEFAULT_PARAMS } from "../derived-stats.mjs";
 import { getMaxApFromAbilities, getStoredActionPoints, refreshApPool, resetApPool } from "../actions/transaction-ledger.mjs";
+import { requestGmNow } from "../gm-actions/index.mjs";
+import { GmActionOfflineError } from "../gm-actions/gm-action-manager.mjs";
 import { ensureCombatActionJournalMessage } from "../actions/action-chat-journal.mjs";
 
 const MODULE_NS = "spaceholder";
-const SOCKET_TYPE = `${MODULE_NS}.combatLog`;
+/** Types of the GM actions of a combat (`gm-actions/`). */
+const COMBAT_ACTION_PREFIX = "combat.";
 const FLAG_STATE = "combatState";
 const FLAG_TABLES = "combatTables";
 const DISPOSITION_SIDE_MAP = {
@@ -12,14 +15,6 @@ const DISPOSITION_SIDE_MAP = {
   [CONST?.TOKEN_DISPOSITIONS?.HOSTILE ?? -1]: "disp:hostile",
   [CONST?.TOKEN_DISPOSITIONS?.SECRET ?? -2]: "disp:secret",
 };
-
-function _socketName() {
-  try {
-    return `system.${game.system.id}`;
-  } catch (_) {
-    return `system.${MODULE_NS}`;
-  }
-}
 
 function _num(v, fallback = 0) {
   const n = Number(v);
@@ -69,10 +64,7 @@ function _apBadge(value, max) {
 
 export class CombatSessionManager {
   constructor() {
-    this._socketInstalled = false;
     this._hooksInstalled = false;
-    this._reqSeq = 0;
-    this._pending = new Map();
     this._outbox = [];
     this._manualUndoMarker = null;
     this._outboxTimer = null;
@@ -87,7 +79,6 @@ export class CombatSessionManager {
       onDeleteCombat: this._onDeleteCombat.bind(this),
       onRenderCombatTracker: this._onRenderCombatTracker.bind(this),
       onGetCombatTrackerEntryContext: this._onGetCombatTrackerEntryContext.bind(this),
-      onSocketMessage: this._onSocketMessage.bind(this),
       onHistoryUndo: this._onHistoryUndo.bind(this),
       onHistoryRedo: this._onHistoryRedo.bind(this),
       onUndoOperation: this._onHistoryUndo.bind(this),
@@ -109,7 +100,6 @@ export class CombatSessionManager {
     Hooks.on("undoOperation", this._bound.onUndoOperation);
     Hooks.on("redoOperation", this._bound.onRedoOperation);
     window.addEventListener("beforeunload", this._bound.onBeforeUnload);
-    this._installSocket();
     this._hooksInstalled = true;
     this._loadOutbox();
   }
@@ -129,13 +119,6 @@ export class CombatSessionManager {
     Hooks.off("redoOperation", this._bound.onRedoOperation);
     window.removeEventListener("beforeunload", this._bound.onBeforeUnload);
     this._hooksInstalled = false;
-  }
-
-  _installSocket() {
-    if (this._socketInstalled) return;
-    if (!game?.socket?.on) return;
-    game.socket.on(_socketName(), this._bound.onSocketMessage);
-    this._socketInstalled = true;
   }
 
   _outboxKey() {
@@ -184,7 +167,7 @@ export class CombatSessionManager {
     for (const item of this._outbox) {
       if (!item || item.acked) continue;
       try {
-        await this._requestViaSocket("appendEvent", item.payload, { timeoutMs: 6000 });
+        await this._requestGm("appendEvent", item.payload);
         item.acked = true;
       } catch (_) {
         // Keep pending; retry later
@@ -195,147 +178,34 @@ export class CombatSessionManager {
     if (this._outbox.length) this._scheduleOutboxFlush(2000);
   }
 
-  _makeRequestId() {
-    this._reqSeq += 1;
-    return `${Date.now()}-${game.user?.id || "user"}-${this._reqSeq}`;
-  }
-
-  _sendSocket(message) {
-    try {
-      game.socket.emit(_socketName(), message);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  _requestViaSocket(action, payload, { timeoutMs = 8000 } = {}) {
-    const requestId = this._makeRequestId();
-    const msg = {
-      type: SOCKET_TYPE,
-      op: "request",
-      action,
-      requestId,
-      userId: game.user?.id,
-      payload,
+  /** What a player's client does to a combat through the GM: refused at once without one. */
+  registerGmActions(manager) {
+    const ledger = () => import("../actions/transaction-ledger.mjs");
+    const handlers = {
+      setSide: async (payload) => ({ ok: await this.setCombatantSide(payload) }),
+      endTurn: (payload) => this.endTurn(payload),
+      pickTurn: ({ combatId, combatantId }, userId) => this._pickTurnAsRequestingUser(combatId, combatantId, userId),
+      undoLastAction: (payload) => this.undoLastAction(payload),
+      appendEvent: (payload, userId) => this._appendEventAsGM({ ...payload, meta: { ...payload.meta, byUserId: userId } }),
+      ledgerCommit: async (payload, userId) => (await ledger()).commitTransactionAsGMSocket(payload, userId),
+      ledgerUndo: async (payload, userId) => (await ledger()).undoTransactionAsGMSocket(payload, userId),
+      journalUndo: (payload, userId) => this._applyJournalUndoAsGM(payload, userId),
+      journalUndoPreview: (payload, userId) => this._computeJournalUndoPreviewAsGM(payload, userId),
     };
-    return new Promise((resolve, reject) => {
-      const timeoutId = setTimeout(() => {
-        this._pending.delete(requestId);
-        reject(new Error(`Combat socket timeout: ${action}`));
-      }, Math.max(1000, Number(timeoutMs) || 8000));
-
-      this._pending.set(requestId, { resolve, reject, timeoutId });
-      const ok = this._sendSocket(msg);
-      if (!ok) {
-        clearTimeout(timeoutId);
-        this._pending.delete(requestId);
-        reject(new Error(`Combat socket emit failed: ${action}`));
-      }
-    });
-  }
-
-  _onSocketMessage(msg) {
-    if (!msg || msg.type !== SOCKET_TYPE) return;
-    if (msg.op === "response") {
-      const requestId = String(msg.requestId || "").trim();
-      const userId = String(msg.userId || "").trim();
-      if (!requestId || userId !== String(game.user?.id || "").trim()) return;
-      const pending = this._pending.get(requestId);
-      if (!pending) return;
-      clearTimeout(pending.timeoutId);
-      this._pending.delete(requestId);
-      if (msg.ok) pending.resolve(msg.payload);
-      else pending.reject(new Error(String(msg.error || "Combat request failed")));
-      return;
-    }
-    if (msg.op === "request" && game.user?.isGM) {
-      this._handleSocketRequestAsGM(msg).catch(() => {});
-    }
-  }
-
-  async _handleSocketRequestAsGM(msg) {
-    const action = String(msg.action || "").trim();
-    const requestId = String(msg.requestId || "").trim();
-    const userId = String(msg.userId || "").trim();
-    const reply = (ok, payload = null, error = null) => {
-      this._sendSocket({
-        type: SOCKET_TYPE,
-        op: "response",
-        action,
-        requestId,
-        userId,
-        ok: !!ok,
-        payload,
-        error: error ? String(error) : null,
+    for (const [action, handle] of Object.entries(handlers)) {
+      manager.register(`${COMBAT_ACTION_PREFIX}${action}`, {
+        queue: false,
+        handler: async (payload, { requesterId }) => {
+          const data = await handle(payload ?? {}, requesterId);
+          if (!data?.ok) throw new Error(data?.error || `${action} failed`);
+          return data;
+        },
       });
-    };
-    try {
-      if (!requestId || !userId) return;
-      if (action === "appendEvent") {
-        const payload = _clone(msg.payload || {});
-        payload.meta = payload.meta || {};
-        payload.meta.byUserId = userId;
-        const saved = await this._appendEventAsGM(payload);
-        reply(true, saved);
-        return;
-      }
-      if (action === "setSide") {
-        const { combatId, combatantId, sideId } = msg.payload || {};
-        await this.setCombatantSide({ combatId, combatantId, sideId, viaSocket: true });
-        reply(true, { ok: true });
-        return;
-      }
-      if (action === "endTurn") {
-        const { combatId, overrideSideId } = msg.payload || {};
-        const data = await this.endTurn({ combatId, overrideSideId, viaSocket: true });
-        reply(true, data);
-        return;
-      }
-      if (action === "pickTurn") {
-        const { combatId, combatantId } = msg.payload || {};
-        const data = await this._pickTurnAsRequestingUser(combatId, combatantId, userId);
-        if (data?.ok) reply(true, data);
-        else reply(false, null, data?.error || "pickTurn failed");
-        return;
-      }
-      if (action === "undoLastAction") {
-        const { combatId, combatantId } = msg.payload || {};
-        const data = await this.undoLastAction({ combatId, combatantId, viaSocket: true });
-        reply(true, data);
-        return;
-      }
-      if (action === "ledgerCommit") {
-        const { commitTransactionAsGMSocket } = await import("../actions/transaction-ledger.mjs");
-        const data = await commitTransactionAsGMSocket(msg.payload || {}, userId);
-        if (data?.ok) reply(true, data);
-        else reply(false, null, data?.error || "ledgerCommit failed");
-        return;
-      }
-      if (action === "ledgerUndo") {
-        const { undoTransactionAsGMSocket } = await import("../actions/transaction-ledger.mjs");
-        const data = await undoTransactionAsGMSocket(msg.payload || {}, userId);
-        if (data?.ok) reply(true, data);
-        else reply(false, null, data?.error || "ledgerUndo failed");
-        return;
-      }
-      if (action === "journalUndo") {
-        const data = await this._applyJournalUndoAsGM(msg.payload || {}, userId);
-        if (data?.ok) reply(true, data);
-        else reply(false, null, data?.error || "journalUndo failed");
-        return;
-      }
-      if (action === "journalUndoPreview") {
-        const data = await this._computeJournalUndoPreviewAsGM(msg.payload || {}, userId);
-        if (data?.ok) reply(true, data);
-        else reply(false, null, data?.error || "journalUndoPreview failed");
-        return;
-      }
-      reply(false, null, `Unknown combat action: ${action}`);
-    } catch (err) {
-      console.error("SpaceHolder | Combat GM socket handler failed", err);
-      reply(false, null, err?.message || err);
     }
+  }
+
+  _requestGm(action, payload) {
+    return requestGmNow(`${COMBAT_ACTION_PREFIX}${action}`, payload);
   }
 
   async _appendEventAsGM(payload) {
@@ -661,13 +531,12 @@ export class CombatSessionManager {
 
   async appendEvent(payload) {
     if (game.user?.isGM) return this._appendEventAsGM(payload);
-    this._queueOutboxPayload(payload);
     try {
-      const ack = await this._requestViaSocket("appendEvent", payload, { timeoutMs: 6000 });
-      this._outbox = this._outbox.filter((x) => x.payload?.eventId !== payload?.eventId);
-      this._saveOutbox();
-      return ack;
-    } catch (_) {
+      return await this._requestGm("appendEvent", payload);
+    } catch (error) {
+      if (!(error instanceof GmActionOfflineError)) throw error;
+      // What the event tells of (a move, an action) has already happened: the GM's client writes it down on return.
+      this._queueOutboxPayload(payload);
       return { ok: false, queued: true };
     }
   }
@@ -681,16 +550,16 @@ export class CombatSessionManager {
       const { commitTransactionAsGMSocket } = await import("../actions/transaction-ledger.mjs");
       return commitTransactionAsGMSocket(payload, game.user.id);
     }
-    return this._requestViaSocket("ledgerCommit", payload, { timeoutMs: 8000 });
+    return this._requestGm("ledgerCommit", payload);
   }
 
-  /** Ledger undo: GM local, or socket (GM validates owner). */
+  /** Ledger undo: GM local, or through the GM (validates owner). */
   async requestLedgerUndoFromClient(payload) {
     if (game.user?.isGM) {
       const { undoTransactionAsGMSocket } = await import("../actions/transaction-ledger.mjs");
       return undoTransactionAsGMSocket(payload, game.user.id);
     }
-    return this._requestViaSocket("ledgerUndo", payload, { timeoutMs: 8000 });
+    return this._requestGm("ledgerUndo", payload);
   }
 
   /**
@@ -700,14 +569,14 @@ export class CombatSessionManager {
     if (game.user?.isGM) {
       return this._applyJournalUndoAsGM(payload, game.user.id);
     }
-    return this._requestViaSocket("journalUndo", payload, { timeoutMs: 12000 });
+    return this._requestGm("journalUndo", payload);
   }
 
   async requestJournalUndoPreviewFromClient(payload) {
     if (game.user?.isGM) {
       return this._computeJournalUndoPreviewAsGM(payload, game.user.id);
     }
-    return this._requestViaSocket("journalUndoPreview", payload, { timeoutMs: 12000 });
+    return this._requestGm("journalUndoPreview", payload);
   }
 
   /**
@@ -837,12 +706,17 @@ export class CombatSessionManager {
     };
   }
 
-  async setCombatantSide({ combatId, combatantId, sideId, viaSocket = false } = {}) {
+  async setCombatantSide({ combatId, combatantId, sideId } = {}) {
     const combat = game.combats?.get(combatId || game.combat?.id) || null;
     if (!combat || !combatantId || !sideId) return false;
-    if (!game.user?.isGM && !viaSocket) {
-      await this._requestViaSocket("setSide", { combatId: combat.id, combatantId, sideId });
-      return true;
+    if (!game.user?.isGM) {
+      try {
+        await this._requestGm("setSide", { combatId: combat.id, combatantId, sideId });
+        return true;
+      } catch (e) {
+        ui.notifications.warn(e.message);
+        return false;
+      }
     }
     const combatant = combat.combatants?.get(combatantId) || null;
     if (!combatant) return false;
@@ -899,11 +773,16 @@ export class CombatSessionManager {
     return sorted[(idx + 1) % sorted.length];
   }
 
-  async endTurn({ combatId, overrideSideId = null, viaSocket = false } = {}) {
+  async endTurn({ combatId, overrideSideId = null } = {}) {
     const combat = game.combats?.get(combatId || game.combat?.id) || null;
     if (!combat) return { ok: false };
-    if (!game.user?.isGM && !viaSocket) {
-      return this._requestViaSocket("endTurn", { combatId: combat.id, overrideSideId });
+    if (!game.user?.isGM) {
+      try {
+        return await this._requestGm("endTurn", { combatId: combat.id, overrideSideId });
+      } catch (e) {
+        if (e instanceof GmActionOfflineError) ui.notifications.warn(e.message);
+        return { ok: false, error: e.message };
+      }
     }
     const state = (await this._ensureCombatState(combat)) || {};
     const prevCombatantId = state.activeTurn?.combatantId || null;
@@ -954,15 +833,16 @@ export class CombatSessionManager {
 
   /**
    * Resolve turn pick: GM may pick any eligible combatant on the active side; players only their owned token.
-   * @param {{ combatId?: string, combatantId?: string, viaSocket?: boolean }} opts
+   * @param {{ combatId?: string, combatantId?: string }} opts
    */
-  async pickTurn({ combatId, combatantId, viaSocket = false } = {}) {
+  async pickTurn({ combatId, combatantId } = {}) {
     const combat = game.combats?.get(combatId || game.combat?.id) || null;
     if (!combat || !combatantId) return { ok: false, error: "Missing combat or combatant" };
-    if (!game.user?.isGM && !viaSocket) {
+    if (!game.user?.isGM) {
       try {
-        return await this._requestViaSocket("pickTurn", { combatId: combat.id, combatantId });
+        return await this._requestGm("pickTurn", { combatId: combat.id, combatantId });
       } catch (e) {
+        if (e instanceof GmActionOfflineError) ui.notifications.warn(e.message);
         return { ok: false, error: String(e?.message || e) };
       }
     }
@@ -1360,11 +1240,16 @@ export class CombatSessionManager {
     return { ok: true, targetEventId: String(targetEventId) };
   }
 
-  async undoLastAction({ combatId, combatantId, viaSocket = false } = {}) {
+  async undoLastAction({ combatId, combatantId } = {}) {
     const combat = game.combats?.get(combatId || game.combat?.id) || null;
     if (!combat) return { ok: false };
-    if (!game.user?.isGM && !viaSocket) {
-      return this._requestViaSocket("undoLastAction", { combatId: combat.id, combatantId });
+    if (!game.user?.isGM) {
+      try {
+        return await this._requestGm("undoLastAction", { combatId: combat.id, combatantId });
+      } catch (e) {
+        if (e instanceof GmActionOfflineError) ui.notifications.warn(e.message);
+        return { ok: false, error: e.message };
+      }
     }
 
     const tables = _clone(combat.getFlag(MODULE_NS, FLAG_TABLES) || {});

@@ -744,7 +744,8 @@ $sh-hit-res-destroyed: repeating-linear-gradient(135deg, #060607 0 3px, #111114 
 }
 
 /* A shot that hit nothing: the frame of its zone and no halves. */
-.spaceholder-action-journal__hit--miss {
+.spaceholder-action-journal__hit--miss,
+.spaceholder-action-journal__hit--switch {
   .spaceholder-action-journal__hit-block {
     background: rgba(255, 255, 255, 0.04);
   }

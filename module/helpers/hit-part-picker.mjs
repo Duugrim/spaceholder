@@ -6,6 +6,8 @@
  * - GM tool for testing: with the switch on (Token Controls), every hit asks for the body part.
  */
 
+import { comparePartsOf } from './anatomy-relations.mjs';
+
 const MODULE_NS = 'spaceholder';
 export const HIT_PICKER_SETTING = 'aiming.pickHitPart';
 
@@ -82,6 +84,6 @@ export function askHitPart(actor, slots, { reason = 'gm' } = {}) {
   return askChoice({
     title: game.i18n.format(title, { name: actor.name }),
     hint: game.i18n.localize(hint),
-    choices: slots.map((slot) => ({ id: slot, label: partLabel(bodyParts[slot], slot) })),
+    choices: [...slots].sort(comparePartsOf(bodyParts, actor.system?.anatomy?.rootRef)).map((slot) => ({ id: slot, label: partLabel(bodyParts[slot], slot) })),
   });
 }

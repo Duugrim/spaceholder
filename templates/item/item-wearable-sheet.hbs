@@ -150,6 +150,29 @@
             </div>
           </div>
         </div>
+        {{#if hasGauge}}
+        <div class="sh-item-settings-panel">
+          <div class="section-header">
+            <i class="fas fa-battery-half"></i>
+            {{localize 'SPACEHOLDER.Gauge.Title'}}
+          </div>
+          <p class="sh-item-functions-hint"><em>{{localize 'SPACEHOLDER.Gauge.Hint'}}</em></p>
+          <div class="form-group">
+            <label for="sh-item-gauge-style">{{localize 'SPACEHOLDER.Gauge.Style'}}</label>
+            <div class="form-fields">
+              <select id="sh-item-gauge-style" name="system.gauge.style">
+                {{selectOptions gaugeStyleOptions selected=system.gauge.style blank="SPACEHOLDER.Gauge.NotSet" localize=true}}
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>{{localize 'SPACEHOLDER.Gauge.Color'}}</label>
+            <div class="form-fields">
+              <color-picker name="system.gauge.color" value="{{system.gauge.color}}"></color-picker>
+            </div>
+          </div>
+        </div>
+        {{/if}}
         <div class="sh-item-settings-panel">
           <div class="section-header">
             <i class="fas fa-gear"></i>

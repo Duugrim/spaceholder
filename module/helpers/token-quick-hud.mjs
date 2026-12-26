@@ -21,6 +21,7 @@ import { AIMING_CHANGED_HOOK } from './aiming-manager.mjs';
 import { getSelectedItemIds, setSelectedItemIds } from './hud-selection.mjs';
 import { HUD_STATE_STATUS_IDS, buildStatusChips, isShownAsChip } from './hud-statuses.mjs';
 import { hitResistanceRange } from './shot-confidence.mjs';
+import { handsNote } from './held-hands.mjs';
 import { canShootFromHip, chooseHipFire, isHipFireChosen } from './hip-fire.mjs';
 import { isByCover, setShootsThroughCover, shootsThroughCover } from './cover-tiles.mjs';
 import { STATUS_IDS } from './status-effects.mjs';
@@ -392,7 +393,7 @@ function _buildItemCard(actor, item, { isStowed }) {
     }
     const readiness = line ? lineShotReadiness(weapon, line.id, actor) : { ready: false };
     const ammo = (line?.ammoBlocks ?? [])
-      .map((b) => buildAmmoDisplay(b, actor))
+      .map((b) => buildAmmoDisplay(b, actor, item))
       .filter((d) => d.text)
       .map((d) => ({
         ...d,
@@ -1008,6 +1009,7 @@ class TokenQuickHud {
       generalActions,
       hasActions: generalActions.length > 0,
       actionCount: generalActions.length,
+      handsNote: handsNote(actor),
       heldCards: trayHeld,
       stowedCards: trayStowed,
       hasCards: trayHeld.length + trayStowed.length > 0,

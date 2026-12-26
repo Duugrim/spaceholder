@@ -886,7 +886,7 @@ async function _onDropCanvasData(_canvas, data) {
   const sceneId = String(canvas?.scene?.id || '').trim();
   if (!sceneId) return;
   try {
-    await executeItemPilesShAsGm(ITEM_PILES_SH.SOCKET_ACTION_DROP_ITEM, {
+    await executeItemPilesShAsGm(ITEM_PILES_SH.ACTION_DROP_ITEM, {
       dropData: data,
       sceneId,
     });

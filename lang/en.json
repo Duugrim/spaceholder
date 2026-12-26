@@ -375,7 +375,16 @@
         "CritEffects": {
           "default": "By fire mode",
           "none": "Nothing",
-          "pickPart": "Pick the group"
+          "pickPart": "Pick the group",
+          "confidence": "+1 confidence"
+        },
+        "ConfidencePenalty": "Confidence penalty",
+        "ConfidencePenaltyHint": "Which shots of the mode lose 1 confidence",
+        "ConfidencePenalties": {
+          "default": "By fire mode",
+          "none": "None",
+          "all": "Every shot",
+          "afterFirst": "Every shot but the first"
         },
         "Rpm": "RPM",
         "FireDelayHint": "Delay between shots in AP (10 AP = 1 s)",
@@ -808,6 +817,7 @@
       "M": "m"
     },
     "GmActions": {
+      "NoGm": "No GM is online to do this.",
       "Chat": {
         "Pending": "Action awaits GM",
         "PendingMany": "Actions await GM ({count})",
@@ -827,7 +837,6 @@
       },
       "Category": {
         "damage": "Damage",
-        "globalMap": "Global map",
         "misc": "Other"
       },
       "Damage": {
@@ -853,6 +862,7 @@
       "SpeciesSpeed": "Species speed, m/s",
       "BodyMass": "Body mass, kg",
       "Footing": "Species footing",
+      "ViewAngle": "Species field of view, °",
       "Stability": "Stability",
       "ApPerDistanceUnit": "AP per 1 distance",
       "Dexterity": "Dexterity",
@@ -954,11 +964,6 @@
         "NoCoverage": "No body zones configured on this item.",
         "NoMatchingParts": "No matching body parts on this character.",
         "TagArmor": "Armor"
-      },
-      "Anatomy3d": {
-        "Title": "3D preview",
-        "Hint": "Drag to rotate, scroll to zoom. Click a sphere to select a body part.",
-        "Empty": "No anatomy loaded"
       }
     },
     "Settings": {
@@ -1147,6 +1152,17 @@
     "Azimuth": {
       "Unsupported": "The Azimuth module is active but does not match this version of the SpaceHolder system, so it is not connected (no influence zones on the map). Update the system and the module together."
     },
+    "HeldHands": {
+      "Note": "Are you sure? Do you have {hands}?",
+      "NoHands": "Are you sure? You have no hands left.",
+      "Count": {
+        "2": "two hands",
+        "3": "three hands",
+        "4": "four hands",
+        "5": "five hands",
+        "many": "that many hands"
+      }
+    },
     "TokenQuickHud": {
       "AriaLabel": "Quick access: {name}",
       "AriaLabelEmpty": "Quick access: no token",
@@ -1310,6 +1326,9 @@
         "Label": "Recover balance"
       },
       "FreeAction": {
+        "Recent": "Last used",
+        "Saved": "Saved",
+        "Save": "Keep in the list of actions",
         "Label": "Free",
         "DialogTitle": "Free action",
         "FieldName": "Action name",
@@ -1333,11 +1352,23 @@
         "DebugNoCoreWound": "no core wound (all energy spent in layers)"
       }
     },
+    "Gauge": {
+      "Title": "Charge gauge",
+      "Hint": "How the gauge of rounds or charge looks in the inventory and the quick HUD. When both the weapon and the magazine have a style, the weapon wins.",
+      "Style": "Style",
+      "NotSet": "Not set",
+      "Styles": {
+        "solid": "Solid",
+        "segments": "Segments"
+      },
+      "Color": "Colour"
+    },
     "AttackLog": {
       "Label": "Attack: {weapon}",
       "ChatTitle": "Attack",
       "Summary": "Shots: {shots} · Hits: {hits}",
       "NoHits": "No hits",
+      "ModeSwitch": "Mode: {mode}",
       "ShotTitle": "Shot {n}",
       "ShotHits": "hits: {count}",
       "MissShot": "Miss · shot {n}",
@@ -1581,8 +1612,7 @@
         "AttackTooltip": "Attack",
         "OpenTooltip": "Open item",
         "DropFailed": "Could not discard item.",
-        "DropNoToken": "No token for this actor on the current scene.",
-        "DropItemPilesDisabled": "Canvas item piles are disabled in world settings (item-piles-sh)."
+        "DropNoToken": "No token for this actor on the current scene."
       },
       "Kinds": {
         "All": "All",
@@ -1764,6 +1794,8 @@
     "TokenPointer": {
       "Settings": {
         "Title": "Token Pointer Settings",
+        "MenuLabel": "Configure",
+        "MenuHint": "Look, colour and size of the direction pointer and when it is shown. The «Pointer» tab of a token overrides these values.",
         "Tab": "Pointer",
         "Color": "Color",
         "Distance": "Distance",
@@ -2086,6 +2118,7 @@
           "hidden": "hidden behind cover",
           "prone": "prone"
         },
+        "ConfidenceSeries": "automatic fire {value}",
         "ResistanceMod": "effects {value}",
         "DiagnosticMiss": "miss"
       },
@@ -2264,16 +2297,6 @@
         "NoItemsToPut": "No items available to put into container.",
         "SourceTokenRequired": "Select a non-loot token first.",
         "PileTokenMissing": "Could not resolve pile token on current scene."
-      },
-      "Settings": {
-        "Enabled": {
-          "Name": "Enable item-piles-sh canvas drop",
-          "Hint": "Handles item drops on canvas via internal item-piles-sh subsystem."
-        },
-        "Debug": {
-          "Name": "Enable item-piles-sh debug logs",
-          "Hint": "Prints item-piles-sh diagnostics to console."
-        }
       }
     }
   },

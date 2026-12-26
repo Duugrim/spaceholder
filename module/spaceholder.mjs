@@ -90,7 +90,7 @@ import { installStatusLifecycle } from './helpers/status-lifecycle.mjs';
 import { MovementManager } from './helpers/actions/movement-manager.mjs';
 import { CombatSessionManager } from './helpers/combat/combat-session-manager.mjs';
 import { installTurnPickOverlay } from './helpers/combat/turn-pick-overlay.mjs';
-import { registerItemPilesShSettings, initializeItemPilesSh } from './helpers/item-piles-sh/index.mjs';
+import { initializeItemPilesSh } from './helpers/item-piles-sh/index.mjs';
 import { ITEM_PILES_SH } from './helpers/item-piles-sh/constants.mjs';
 import { registerSpaceholderActiveEffectModels } from './helpers/register-active-effect-models.mjs';
 import { hideCoreStatusesFromHud, registerSpaceholderStatusEffects } from './helpers/status-effects.mjs';
@@ -132,7 +132,6 @@ Hooks.once('init', function () {
   registerTokenControlButtons();
   registerSpaceholderSettingsMenus();
   registerJournalCheckSettings();
-  registerItemPilesShSettings();
   registerTokenQuickHudSettings();
   registerInventoryListSettings();
   registerTokenLookSettings();
@@ -140,18 +139,6 @@ Hooks.once('init', function () {
   registerPenetrationOverlaySettings();
   registerHitQualitySettings();
   installTokenPointerTabs();
-  // Legacy world anatomy keys: used only for one-time migration into world folder files
-  // World anatomies live in: worlds/<worldId>/spaceholder/anatomy/*.json (FilePicker upload/browse)
-  game.settings.register("spaceholder", "worldAnatomyEntries", {
-    scope: "world",
-    config: false,
-    default: { entries: [] }
-  });
-  game.settings.register("spaceholder", "anatomyPresets", {
-    scope: "world",
-    config: false,
-    default: { presets: [] }
-  });
   // Add utility classes to the global game object so that they're more easily
   // accessible in global contexts.
   game.spaceholder = {
@@ -996,6 +983,8 @@ Hooks.once('ready', async function () {
     }
     return createItemMacro(data, slot);
   });
+  // First: loot, combat and the minigames register their own actions in it.
+  game.spaceholder.combatSessionManager?.registerGmActions?.(installGmActions());
   // item-piles-sh: primary item drop-on-canvas path for SpaceHolder
   initializeItemPilesSh();
 
@@ -1004,7 +993,6 @@ Hooks.once('ready', async function () {
   installContainerSheetRefresh();
   installHackChatHooks();
   installLockpickChatHooks();
-  installGmActions();
   installActorDeathSync();
   installStatusLifecycle();
   installAimHooks();

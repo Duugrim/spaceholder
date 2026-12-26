@@ -1,26 +1,20 @@
 /**
- * Chat cards + socket sync for the hacking minigame (invite / run / observe / co-op).
+ * Chat cards + sync for the hacking minigame (invite / run / observe / co-op).
  */
 
 import { generateHackSession, replayHackSession } from './hack-generator.mjs';
 import { openHackMinigameApp, getHackMinigameApp } from './hack-minigame-app.mjs';
+import { getGmActionManager, requestGmNow } from '../../gm-actions/index.mjs';
 
 const MODULE_NS = 'spaceholder';
 const FLAG_INVITE = 'hackInvite';
 const FLAG_RUN = 'hackRun';
 const SCHEMA = 1;
-const SOCKET_TYPE = 'spaceholder.hack';
-const SOCKET_OP_REQUEST = 'request';
-const SOCKET_OP_RESPONSE = 'response';
 
-const ACTION_SET_RUN = 'setRun';
-const ACTION_JOIN = 'join';
+const ACTION_SET_RUN = 'hack.setRun';
+const ACTION_JOIN = 'hack.join';
 
 let _hooksInstalled = false;
-let _socketInstalled = false;
-let _seq = 0;
-/** @type {Map<string, { resolve: Function, reject: Function, timeoutId: any }>} */
-const _pending = new Map();
 
 function L(key, fallback = key) {
   const out = game?.i18n?.localize?.(key);
@@ -42,14 +36,6 @@ function _randomId() {
     return foundry.utils.randomID();
   } catch (_) {
     return `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  }
-}
-
-function _socketName() {
-  try {
-    return `system.${game.system.id}`;
-  } catch (_) {
-    return `system.${MODULE_NS}`;
   }
 }
 
@@ -358,25 +344,6 @@ function _canWriteRunMessage(message) {
 }
 
 /**
- * @param {string} ownerUserId
- */
-function _ownerIsActive(ownerUserId) {
-  const user = game.users?.get?.(ownerUserId);
-  return !!user?.active;
-}
-
-/**
- * Whether this client should apply a socket write for the run.
- * @param {object} run
- */
-function _shouldHandleSocketWrite(run) {
-  const me = String(game.user?.id || '');
-  if (me && me === run.ownerUserId) return true;
-  if (game.user?.isGM && !_ownerIsActive(run.ownerUserId)) return true;
-  return false;
-}
-
-/**
  * Apply a full run snapshot onto the ChatMessage (local write).
  * @param {ChatMessage} message
  * @param {object} nextRun
@@ -425,7 +392,7 @@ export function mergeHackRun(run, patch = {}) {
 }
 
 /**
- * Push run state: local write if allowed, else socket to owner/GM.
+ * Push run state: local write if allowed, else through the GM.
  * @param {string} messageId
  * @param {object} patch
  * @param {{ expectedRevision?: number, refreshContent?: boolean }} [opts]
@@ -447,7 +414,7 @@ export async function pushHackRunState(messageId, patch, opts = {}) {
     return next;
   }
 
-  return requestHackSocket(ACTION_SET_RUN, {
+  return requestGmNow(ACTION_SET_RUN, {
     messageId,
     expectedRevision: run.revision,
     run: next,
@@ -477,153 +444,38 @@ export async function joinHackRun(messageId, userId) {
     return next;
   }
 
-  return requestHackSocket(ACTION_JOIN, { messageId, userId });
+  return requestGmNow(ACTION_JOIN, { messageId });
 }
 
-function _emit(message) {
-  try {
-    game.socket.emit(_socketName(), message);
-    return true;
-  } catch (error) {
-    console.error('SpaceHolder | hack socket emit failed', error);
-    return false;
-  }
-}
-
-function _nextRequestId() {
-  _seq += 1;
-  return `${Date.now()}-${game.user?.id || 'user'}-${_seq}`;
-}
-
-function _reply(msg, ok, payload = null, error = '') {
-  const userId = String(msg?.userId || '').trim();
-  const requestId = String(msg?.requestId || '').trim();
-  if (!userId || !requestId) return;
-  _emit({
-    type: SOCKET_TYPE,
-    op: SOCKET_OP_RESPONSE,
-    requestId,
-    userId,
-    ok: !!ok,
-    payload,
-    error: String(error || ''),
-  });
-}
-
-/**
- * @param {string} action
- * @param {object} payload
- * @param {{ timeoutMs?: number }} [opts]
- */
-export function requestHackSocket(action, payload = {}, { timeoutMs = 8000 } = {}) {
-  return new Promise((resolve, reject) => {
-    const requestId = _nextRequestId();
-    const timeoutId = setTimeout(() => {
-      _pending.delete(requestId);
-      reject(new Error('hack socket timeout'));
-    }, timeoutMs);
-    _pending.set(requestId, { resolve, reject, timeoutId });
-    const ok = _emit({
-      type: SOCKET_TYPE,
-      op: SOCKET_OP_REQUEST,
-      action,
-      requestId,
-      userId: String(game.user?.id || ''),
-      payload,
-    });
-    if (!ok) {
-      clearTimeout(timeoutId);
-      _pending.delete(requestId);
-      reject(new Error('hack socket emit failed'));
-    }
-  });
-}
-
-async function _handleSocketRequest(msg) {
-  const action = String(msg?.action || '').trim();
-  const payload = msg?.payload || {};
-  const message = game.messages?.get?.(payload.messageId);
-  if (!message) {
-    _reply(msg, false, null, 'message missing');
-    return;
-  }
-  const run = getHackRun(message);
-  if (!run) {
-    _reply(msg, false, null, 'run missing');
-    return;
-  }
-  if (!_shouldHandleSocketWrite(run)) return;
-
-  try {
-    if (action === ACTION_SET_RUN) {
-      if (payload.expectedRevision != null && run.revision !== payload.expectedRevision) {
-        _reply(msg, false, null, 'stale revision');
-        return;
-      }
-      const next = payload.run || mergeHackRun(run, payload);
+/** The run is written by the GM when the player may not touch the message (a helper, an observer). Does not wait for a GM. */
+function _registerGmActions(manager) {
+  const runOf = (messageId) => {
+    const message = game.messages?.get?.(messageId);
+    const run = message ? getHackRun(message) : null;
+    if (!run) throw new Error('hack run missing');
+    return { message, run };
+  };
+  manager.register(ACTION_SET_RUN, {
+    queue: false,
+    handler: async (payload) => {
+      const { message, run } = runOf(payload.messageId);
+      if (payload.expectedRevision != null && run.revision !== payload.expectedRevision) throw new Error('stale revision');
+      const next = payload.run;
       // Keep monotonic revision relative to current
       next.revision = Math.max(run.revision + 1, Number(next.revision) || 0);
       await writeHackRunLocal(message, next, { refreshContent: !!payload.refreshContent || next.status !== 'active' });
-      _reply(msg, true, next);
-      return;
-    }
-    if (action === ACTION_JOIN) {
-      const userId = String(payload.userId || msg.userId || '');
-      if (!userId) {
-        _reply(msg, false, null, 'missing user');
-        return;
-      }
-      if (run.participantIds.includes(userId)) {
-        _reply(msg, true, run);
-        return;
-      }
-      const next = {
-        ...run,
-        participantIds: [...new Set([...run.participantIds, userId])],
-      };
+      return next;
+    },
+  });
+  manager.register(ACTION_JOIN, {
+    queue: false,
+    handler: async ({ messageId }, { requesterId }) => {
+      const { message, run } = runOf(messageId);
+      if (run.participantIds.includes(requesterId)) return run;
+      const next = { ...run, participantIds: [...run.participantIds, requesterId] };
       await writeHackRunLocal(message, next, { refreshContent: false });
-      _reply(msg, true, next);
-      return;
-    }
-    _reply(msg, false, null, `unknown action: ${action}`);
-  } catch (error) {
-    console.error('SpaceHolder | hack socket action failed', error);
-    _reply(msg, false, null, error?.message || String(error));
-  }
-}
-
-function _handleSocketResponse(msg) {
-  const requestId = String(msg?.requestId || '').trim();
-  const userId = String(msg?.userId || '').trim();
-  if (!requestId || userId !== String(game.user?.id || '')) return;
-  const pending = _pending.get(requestId);
-  if (!pending) return;
-  clearTimeout(pending.timeoutId);
-  _pending.delete(requestId);
-  if (msg?.ok) pending.resolve(msg.payload);
-  else pending.reject(new Error(String(msg?.error || 'hack socket failed')));
-}
-
-export function installHackSocket() {
-  if (_socketInstalled) return;
-  _socketInstalled = true;
-  if (!game?.socket?.on) {
-    console.warn('SpaceHolder | hack: game.socket unavailable');
-    return;
-  }
-  game.socket.on(_socketName(), async (msg) => {
-    try {
-      if (!msg || msg.type !== SOCKET_TYPE) return;
-      if (msg.op === SOCKET_OP_RESPONSE) {
-        _handleSocketResponse(msg);
-        return;
-      }
-      if (msg.op === SOCKET_OP_REQUEST) {
-        await _handleSocketRequest(msg);
-      }
-    } catch (error) {
-      console.error('SpaceHolder | hack socket crashed', error);
-    }
+      return next;
+    },
   });
 }
 
@@ -682,11 +534,12 @@ function _syncOpenAppFromMessage(message) {
   app.applyRemoteRun?.(run, message.id);
 }
 
+/** After `installGmActions`. */
 export function installHackChatHooks() {
   if (_hooksInstalled) return;
   _hooksInstalled = true;
   _installDelegatedClicks();
-  installHackSocket();
+  _registerGmActions(getGmActionManager());
 
   Hooks.on('updateChatMessage', (message) => {
     try {

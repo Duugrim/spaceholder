@@ -61,6 +61,7 @@
   .sh-token-quick-hud__identity,
   .sh-token-quick-hud__inventory,
   .sh-token-quick-hud__held-islands,
+  .sh-token-quick-hud__hands-note,
   .sh-token-quick-hud__selected,
   .sh-token-quick-hud__drawer {
     min-width: 0;
@@ -722,6 +723,16 @@
     }
   }
 
+  // More things in hand than there are hands: a remark above them.
+  .sh-token-quick-hud__hands-note {
+    align-self: flex-start;
+    margin: 0;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-style: italic;
+    color: var(--sh-text-muted);
+  }
+
   // --- Held item cards --------------------------------------------------------
 
   .sh-token-quick-hud__held-islands,
@@ -899,36 +910,13 @@
     color: var(--sh-warning);
   }
 
-  // Ammo bar with tick marks (`--sh-ammo-ticks` segments, like the blocks of an old loading bar), so the
-  // size of the magazine can be read from it, not only the fill.
+  // The gauge of the charge: long enough for its ticks (1px and a gap at least).
   .sh-token-quick-hud__ammo-bar {
-    position: relative;
     display: block;
     width: 34px;
-    height: 8px;
-    overflow: hidden;
-    border: 1px solid var(--sh-border-strong);
-    border-radius: 3px;
-    background: var(--sh-surface-3);
 
-    > span {
-      display: block;
-      height: 100%;
-      background: var(--sh-accent-strong);
-    }
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: repeating-linear-gradient(
-        90deg,
-        transparent 0,
-        transparent calc(100% / var(--sh-ammo-ticks, 1) - 1px),
-        rgba(0, 0, 0, 0.7) calc(100% / var(--sh-ammo-ticks, 1) - 1px),
-        rgba(0, 0, 0, 0.7) calc(100% / var(--sh-ammo-ticks, 1))
-      );
+    &:has(.spaceholder-gauge--segments) {
+      width: 6rem;
     }
   }
 
@@ -961,7 +949,7 @@
     }
   }
 
-  .is-not-ready .sh-token-quick-hud__ammo-bar,
+  .is-not-ready .spaceholder-gauge--solid,
   .is-not-ready .sh-token-quick-hud__ammo-pips > span {
     border-color: color-mix(in srgb, var(--sh-warning) 55%, var(--sh-border));
   }

@@ -535,6 +535,7 @@
   "heightM": 0.4,
   "massKg": 20,
   "footing": 2,
+  "viewAngle": 360,
   "groups": [
     {
       "id": "walk",

@@ -10,6 +10,8 @@ import {
   childrenOf,
   computeLostParts,
   descendantsOf,
+  comparePartsOf,
+  orderedParts,
   parentOf,
   parentlessParts,
   rerootParents,
@@ -114,6 +116,20 @@ for (const id of ['humanoid', 'quadruped', 'arachnid']) {
   assert('preset humanoid: the head is the root, losing the neck takes everything below',
     humanoid.root === 'head'
     && descendantsOf(humanoid.bodyParts, 'neck').length === Object.keys(humanoid.bodyParts).length - 2);
+}
+
+{
+  const order = (id) => {
+    const preset = JSON.parse(readFileSync(new URL('../../data/anatomy/' + id + '.json', import.meta.url), 'utf8'));
+    return orderedParts(preset.bodyParts, preset.root).join();
+  };
+  assert('order: a man', order('humanoid') === 'head,neck,upperTorso,lowerTorso,leftShoulder,leftArm,leftHand,rightShoulder,rightArm,rightHand,leftThigh,leftShin,leftFoot,rightThigh,rightShin,rightFoot', order('humanoid'));
+  assert('order: four legs, the tail last', order('quadruped') === 'head,neck,torso,frontLeftShoulder,frontLeftLeg,frontLeftPaw,frontRightShoulder,frontRightLeg,frontRightPaw,backLeftHip,backLeftLeg,backLeftPaw,backRightHip,backRightLeg,backRightPaw,tail', order('quadruped'));
+  assert('order: a spider, the body before the legs', order('arachnid').startsWith('cephalothorax,abdomenSegment,leftLeg1,rightLeg1,'), order('arachnid'));
+  assert('order: parts outside the tree and loops are not lost',
+    orderedParts({ ...body, a: part('b'), b: part('a'), lone: part(null) }, 'head').length === 9);
+  assert('order: no parts', orderedParts({}).length === 0 && orderedParts(null).length === 0);
+  assert('order: the comparator puts unknown slots last', ['ghost', 'hand', 'head'].sort(comparePartsOf(body, 'head')).join() === 'head,hand,ghost');
 }
 
 if (failed) {

@@ -320,6 +320,70 @@ export function resolveRootRef(bodyParts, rootRef) {
   return parentlessParts(parts)[0] ?? null;
 }
 
+/** An artery is an organ in the data, but it does not make a thigh as important as the chest. */
+const ARTERY_ID = "artery";
+
+/** Left before right, a part of neither side between them. */
+function _sideRank(part) {
+  const tags = Array.isArray(part?.tags) ? part.tags : [];
+  if (tags.includes("left_side")) return -1;
+  return tags.includes("right_side") ? 1 : 0;
+}
+
+/**
+ * The one order body parts are listed in everywhere: from the root down, first the parts with organs and all on
+ * the way to them, then the rest in chains (shoulder, arm, hand), from the top down (`y` of the scheme), left
+ * before right. Wounds do not change it.
+ * @param {Record<string, Object>} bodyParts
+ * @param {string} [rootRef]
+ * @returns {string[]} every slot, once
+ */
+export function orderedParts(bodyParts, rootRef) {
+  const parts = bodyParts && typeof bodyParts === "object" ? bodyParts : {};
+  const root = resolveRootRef(parts, rootRef);
+  if (!root) return [];
+
+  const core = new Set([root]);
+  for (const key of Object.keys(parts)) {
+    if (!(parts[key]?.inners ?? []).some((inner) => inner?.id && inner.id !== ARTERY_ID)) continue;
+    const way = new Set();
+    for (let cur = key; cur && !way.has(cur); cur = parentOf(parts, cur)) way.add(cur);
+    for (const slot of way) core.add(slot);
+  }
+
+  const place = (key) => [Number(parts[key]?.y) || 0, _sideRank(parts[key]), Number(parts[key]?.x) || 0];
+  const byPlace = (a, b) => {
+    const [pa, pb] = [place(a), place(b)];
+    const i = pa.findIndex((value, at) => value !== pb[at]);
+    return i < 0 ? a.localeCompare(b) : pa[i] - pb[i];
+  };
+  const out = new Set();
+  const walk = (key, only) => {
+    if (out.has(key) || (only && !only.has(key))) return;
+    out.add(key);
+    for (const child of childrenOf(parts, key).sort(byPlace)) walk(child, only);
+  };
+  walk(root, core);
+  // Organs in a part that does not hang under the root: broken data, still in front of the limbs.
+  for (const key of [...core].sort(byPlace)) walk(key, core);
+  const chains = Object.keys(parts).filter((key) => !out.has(key) && (out.has(parentOf(parts, key)) || !parentOf(parts, key)));
+  for (const key of chains.sort(byPlace)) walk(key, null);
+  for (const key of Object.keys(parts).sort(byPlace)) walk(key, null);
+  return [...out];
+}
+
+/**
+ * A comparator of slots by {@link orderedParts}; unknown slots go last.
+ * @param {Record<string, Object>} bodyParts
+ * @param {string} [rootRef]
+ * @returns {(a: string, b: string) => number}
+ */
+export function comparePartsOf(bodyParts, rootRef) {
+  const rank = new Map(orderedParts(bodyParts, rootRef).map((slot, i) => [slot, i]));
+  const of = (slot) => rank.get(slot) ?? rank.size;
+  return (a, b) => of(a) - of(b);
+}
+
 /**
  * Check that the `parent` relations form one tree hanging from `root`.
  * @param {Record<string, Object>} bodyParts

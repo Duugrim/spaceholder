@@ -3,6 +3,8 @@
  * Groups live on the preset / `system.anatomy.groups`; ability is HP ratio.
  */
 
+import { HUMAN_VIEW_ANGLE } from './field-of-view.mjs';
+
 export const ANATOMY_GROUP_TYPES = Object.freeze([
   'manipulation',
   'movement',
@@ -21,10 +23,10 @@ export const INNER_TAG_VISIBLE = 'visible';
 export const DEFAULT_ANATOMY_HEIGHT_M = 1.75;
 
 /**
- * Parameters of a species and what a human has: body height (m), combat speed (m/s, at AGI 100), mass (kg) and how
- * firmly it stands (`stability.mjs`). An anatomy preset carries them, an actor keeps them in `system`.
+ * Parameters of a species and what a human has: body height (m), combat speed (m/s, at AGI 100), mass (kg), how
+ * firmly it stands (`stability.mjs`) and how wide it sees at PER 100 (degrees, `field-of-view.mjs`). An anatomy preset carries them, an actor keeps them in `system`.
  */
-export const SPECIES_DEFAULTS = Object.freeze({ heightM: DEFAULT_ANATOMY_HEIGHT_M, speedMps: 3, massKg: 80, footing: 1 });
+export const SPECIES_DEFAULTS = Object.freeze({ heightM: DEFAULT_ANATOMY_HEIGHT_M, speedMps: 3, massKg: 80, footing: 1, viewAngle: HUMAN_VIEW_ANGLE });
 
 export const DEFAULT_PART_MATERIAL = 'skin';
 

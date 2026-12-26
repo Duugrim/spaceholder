@@ -1,4 +1,5 @@
 <section class="sh-held-items-panel">
+  {{#if handsNote}}<p class="sh-held-items-note">{{handsNote}}</p>{{/if}}
   {{#if heldItems.length}}
     {{!-- The actions of the picked items (the selection of the quick HUD); a click on a card picks it, a double click opens it. --}}
     {{#each heldSelected as |picked|}}

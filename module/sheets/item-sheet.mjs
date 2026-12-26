@@ -1,3 +1,4 @@
+import { GAUGE_STYLES } from '../helpers/charge-gauge.mjs';
 import {
   onManageActiveEffect,
   prepareActiveEffectCategories,
@@ -5,6 +6,7 @@ import {
 import { enrichHTMLWithFactionIcons } from '../helpers/faction-display.mjs';
 import { anatomyManager } from '../anatomy-manager.mjs';
 import { getCoverageFace } from '../helpers/body-part-coverage.mjs';
+import { comparePartsOf } from '../helpers/anatomy-relations.mjs';
 import { migrateItemWeaponData } from '../documents/item.mjs';
 import { materialsManager } from '../helpers/damage/materials-manager.mjs';
 import {
@@ -34,6 +36,8 @@ import {
   formatAmmoCounter,
   normalizeAmmoConfig,
   resolveModeCritEffect,
+  resolveModeConfidencePenalty,
+  CONFIDENCE_PENALTY_LIST,
 } from '../helpers/weapon/weapon-model.mjs';
 import { entryDamageAtEffort } from '../helpers/weapon/damage-profile.mjs';
 import { pushOfDamage } from '../helpers/stability.mjs';
@@ -361,9 +365,10 @@ export class SpaceHolderBaseItemSheet extends foundry.applications.api.Handlebar
   /**
    * При submitOnChange ядро иногда передаёт в update только изменённые поля; без `name` падает валидация DataModel.
    * Непустое имя из DOM / FormData имеет приоритет (частичный submit не должен затирать ввод в шапке).
+   * Синхронный, как в ядре: результат там не ждут, вместо данных в документ ушёл бы Promise, и поля не сохранились бы.
    * @inheritDoc
    */
-  async _prepareSubmitData(event, form, formData) {
+  _prepareSubmitData(event, form, formData, updateData) {
     const resolvedName = this._resolveSubmitName(form, formData);
 
     if (form instanceof HTMLFormElement) {
@@ -383,7 +388,7 @@ export class SpaceHolderBaseItemSheet extends foundry.applications.api.Handlebar
       /* ignore */
     }
 
-    const data = await Promise.resolve(super._prepareSubmitData(event, form, formData));
+    const data = super._prepareSubmitData(event, form, formData, updateData);
     if (!data || typeof data !== 'object') return data;
 
     const n = data.name;
@@ -426,6 +431,8 @@ export class SpaceHolderBaseItemSheet extends foundry.applications.api.Handlebar
     });
 
     context.system = itemData.system;
+    context.hasGauge = !!(itemData.system.itemFunctions?.isWeapon || itemData.system.itemFunctions?.isAmmo);
+    context.gaugeStyleOptions = Object.fromEntries(Object.entries(GAUGE_STYLES).map(([id, { label }]) => [id, label]));
     context.flags = itemData.flags;
 
     const defIcon = Item?.DEFAULT_ICON ?? '';
@@ -983,8 +990,8 @@ export class SpaceHolderItemSheet_Material extends SpaceHolderBaseItemSheet {
    * data on a typo.
    * @inheritDoc
    */
-  _prepareSubmitData(event, form, formData) {
-    const data = super._prepareSubmitData(event, form, formData);
+  _prepareSubmitData(event, form, formData, updateData) {
+    const data = super._prepareSubmitData(event, form, formData, updateData);
     const hardness = data?.system?.hardness;
     if (hardness && typeof hardness === 'object') {
       const values = Object.values(hardness)
@@ -1120,6 +1127,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
         const parts = anatomyData?.bodyParts ?? {};
         if (Object.keys(parts).length) {
           context.anatomyDataForEditor = {
+            root: anatomyData.root,
             bodyParts: parts,
             grid: anatomyData.grid ?? {}
           };
@@ -1156,7 +1164,8 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
             });
           }
 
-          context.bodyPartsForGroup = entries.sort((a, b) => a.name.localeCompare(b.name, game.i18n?.lang || 'en'));
+          const compareParts = comparePartsOf(parts, context.anatomyDataForEditor?.root);
+          context.bodyPartsForGroup = entries.sort((a, b) => compareParts(a.id, b.id));
         }
       } catch (e) {
         console.error('SpaceHolder | Failed to prepare wearable body parts list:', e);
@@ -1185,6 +1194,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       return fallback;
     };
 
+    const compareCovered = comparePartsOf(partsForNames, context.anatomyDataForEditor?.root);
     context.coveredList = coveredParts
       .map((entry) => {
         const slotRef = String(entry.slotRef ?? entry.partId ?? "").trim();
@@ -1205,13 +1215,14 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
         const layers = Array.isArray(entry?.layers) ? entry.layers : [];
         return {
           partId: slotRef,
+          back: face === 'back',
           partName: `${uiName} (${faceLabel})`,
           layerCount: layers.length,
           layersSummary: formatCoverageLayersSummary(layers)
         };
       })
       .filter(Boolean)
-      .sort((a, b) => a.partName.localeCompare(b.partName, game.i18n?.lang || 'en'));
+      .sort((a, b) => compareCovered(a.partId, b.partId) || a.back - b.back);
 
     // Layers are now per-coveredPart; the dialog opened via the
     // "wearable-coverage-layers" button handles material selection.
@@ -1658,6 +1669,10 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       label: L('SPACEHOLDER.WeaponV3.Mode.CritEffect'),
       display: L(`SPACEHOLDER.WeaponV3.Mode.CritEffects.${resolveModeCritEffect(mode)}`),
     });
+    rows.push({
+      label: L('SPACEHOLDER.WeaponV3.Mode.ConfidencePenalty'),
+      display: L(`SPACEHOLDER.WeaponV3.Mode.ConfidencePenalties.${resolveModeConfidencePenalty(mode)}`),
+    });
     if (!mode.isSingle) {
       rows.push({
         label: L('SPACEHOLDER.WeaponV3.Mode.Rpm'),
@@ -1715,6 +1730,10 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
     const critEffectOptions = CRIT_EFFECT_LIST.map((effect) => ({
       value: effect,
       label: L(`SPACEHOLDER.WeaponV3.Mode.CritEffects.${effect}`),
+    }));
+    const confidencePenaltyOptions = CONFIDENCE_PENALTY_LIST.map((penalty) => ({
+      value: penalty,
+      label: L(`SPACEHOLDER.WeaponV3.Mode.ConfidencePenalties.${penalty}`),
     }));
     const searchModeOptions = Object.values(AMMO_SEARCH_MODES).map((m) => ({
       value: m,
@@ -1823,6 +1842,7 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
       blockTypeOptions,
       fireModeOptions,
       critEffectOptions,
+      confidencePenaltyOptions,
       searchModeOptions,
       ammoDisplayStyleOptions,
       modOpOptions,
@@ -3016,8 +3036,8 @@ export class SpaceHolderItemSheet_Item extends SpaceHolderBaseItemSheet {
   /**
    * @inheritDoc
    */
-  async _prepareSubmitData(event, form, formData) {
-    const data = await super._prepareSubmitData(event, form, formData);
+  _prepareSubmitData(event, form, formData, updateData) {
+    const data = super._prepareSubmitData(event, form, formData, updateData);
     this._preserveWearableGearSubmitFields(data);
     return data;
   }

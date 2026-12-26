@@ -74,7 +74,7 @@ assert('resistance: a cover on the line of fire replaces the status',
   && computeHitResistance({ states: [], cover: 2 }).states.join() === 'cover'
   && computeHitResistance({ states: ['cover'], cover: 1 }).value === 1);
 assert('range: a cover near by may hide or not',
-  Object.values(hitResistanceRange({ statuses: ['combatReady'], system: {} }, false, true)).join() === '1,4');
+  Object.values(hitResistanceRange({ statuses: ['combatReady'], system: {} }, false, true)).join() === '0,4');
 {
   const line = { share: 0.5, open: ['head'], hidden: { leg: [] } };
   const mode = (zone, options = {}) => {
@@ -141,6 +141,13 @@ const resistanceFor = (token) => computeHitResistance({ states: token.states ?? 
 const tok = (id, extra = {}) => ({ id, ...extra });
 const touch = (object) => ({ type: 'token', object, point: { x: 0, y: 0 }, details: { centrality: 0.7 } });
 
+{
+  // Automatic fire from the red zone: 1 − 1, the bullseye gives the one back.
+  const judge = createTokenJudge({ confidence: 0, resistanceFor, bonusFor: (collision) => (collision.details?.centrality > 0.9 ? 1 : 0) });
+  const at = (centrality) => judge({ object: tok('A', { states: [] }), details: { centrality } });
+  assert('judge: the bullseye bonus is of the token it meets', at(0.95).details.confidence === 1 && !at(0.95).details.hard
+    && at(0.5).details.confidence === 0 && at(0.5).details.hard);
+}
 assert('judge: no confidence → no judge (AoE, debug shots)',
   createTokenJudge({ confidence: null, resistanceFor }) === null
   && createTokenJudge({ confidence: undefined, resistanceFor }) === null

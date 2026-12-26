@@ -22,6 +22,7 @@ tags:
 | v14: «ForcedReplacement» / «name: may not be undefined» при частичных update'ах | Переопределить `Document.updateSource()` и подставлять `type`/`name` из `_source`; в `update()` короткозамкнуть пустые патчи (см. §5) |
 | v14: чекбоксы без `name` рушат `submitOnChange` | На `change`/`input` вызывать `ev.stopImmediatePropagation()` (см. §5) |
 | v14: «ActiveEffect application phase already completed» / «One of original or other are not Objects!» в `Actor.prepareData` | В переопределённом `prepareBaseData()` обязательно вызывать `super.prepareBaseData()` — он запускает `Actor._clearData` (см. §6) |
+| v14: поля формы не сохраняются, ошибок нет | `_prepareSubmitData` должен быть **синхронным**: ядро его не ждёт, `async` отдаёт в `document.update` Promise, и обновление выходит пустым |
 | App V2: пункты меню окна дублируются | `static DEFAULT_OPTIONS` задавать как дельту; не делать `mergeObject(super.DEFAULT_OPTIONS, ...)` (см. §0) |
 
 ---

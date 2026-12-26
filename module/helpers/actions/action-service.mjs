@@ -82,6 +82,7 @@ function _normalizeAimingType(v) {
   return raw === "standard" ? "standard" : "simple";
 }
  
+import { RECENT_FREE_ACTIONS_FLAG, freeActionId, freeActionRows, rememberFreeAction, toggleSavedAction } from './free-actions.mjs';
 import { aimPlan, prepareAim, takeAim } from '../aim-action.mjs';
 import { takeCover } from '../cover-tiles.mjs';
 import { ensureCharacterApSynced, getStoredActionPoints, spendAp } from './transaction-ledger.mjs';
@@ -218,15 +219,7 @@ function _actionBelongsToItem(action, item) {
 
 async function _dropItemToScene(actor, item, ctx) {
   if (!actor || !item) return false;
-  if (!game.settings.get('spaceholder', 'itemPilesShEnabled')) {
-    ui.notifications?.warn?.(_t('SPACEHOLDER.Inventory.HeldActions.DropItemPilesDisabled'));
-    return false;
-  }
-  const pilesApi = game.spaceholder?.itemPilesSh?.api;
-  if (!pilesApi?.dropData) {
-    ui.notifications?.warn?.(_t('SPACEHOLDER.Inventory.HeldActions.DropItemPilesDisabled'));
-    return false;
-  }
+  const pilesApi = game.spaceholder.itemPilesSh.api;
   const scene = canvas?.scene;
   if (!scene) {
     ui.notifications?.warn?.(_t('SPACEHOLDER.Inventory.HeldActions.DropNoToken'));
@@ -292,6 +285,98 @@ async function _showItemInChat(item) {
   return true;
 }
 
+/** An action that is only words, outside a combat: a chat message with its name and description. */
+function _sayAction(actor, name, description = '') {
+  const escape = foundry.utils.escapeHTML;
+  return ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div><strong>${escape(name)}</strong></div>${description ? `<div>${escape(description)}</div>` : ''}`,
+  });
+}
+
+/**
+ * The «Free action» window: a click on one of the last or saved actions repeats it, the fields make a new one, a star
+ * keeps an action in the general list (`free-actions.mjs`).
+ * @param {Actor} actor
+ * @returns {Promise<object|null>} the action (`{ id, name, description, apCost }`), `{ macroAction }` for a saved
+ *   one that runs a macro, `null`: the window was closed
+ */
+async function _askFreeAction(actor) {
+  const L = (key) => _t(`SPACEHOLDER.ActionsSystem.FreeAction.${key}`);
+  const recentOf = () => actor.getFlag('spaceholder', RECENT_FREE_ACTIONS_FLAG);
+  const { recent, saved } = freeActionRows(recentOf(), actor.system.actions);
+  const entries = new Map([...recent, ...saved].map(({ isSaved, ...action }) => [action.id, action]));
+  // What a star taken off by mistake puts back: the stored entry, whole.
+  const stored = new Map((actor.system.actions ?? []).map((a) => [String(a?.id ?? ''), foundry.utils.deepClone(a)]));
+  const withCost = (rows) => rows.map((row) => ({ ...row, cost: getEffectiveActionCost(actor, row.apCost) }));
+  const groups = [
+    { label: L('Recent'), rows: withCost(recent) },
+    { label: L('Saved'), rows: withCost(saved) },
+  ].filter((group) => group.rows.length);
+  const content = await foundry.applications.handlebars.renderTemplate(
+    'systems/spaceholder/templates/actor/parts/actor-free-action-dialog.hbs',
+    { groups, uid: `sh-free-action-${foundry.utils.randomID()}` },
+  );
+
+  let picked = null;
+  const onStar = async (button) => {
+    const id = button.dataset.id;
+    button.disabled = true;
+    await actor.update({ 'system.actions': toggleSavedAction(actor.system.actions, stored.get(id) ?? entries.get(id)) });
+    const on = (actor.system.actions ?? []).some((a) => String(a?.id ?? '') === id);
+    button.setAttribute('aria-pressed', String(on));
+    button.querySelector('i')?.classList.toggle('fa-solid', on);
+    button.querySelector('i')?.classList.toggle('fa-regular', !on);
+    button.disabled = false;
+  };
+
+  await foundry.applications.api.DialogV2.wait({
+    classes: ['spaceholder'],
+    window: { title: L('DialogTitle'), icon: SYSTEM_FREE_ACTION_ICON },
+    position: { width: 480 },
+    content,
+    rejectClose: false,
+    render: (_event, dialog) => {
+      dialog.element.querySelectorAll('[data-free-action]').forEach((button) => {
+        button.addEventListener('click', (event) => {
+          event.preventDefault();
+          if (button.dataset.freeAction === 'star') return void onStar(button);
+          const id = button.dataset.id;
+          const macroAction = stored.get(id)?.mode === 'macro'
+            ? _collectCustomActions(actor, { actor }).find((a) => a.id === `actor.custom.${id}`)
+            : null;
+          picked = macroAction ? { macroAction } : entries.get(id);
+          return void dialog.close();
+        });
+      });
+    },
+    buttons: [
+      {
+        action: 'ok',
+        label: _t('SPACEHOLDER.Actions.Apply'),
+        icon: 'fa-solid fa-check',
+        default: true,
+        callback: (_event, button) => {
+          const fields = button.form.elements;
+          const name = fields.name.value.trim();
+          if (!name) {
+            ui.notifications?.warn?.(L('NameRequired'));
+            return;
+          }
+          const action = {
+            name,
+            description: fields.description.value.trim(),
+            apCost: Math.max(0, Math.floor(Number(fields.apCost.value) || 0)),
+          };
+          picked = { ...action, id: freeActionId(action, [recentOf(), actor.system.actions], foundry.utils.randomID()) };
+        },
+      },
+      { action: 'cancel', label: _t('SPACEHOLDER.Actions.Cancel'), icon: 'fa-solid fa-times' },
+    ],
+  });
+  return picked;
+}
+
 /**
  * @param {ActionContext} ctx
  * @returns {ActionDescriptor}
@@ -313,91 +398,12 @@ function _buildSystemFreeAction(ctx) {
       const actor = runCtx.actor;
       if (!actor || actor.type !== 'character') return false;
 
-      const DialogV2 = foundry?.applications?.api?.DialogV2;
-      if (!DialogV2?.wait) {
-        ui.notifications?.warn?.(_t('SPACEHOLDER.ActionsSystem.FreeAction.DialogUnavailable'));
-        return false;
-      }
+      const picked = await _askFreeAction(actor);
+      if (!picked) return false;
+      // A saved action with a macro of its own is not only words: it runs as it does from the general list.
+      if (picked.macroAction) return executeActorAction(actor, picked.macroAction, runCtx);
 
-      const uid = foundry.utils.randomID?.() ?? `sh-free-${Date.now()}`;
-      const idName = `sh-free-act-name-${uid}`;
-      const idDesc = `sh-free-act-desc-${uid}`;
-      const idAp = `sh-free-act-ap-${uid}`;
-
-      const title = _t('SPACEHOLDER.ActionsSystem.FreeAction.DialogTitle');
-      const lblName = _t('SPACEHOLDER.ActionsSystem.FreeAction.FieldName');
-      const lblDesc = _t('SPACEHOLDER.ActionsSystem.FreeAction.FieldDescription');
-      const lblAp = _t('SPACEHOLDER.ActionsSystem.FreeAction.FieldApCost');
-      const okLabel = _t('SPACEHOLDER.Actions.Apply');
-      const cancelLabel = _t('SPACEHOLDER.Actions.Cancel');
-
-      const content = `
-        <div class="spaceholder-free-action-dialog">
-          <div class="spaceholder-free-action-dialog__field">
-            <label class="spaceholder-free-action-dialog__label" for="${idName}">${foundry.utils.escapeHTML(lblName)}</label>
-            <input class="spaceholder-free-action-dialog__input" id="${idName}" type="text" autocomplete="off" />
-          </div>
-          <div class="spaceholder-free-action-dialog__field">
-            <label class="spaceholder-free-action-dialog__label" for="${idDesc}">${foundry.utils.escapeHTML(lblDesc)}</label>
-            <textarea class="spaceholder-free-action-dialog__input" id="${idDesc}" rows="5"></textarea>
-          </div>
-          <div class="spaceholder-free-action-dialog__field spaceholder-free-action-dialog__field--ap">
-            <label class="spaceholder-free-action-dialog__label" for="${idAp}">${foundry.utils.escapeHTML(lblAp)}</label>
-            <input class="spaceholder-free-action-dialog__input" id="${idAp}" type="number" step="1" min="0" value="0" />
-          </div>
-        </div>`;
-
-      const _formRoot = (dlgEvent) =>
-        dlgEvent?.currentTarget?.form ||
-        dlgEvent?.target?.form ||
-        dlgEvent?.currentTarget?.closest?.('form') ||
-        dlgEvent?.target?.closest?.('form') ||
-        dlgEvent?.currentTarget;
-
-      /** @type {{ ok: true, name: string, description: string, baseCost: number } | { ok: false } | null} */
-      let outcome = null;
-
-      await DialogV2.wait({
-        classes: ['spaceholder'],
-        window: {
-          title,
-          icon: SYSTEM_FREE_ACTION_ICON,
-        },
-        position: { width: 480 },
-        content,
-        buttons: [
-          {
-            action: 'ok',
-            label: okLabel,
-            icon: 'fa-solid fa-check',
-            default: true,
-            callback: (dlgEvent) => {
-              const root = _formRoot(dlgEvent);
-              const name = String(root?.querySelector?.(`#${idName}`)?.value ?? '').trim();
-              if (!name) {
-                ui.notifications?.warn?.(_t('SPACEHOLDER.ActionsSystem.FreeAction.NameRequired'));
-                return;
-              }
-              const description = String(root?.querySelector?.(`#${idDesc}`)?.value ?? '').trim();
-              const apRaw = String(root?.querySelector?.(`#${idAp}`)?.value ?? '0').trim().replace(',', '.');
-              const baseCost = Math.max(0, Math.floor(Number.parseFloat(apRaw) || 0));
-              outcome = { ok: true, name, description, baseCost };
-            },
-          },
-          {
-            action: 'cancel',
-            label: cancelLabel,
-            icon: 'fa-solid fa-times',
-            callback: () => {
-              outcome = { ok: false };
-            },
-          },
-        ],
-      });
-
-      if (!outcome || !outcome.ok) return false;
-
-      const { name, description, baseCost } = outcome;
+      const { name, description, apCost: baseCost } = picked;
       const cost = getEffectiveActionCost(actor, baseCost);
       await ensureCharacterApSynced(actor);
 
@@ -436,15 +442,10 @@ function _buildSystemFreeAction(ctx) {
           combatantHint: combatant,
         });
       } else if (!combat) {
-        const descHtml = description
-          ? `<div>${foundry.utils.escapeHTML(description)}</div>`
-          : '';
-        await ChatMessage.create({
-          speaker: ChatMessage.getSpeaker({ actor }),
-          content: `<div><strong>${foundry.utils.escapeHTML(name)}</strong></div>${descHtml}`,
-        });
+        await _sayAction(actor, name, description);
       }
 
+      await actor.setFlag('spaceholder', RECENT_FREE_ACTIONS_FLAG, rememberFreeAction(actor.getFlag('spaceholder', RECENT_FREE_ACTIONS_FLAG), picked));
       return true;
     },
   };
@@ -830,10 +831,7 @@ function _collectCustomActions(actor, ctx) {
         // In active combat actions are logged into the combat journal only.
         if (activeCombat()) return;
         // default: chat message
-        ChatMessage.create({
-          speaker: ChatMessage.getSpeaker({ actor }),
-          content: `<div><strong>${foundry.utils.escapeHTML(a.name)}</strong></div>`,
-        });
+        await _sayAction(actor, a.name, a.description);
       },
     });
   }

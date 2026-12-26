@@ -37,6 +37,14 @@
           {{/each}}
         </select>
       </label>
+      <label class="sh-wv3-field sh-wv3-field--wide" data-tooltip="{{localize 'SPACEHOLDER.WeaponV3.Mode.ConfidencePenaltyHint'}}">
+        <span>{{localize 'SPACEHOLDER.WeaponV3.Mode.ConfidencePenalty'}}</span>
+        <select data-wpath="{{mode.path}}.confidencePenalty" data-wdtype="String">
+          {{#each ../w.confidencePenaltyOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (eq opt.value mode.confidencePenalty)}}selected{{/if}}>{{opt.label}}</option>
+          {{/each}}
+        </select>
+      </label>
       {{#if mode.isBurst}}
       <label class="sh-wv3-field" data-tooltip="{{localize 'SPACEHOLDER.WeaponV3.Mode.BurstCountHint'}}">
         <span>{{localize 'SPACEHOLDER.WeaponV3.Mode.BurstCount'}}</span>

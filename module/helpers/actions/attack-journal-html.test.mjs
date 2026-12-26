@@ -8,7 +8,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { addShot, createAttackLog } from '../weapon/attack-log.mjs';
+import { addModeSwitch, addShot, createAttackLog } from '../weapon/attack-log.mjs';
 import { MAX_HITS_SHOWN } from './attack-journal-html.mjs';
 
 const lang = JSON.parse(readFileSync(new URL('../../../lang/en.json', import.meta.url), 'utf8'));
@@ -242,6 +242,16 @@ assert('panel ids are unique', (() => {
   assert('an empty log says no hits and renders no rows', out.includes('No hits') && rows(out).length === 0 && !out.includes('data-target'));
   const broken = renderAttackRowHtml({ id: 'b', kind: 'attack', label: 'No attack' }, { renderApChip });
   assert('a line with no attack data does not throw', broken.includes('No attack'));
+}
+
+{
+  const mixed = createAttackLog({ weapon: { name: 'AR' }, modeName: 'Single' });
+  addShot(mixed, { at: 10, apCost: 10, ids: ['x1'], impacts: [hit('Orc', { shotId: 'x1' })] });
+  addModeSwitch(mixed, { at: 20, modeName: 'Burst <b>', apCost: 2 });
+  addShot(mixed, { at: 30, apCost: 5, ids: ['x2'], impacts: [hit('Orc', { shotId: 'x2' })] });
+  const list = rows(render(mixed));
+  assert('a change of the mode has a row between the shots, its AP on the right', list.map((r) => r.ap).join('|') === '10|2|5' && list[1].part.includes('Burst &lt;b&gt;'), list);
+  assert('the row of a change opens nothing, the total has its AP', !attr(list[1].attrs, 'data-action') && chip(render(mixed)) === 17);
 }
 
 if (failed > 0) {

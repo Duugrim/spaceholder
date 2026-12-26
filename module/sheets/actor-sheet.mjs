@@ -1,3 +1,4 @@
+import { buildGauge, gaugeLookOf } from '../helpers/charge-gauge.mjs';
 import {
   onManageActiveEffect,
   prepareActiveEffectCategories,
@@ -19,6 +20,8 @@ import {
 } from '../helpers/skills/skills.mjs';
 import { buildSkillsSheetContext } from '../helpers/skills/skills-view.mjs';
 import { firstShotAp } from '../helpers/weapon/attack-chain.mjs';
+import { comparePartsOf } from '../helpers/anatomy-relations.mjs';
+import { handsNote } from '../helpers/held-hands.mjs';
 import { resolveCoverageEntryToActorSlots, getCoverageFace, coverageKey } from '../helpers/body-part-coverage.mjs';
 import { materialsManager } from '../helpers/damage/materials-manager.mjs';
 import {
@@ -38,7 +41,7 @@ import {
 import {
   AMMO_BLOCK_TYPES,
   compatMatches,
-  getBlockFillPreview,
+  blockFeedItem, getBlockFillPreview,
   normalizeAmmoConfig,
   normalizeWeaponV3,
   resolveActiveWeaponAttack,
@@ -104,12 +107,6 @@ const CHARACTER_SHEET_PRIMARY_TABS = Object.freeze([
 const SPEED_UNIT_KEY = 'spaceholder.travelSpeedUnit';
 
 const CHARACTER_ABILITY_IDS = Object.freeze(['end', 'str', 'agi', 'cor', 'per', 'int', 'luc']);
-
-const ACTOR_ACTION_MODE_LABEL_KEYS = Object.freeze({
-  chat: 'SPACEHOLDER.ActionsSystem.UI.ModeChat',
-  itemRoll: 'SPACEHOLDER.ActionsSystem.UI.ModeItemRoll',
-  macro: 'SPACEHOLDER.ActionsSystem.UI.ModeMacro',
-});
 
 const ACTIONS_UI_MODES = Object.freeze({
   use: 'use',
@@ -324,8 +321,6 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         context.system.actionPoints.max = context.system.actionPoints.value ?? 100;
       }
       if (context.system.speed === undefined || context.system.speed === null) context.system.speed = 1;
-      if (!Array.isArray(context.system.actions)) context.system.actions = [];
-      context.system.actions = this._normalizeActorCustomActions(context.system.actions);
 
       const tokenDoc = this._getTokenDocumentFromContext?.() ?? null;
       const collected = collectActorActions(this.actor, { tokenDoc, editable: this.isEditable });
@@ -339,14 +334,11 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         .map((a) => this._enrichActionForSheet(a, favoriteIds));
 
       const uiMode = await this._readActionsUiModeForUser();
-      const uiPane = this._normalizeActionsUiPane(this._actionsUiPaneState ?? 'main');
-      this._actionsUiPaneState = uiPane;
       const lastActionId = await this._readLastSelectedActionIdForActor();
       const selectedAction = context.availableActions.find((a) => String(a?.id ?? '') === String(lastActionId ?? '')) || null;
 
       context.actionsUi = {
         mode: uiMode,
-        rightPane: uiPane,
         previewAction: selectedAction?.preview || null,
       };
 
@@ -828,7 +820,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     // Add injured parts to context (for backward compatibility)
     context.injuredParts = Object.keys(injuredParts).length > 0 ? injuredParts : null;
     
-    // Flat list of body parts by graph (links); sort by weight descending, then id
+    // Flat list of body parts in the order of the whole system (`orderedParts`)
     context.hierarchicalBodyParts = this._buildBodyPartsList(bodyParts, currentHpMap);
 
     this._prepareHealthEquippedGear(context, bodyParts);
@@ -875,15 +867,10 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     return game.i18n.format('SPACEHOLDER.Health.DyingOrgan', this._bodyStateNames(state));
   }
 
-  /**
-   * @deprecated 3D Health viewer removed.
-   */
-  _refreshAnatomy3dPreview() {}
-
-  /**
-   * @deprecated 3D Health viewer removed.
-   */
-  async _activateHealthAnatomy3dView() {}
+  /** Comparator of this actor's body slots: the one order of the system (`orderedParts`). */
+  _compareParts(bodyParts) {
+    return comparePartsOf(bodyParts, this.actor.system.anatomy?.rootRef);
+  }
 
   /**
    * Подпись слота части тела для UI (дубликаты типа — с индексом из #n в slotRef).
@@ -919,6 +906,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       (i) => i.type === 'item' && i.system?.equipped && !String(i.system?.containerHostId ?? '').trim()
     );
     const rows = [];
+    const compareParts = this._compareParts(bodyParts);
 
     for (const item of wearables) {
       const tags = item.system?.itemFunctions || {};
@@ -938,6 +926,8 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         for (const slotRef of slotRefs) {
           const mapKey = coverageKey(slotRef, getCoverageFace(entry));
           const prev = bySlotRef.get(mapKey) || {
+            slotRef,
+            back: face === 'back',
             partName: `${this._bodyPartSlotLabel(bodyParts, slotRef)} (${faceLabel})`,
             layersSummary: ''
           };
@@ -946,9 +936,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         }
       }
       const coverageLines = Array.from(bySlotRef.values());
-      coverageLines.sort((a, b) =>
-        a.partName.localeCompare(b.partName, game.i18n?.lang || 'en')
-      );
+      coverageLines.sort((a, b) => compareParts(a.slotRef, b.slotRef) || a.back - b.back);
 
       rows.push({
         id: item.id,
@@ -969,7 +957,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
   }
 
   /**
-   * Build flat list of body parts for display (graph-based; no parent tree). Sorted by weight desc, then id.
+   * Build flat list of body parts for display, in the order of `orderedParts`.
    * @param {object} bodyParts - All body parts
    * @param {object} currentHpMap - Part ID -> current HP
    * @returns {Array} Flat array with part display info
@@ -1026,13 +1014,8 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         isInjured: currentHp < maxHp
       });
     }
-    list.sort((a, b) => {
-      const wA = a.weight ?? 0;
-      const wB = b.weight ?? 0;
-      if (wB !== wA) return wB - wA;
-      return (a.id || "").localeCompare(b.id || "");
-    });
-    return list;
+    const compare = this._compareParts(bodyParts);
+    return list.sort((a, b) => compare(a.id, b.id));
   }
 
   /**
@@ -1069,28 +1052,29 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
   }
 
   /**
-   * @param {{ label?: string, current?: number, max?: number }} params
+   * @param {{ label?: string, current?: number, max?: number, look?: { style: string, color: string } }} params `look` of
+   *   a gauge of charges, the ordinary one without it
    * @returns {object|null}
    */
-  _makeInventoryPreviewGauge({ label, current, max }) {
+  _makeInventoryPreviewGauge({ label, current, max, look }) {
     const c = Math.max(0, Number(current) || 0);
     const m = Math.max(0, Number(max) || 0);
     if (m <= 0) return null;
-    const percent = Math.min(1, Math.max(0, c / m));
     return {
       label: String(label ?? '').trim(),
       current: c,
       max: m,
-      percent: Math.round(percent * 1000) / 1000,
+      bar: buildGauge({ current: c, max: m, look }),
     };
   }
 
   /**
    * @param {object} block normalized ammo block with runtime
    * @param {string} lineLabel
+   * @param {object} weaponLike the weapon: a document or a snapshot with `system`
    * @returns {object|null}
    */
-  _buildAmmoBlockPreviewGauge(block, lineLabel) {
+  _buildAmmoBlockPreviewGauge(block, lineLabel, weaponLike) {
     if (!block) return null;
     const fill = getBlockFillPreview(block, this.actor);
     if (fill.mode === 'empty' || fill.max <= 0) {
@@ -1113,6 +1097,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       label,
       current,
       max,
+      look: gaugeLookOf(weaponLike, blockFeedItem(block, this.actor)),
     });
   }
 
@@ -1151,7 +1136,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         const lineLabel = String(line.name ?? '').trim() || L('SPACEHOLDER.WeaponV3.Line.Default');
         const lineGauges = [];
         for (const block of blocks) {
-          const gauge = this._buildAmmoBlockPreviewGauge(block, lineLabel);
+          const gauge = this._buildAmmoBlockPreviewGauge(block, lineLabel, itemLike);
           if (gauge) {
             lineGauges.push(gauge);
             gauges.push(gauge);
@@ -1168,6 +1153,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
           label: L('SPACEHOLDER.Inventory.PreviewGauge.Charge'),
           current: ammo.charge.current,
           max: ammo.charge.max,
+          look: gaugeLookOf(itemLike),
         }));
       }
       if (ammo.connector.enabled && ammo.capacity > 0) {
@@ -1182,6 +1168,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
           label: L('SPACEHOLDER.Inventory.PreviewGauge.Magazine'),
           current,
           max: ammo.capacity,
+          look: gaugeLookOf(itemLike),
         }));
         magazineGauge = true;
       }
@@ -1550,6 +1537,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
       showName: heldSelected.length > 1,
       actions: this._buildItemActionsForPreview({ isDocument: true, item }),
     }));
+    context.handsNote = handsNote(this.actor);
     context.heldItemsSummary = heldNames
       ? (game.i18n?.format?.('SPACEHOLDER.Inventory.HeldSummaryWithItems', { name: actorName, items: heldNames }) ?? `${actorName} holds ${heldNames}.`)
       : (game.i18n?.format?.('SPACEHOLDER.Inventory.HeldSummaryEmpty', { name: actorName }) ?? `${actorName} holds nothing.`);
@@ -1816,9 +1804,11 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         const baseName = entry.part.displayName || entry.part.name || typeId;
         const duplicateIndex = arr.length > 1 ? index + 1 : null;
         const displayName = duplicateIndex ? `${baseName} (${duplicateIndex})` : baseName;
-        partOptions.push({ id: entry.part.uuid || entry.slotRef, name: displayName });
+        partOptions.push({ id: entry.part.uuid || entry.slotRef, slotRef: entry.slotRef, name: displayName });
       });
     }
+    const compareParts = this._compareParts(bodyParts);
+    partOptions.sort((a, b) => compareParts(a.slotRef, b.slotRef));
 
     // Опции для выпадающего списка частей: идентификатор — uuid (если есть), иначе slotRef
     context.bodyPartSelectOptions = partOptions;
@@ -1840,6 +1830,7 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
 
       return {
         id: inj.id,
+        slotRef: partKey ?? inj.partId ?? '',
         type: inj.type,
         status: inj.status ?? 'raw',
         source: inj.source ?? null,
@@ -1852,28 +1843,12 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         wound: description.wound ?? null,
         material: description.material ?? 'biological',
       };
-    });
-  }
-
-  _newActorActionId() {
-    try { return foundry.utils.randomID?.(); } catch (_) { /* ignore */ }
-    try { return globalThis.randomID?.(); } catch (_) { /* ignore */ }
-    try { return globalThis.crypto?.randomUUID?.(); } catch (_) { /* ignore */ }
-    return String(Date.now());
+    }).sort((a, b) => compareParts(a.slotRef, b.slotRef));
   }
 
   _normalizeActionsUiMode(mode) {
     const raw = String(mode ?? '').trim().toLowerCase();
     return raw === ACTIONS_UI_MODES.use ? ACTIONS_UI_MODES.use : ACTIONS_UI_MODES.inspect;
-  }
-
-  _normalizeActionsUiPane(value) {
-    return String(value ?? '').trim() === 'custom' ? 'custom' : 'main';
-  }
-
-  _toggleActionsUiPane(value) {
-    const cur = this._normalizeActionsUiPane(value);
-    return cur === 'custom' ? 'main' : 'custom';
   }
 
   async _readActionsUiModeForUser() {
@@ -1962,130 +1937,6 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
     } catch (e) {
       console.warn('SpaceHolder | failed to persist last selected action id', e);
     }
-  }
-
-  _normalizeActorCustomAction(action = {}, { keepId = true } = {}) {
-    const modeRaw = String(action?.mode ?? 'chat').trim();
-    const mode = Object.prototype.hasOwnProperty.call(ACTOR_ACTION_MODE_LABEL_KEYS, modeRaw) ? modeRaw : 'chat';
-    const normalized = {
-      id: keepId ? String(action?.id ?? '').trim() : '',
-      name: String(action?.name ?? '').trim(),
-      apCost: Math.max(0, Math.floor(Number(action?.apCost) || 0)),
-      mode,
-      macro: String(action?.macro ?? ''),
-      showInCombat: action?.showInCombat !== false,
-      showInQuickbar: action?.showInQuickbar !== false,
-      breaksMovement: action?.breaksMovement !== false,
-      modeLabelKey: ACTOR_ACTION_MODE_LABEL_KEYS[mode] || ACTOR_ACTION_MODE_LABEL_KEYS.chat,
-    };
-    if (!keepId) normalized.id = '';
-    return normalized;
-  }
-
-  _normalizeActorCustomActions(actions) {
-    const list = Array.isArray(actions) ? actions : [];
-    return list.map((a) => this._normalizeActorCustomAction(a, { keepId: true }));
-  }
-
-  _readActorActionDialogForm(root, baseAction = null) {
-    const read = (selector) => root?.querySelector?.(selector);
-    const actionId = String(baseAction?.id ?? '').trim() || this._newActorActionId();
-    const next = this._normalizeActorCustomAction({
-      id: actionId,
-      name: read('[name="name"]')?.value ?? '',
-      apCost: read('[name="apCost"]')?.value ?? 0,
-      mode: read('[name="mode"]')?.value ?? 'chat',
-      macro: read('[name="macro"]')?.value ?? '',
-      showInCombat: !!read('[name="showInCombat"]')?.checked,
-      showInQuickbar: !!read('[name="showInQuickbar"]')?.checked,
-      breaksMovement: !!read('[name="breaksMovement"]')?.checked,
-    }, { keepId: true });
-
-    if (!next.name) {
-      ui.notifications?.warn?.(game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.NameRequired') ?? 'Action name is required');
-      return null;
-    }
-    return next;
-  }
-
-  _bindActorActionDialogModeVisibility(dialogUid) {
-    const root = document.querySelector(`[data-sh-actor-action-dialog="${dialogUid}"]`);
-    if (!root) return false;
-    if (root.dataset.spaceholderModeBound) return true;
-    root.dataset.spaceholderModeBound = '1';
-
-    const modeSelect = root.querySelector('[data-sh-mode-select]');
-    if (!(modeSelect instanceof HTMLSelectElement)) return true;
-    const refresh = () => {
-      const mode = String(modeSelect.value ?? 'chat').trim() || 'chat';
-      root.querySelectorAll('[data-sh-mode-block]').forEach((block) => {
-        const blockMode = String(block.getAttribute('data-sh-mode-block') ?? '').trim();
-        block.hidden = !!blockMode && blockMode !== mode;
-      });
-    };
-    modeSelect.addEventListener('change', refresh);
-    refresh();
-    return true;
-  }
-
-  async _openActorActionDialog({ title, action = null } = {}) {
-    const DialogV2 = foundry?.applications?.api?.DialogV2;
-    if (!DialogV2?.wait) {
-      ui.notifications?.warn?.(game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.FreeAction.DialogUnavailable') ?? 'Dialog is unavailable');
-      return null;
-    }
-
-    const dialogUid = this._newActorActionId();
-    const draftAction = this._normalizeActorCustomAction(action, { keepId: true });
-    const content = await foundry.applications.handlebars.renderTemplate('systems/spaceholder/templates/actor/parts/actor-action-dialog.hbs', {
-      dialogUid,
-      action: draftAction,
-      modeOptions: Object.entries(ACTOR_ACTION_MODE_LABEL_KEYS).map(([id, labelKey]) => ({ id, labelKey })),
-    });
-
-    let outcome = null;
-    const bindTimer = globalThis.setInterval?.(() => {
-      if (this._bindActorActionDialogModeVisibility(dialogUid)) {
-        globalThis.clearInterval?.(bindTimer);
-      }
-    }, 40);
-    globalThis.setTimeout?.(() => globalThis.clearInterval?.(bindTimer), 2500);
-
-    const titleText = title || game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.EditAction') || 'Edit action';
-    await DialogV2.wait({
-      classes: ['spaceholder'],
-      window: { title: titleText, icon: 'fa-solid fa-bolt' },
-      position: { width: 520 },
-      content,
-      buttons: [
-        {
-          action: 'save',
-          label: game.i18n?.localize?.('SPACEHOLDER.Actions.Save') ?? 'Save',
-          icon: 'fa-solid fa-check',
-          default: true,
-          callback: (dlgEvent) => {
-            const root =
-              dlgEvent?.currentTarget?.form ||
-              dlgEvent?.target?.form ||
-              dlgEvent?.currentTarget?.closest?.('form') ||
-              dlgEvent?.target?.closest?.('form') ||
-              dlgEvent?.currentTarget;
-            outcome = this._readActorActionDialogForm(root, draftAction);
-          },
-        },
-        {
-          action: 'cancel',
-          label: game.i18n?.localize?.('SPACEHOLDER.Actions.Cancel') ?? 'Cancel',
-          icon: 'fa-solid fa-times',
-        },
-      ],
-    });
-
-    return outcome;
-  }
-
-  async _setActorCustomActions(nextActions) {
-    await this.actor.update({ 'system.actions': this._normalizeActorCustomActions(nextActions) });
   }
 
   /** @inheritDoc */
@@ -2389,14 +2240,6 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         });
       });
 
-      el.querySelectorAll('[data-action="sh-actions-custom-toggle"]').forEach((btn) => {
-        btn.addEventListener('click', async (ev) => {
-          ev.preventDefault();
-          this._actionsUiPaneState = this._toggleActionsUiPane(this._actionsUiPaneState ?? 'main');
-          this.render(false);
-        });
-      });
-
       el.querySelectorAll('[data-action="sh-actions-open-preview"]').forEach((btn) => {
         btn.addEventListener('click', async (ev) => {
           ev.preventDefault();
@@ -2472,88 +2315,6 @@ export class SpaceHolderBaseActorSheet extends foundry.applications.api.Handleba
         btn.addEventListener('click', this._onCharacterUuidOpen.bind(this));
       });
     }
-
-    // Custom actions editor (actor.system.actions): compact list + modal edit
-    const getActions = () => this._normalizeActorCustomActions(this.actor?.system?.actions);
-
-    el.querySelectorAll('[data-action="sh-custom-action-add"]').forEach((btn) => {
-      btn.addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        const created = await this._openActorActionDialog({
-          title: game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.AddAction') ?? 'Add action',
-          action: {
-            id: this._newActorActionId(),
-            name: '',
-            apCost: 0,
-            mode: 'chat',
-            macro: '',
-            showInCombat: true,
-            showInQuickbar: true,
-          },
-        });
-        if (!created) return;
-        await this._setActorCustomActions([...getActions(), created]);
-      });
-    });
-
-    el.querySelectorAll('[data-action="sh-custom-action-edit-open"]').forEach((btn) => {
-      btn.addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        const id = String(btn.dataset.id ?? '').trim();
-        if (!id) return;
-        const source = getActions().find((a) => String(a?.id ?? '') === id);
-        if (!source) return;
-        const edited = await this._openActorActionDialog({
-          title: game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.EditAction') ?? 'Edit action',
-          action: source,
-        });
-        if (!edited) return;
-        const next = getActions().map((a) => (String(a?.id ?? '') === id ? edited : a));
-        await this._setActorCustomActions(next);
-      });
-    });
-
-    el.querySelectorAll('[data-action="sh-custom-action-duplicate"]').forEach((btn) => {
-      btn.addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        const id = String(btn.dataset.id ?? '').trim();
-        if (!id) return;
-        const source = getActions().find((a) => String(a?.id ?? '') === id);
-        if (!source) return;
-        const duplicateSuffix = game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.DuplicateSuffix') ?? 'Copy';
-        const cloned = await this._openActorActionDialog({
-          title: game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.DuplicateAction') ?? 'Duplicate action',
-          action: {
-            ...source,
-            id: this._newActorActionId(),
-            name: source.name ? `${source.name} (${duplicateSuffix})` : '',
-          },
-        });
-        if (!cloned) return;
-        await this._setActorCustomActions([...getActions(), cloned]);
-      });
-    });
-
-    el.querySelectorAll('[data-action="sh-custom-action-remove"]').forEach((btn) => {
-      btn.addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        const id = String(btn.dataset.id ?? '').trim();
-        if (!id) return;
-        const confirmed = await foundry.applications.api.DialogV2.confirm({
-          classes: ['spaceholder'],
-          window: {
-            title: game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.DeleteActionTitle') ?? 'Delete action',
-            icon: 'fa-solid fa-trash',
-          },
-          content: `<p>${game.i18n?.localize?.('SPACEHOLDER.ActionsSystem.UI.DeleteActionConfirm') ?? 'Delete this action?'}</p>`,
-          yes: { label: game.i18n?.localize?.('SPACEHOLDER.Actions.Delete') ?? 'Delete', icon: 'fa-solid fa-trash' },
-          no: { label: game.i18n?.localize?.('SPACEHOLDER.Actions.Cancel') ?? 'Cancel', icon: 'fa-solid fa-times' },
-        });
-        if (!confirmed) return;
-        const next = getActions().filter((a) => String(a?.id ?? '') !== id);
-        await this._setActorCustomActions(next);
-      });
-    });
 
     // Injuries: add listeners
     el.querySelectorAll('[data-action="injury-open-create"]').forEach(btn => btn.addEventListener('click', this._onInjuryCreateOpen.bind(this)));
