@@ -5,11 +5,11 @@
  *
  * Public API (`game.spaceholder.gmActions`):
  * - `request(type, payload, { label?, chatMessageId? })` — do something with GM permissions
- * - `register(type, { category?, handler, validate? })` — add an action type (on every client)
+ * - `register(type, { category?, handler, validate?, queue? })` — add an action type (on every client)
  * - `listQueue()` / `openQueue()` — the parked actions / the GM window (GM only)
  */
 
-import { GmActionManager } from './gm-action-manager.mjs';
+import { GmActionManager, GmActionOfflineError } from './gm-action-manager.mjs';
 import { createFoundryGmActionEnv, gmActionSocketName } from './gm-action-env.mjs';
 import { installGmActionChatHook } from './gm-action-chat.mjs';
 import { registerBuiltinGmActions, GM_ACTION_TYPES, GM_ACTION_CATEGORIES } from './gm-action-handlers.mjs';
@@ -24,6 +24,22 @@ let _manager = null;
 /** @returns {GmActionManager|null} the manager once installed */
 export function getGmActionManager() {
   return _manager;
+}
+
+/**
+ * Do an action that does not wait for a GM (`queue: false`) and get its result.
+ * @param {string} type
+ * @param {object} payload
+ * @returns {Promise<any>} rejects with a text for the player when no GM is online
+ */
+export async function requestGmNow(type, payload) {
+  try {
+    if (!_manager) throw new GmActionOfflineError();
+    return (await _manager.request(type, payload)).result;
+  } catch (error) {
+    if (error instanceof GmActionOfflineError) throw new GmActionOfflineError(game.i18n.localize('SPACEHOLDER.GmActions.NoGm'));
+    throw error;
+  }
 }
 
 export function installGmActions() {

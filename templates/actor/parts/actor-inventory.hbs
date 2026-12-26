@@ -34,12 +34,7 @@
                         class="inventory-preview-gauge"
                         title="{{gauge.label}} {{gauge.current}}/{{gauge.max}}"
                       >
-                        <div class="inventory-preview-gauge__track">
-                          <div
-                            class="inventory-preview-gauge__fill"
-                            style="--sh-gauge-percent: {{gauge.percent}};"
-                          ></div>
-                        </div>
+                        {{> "systems/spaceholder/templates/partials/sh-charge-gauge.hbs" gauge=gauge.bar vertical=true}}
                       </div>
                     {{/each}}
                   </div>
@@ -58,12 +53,7 @@
                           class="inventory-preview-gauge"
                           title="{{gauge.label}} {{gauge.current}}/{{gauge.max}}"
                         >
-                          <div class="inventory-preview-gauge__track">
-                            <div
-                              class="inventory-preview-gauge__fill"
-                              style="--sh-gauge-percent: {{gauge.percent}};"
-                            ></div>
-                          </div>
+                          {{> "systems/spaceholder/templates/partials/sh-charge-gauge.hbs" gauge=gauge.bar vertical=false}}
                         </div>
                       {{/each}}
                     </div>

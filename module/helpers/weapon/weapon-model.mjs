@@ -16,6 +16,7 @@
  * skips the mechanic entirely (НЕ то же самое, что value = 0).
  */
 
+import { buildGauge, gaugeLookOf } from '../charge-gauge.mjs';
 import { clampSkillLevel } from '../skills/skills-const.mjs';
 import {
   shNum,
@@ -83,21 +84,6 @@ export const AMMO_DISPLAY_STYLE_LIST = Object.freeze(Object.values(AMMO_DISPLAY_
 
 /** Above this many slots pips fall back to the numeric counter. */
 const AMMO_PIPS_MAX = 12;
-
-/** Up to this many slots a bar gets one tick mark per slot; more are marked every few slots. */
-const AMMO_TICKS_EACH_MAX = 24;
-
-/**
- * How many segments the ammo bar is divided into by its tick marks, so the size of the magazine can be
- * read from the bar: one per slot up to `AMMO_TICKS_EACH_MAX`, then one per 5 (up to 60) or 10 slots.
- * @param {number} slots capacity of the block (chamber included)
- * @returns {number} segments, at least 1
- */
-export function ammoBarTicks(slots) {
-  const n = Math.max(1, Math.round(Number(slots) || 0));
-  if (n <= AMMO_TICKS_EACH_MAX) return n;
-  return Math.ceil(n / (n <= 60 ? 5 : 10));
-}
 
 /** Blocks that consume item documents (vs internal counters). */
 export const ITEM_FED_BLOCK_TYPES = Object.freeze([
@@ -232,6 +218,21 @@ export function defaultErgonomics() {
   };
 }
 
+/**
+ * Which shots of a fire mode lose confidence (`mode.confidencePenalty`). `DEFAULT` = decided by the fire mode.
+ */
+export const CONFIDENCE_PENALTIES = Object.freeze({
+  DEFAULT: 'default',
+  NONE: 'none',
+  ALL: 'all',
+  AFTER_FIRST: 'afterFirst',
+});
+
+export const CONFIDENCE_PENALTY_LIST = Object.freeze(Object.values(CONFIDENCE_PENALTIES));
+
+/** What a shot with the penalty adds to its confidence. It does not grow with the length of the series. */
+export const SERIES_CONFIDENCE_PENALTY = -1;
+
 /** @returns {object} */
 export function createWeaponMode(seed = {}) {
   return normalizeWeaponMode({
@@ -239,6 +240,7 @@ export function createWeaponMode(seed = {}) {
     name: '',
     fireMode: FIRE_MODES.SINGLE,
     critEffect: CRIT_EFFECTS.DEFAULT,
+    confidencePenalty: CONFIDENCE_PENALTIES.DEFAULT,
     burstCount: 3,
     fireDelayAp: 5,
     ammoCost: 1,
@@ -251,15 +253,41 @@ export function createWeaponMode(seed = {}) {
 
 /**
  * What a critical hit (the bullseye of the target, `hit-quality.mjs`) does for this mode. A mode
- * that does not name an effect decides by its fire mode: a single shot picks the body part, a burst
- * or automatic fire does nothing special.
+ * that does not name an effect decides by its fire mode: a single shot picks the body part, automatic
+ * fire gets its confidence back, a burst does nothing special.
  * @param {{fireMode?: string, critEffect?: string}} mode
- * @returns {string} CRIT_EFFECTS.NONE | CRIT_EFFECTS.PICK_PART
+ * @returns {string} one of CRIT_EFFECTS, never `DEFAULT`
  */
 export function resolveModeCritEffect(mode) {
   const effect = normalizeCritEffect(mode?.critEffect);
   if (effect !== CRIT_EFFECTS.DEFAULT) return effect;
-  return mode?.fireMode === FIRE_MODES.SINGLE || !mode?.fireMode ? CRIT_EFFECTS.PICK_PART : CRIT_EFFECTS.NONE;
+  if (mode?.fireMode === FIRE_MODES.AUTO) return CRIT_EFFECTS.CONFIDENCE;
+  return mode?.fireMode === FIRE_MODES.BURST ? CRIT_EFFECTS.NONE : CRIT_EFFECTS.PICK_PART;
+}
+
+/**
+ * Which shots of the mode lose confidence. A mode that does not say decides by its fire mode: every shot of
+ * automatic fire, every shot of a burst but the first, never a single shot.
+ * @param {{fireMode?: string, confidencePenalty?: string}} mode
+ * @returns {string} one of CONFIDENCE_PENALTIES, never `DEFAULT`
+ */
+export function resolveModeConfidencePenalty(mode) {
+  const own = mode?.confidencePenalty;
+  if (own !== CONFIDENCE_PENALTIES.DEFAULT && CONFIDENCE_PENALTY_LIST.includes(own)) return own;
+  if (mode?.fireMode === FIRE_MODES.AUTO) return CONFIDENCE_PENALTIES.ALL;
+  return mode?.fireMode === FIRE_MODES.BURST ? CONFIDENCE_PENALTIES.AFTER_FIRST : CONFIDENCE_PENALTIES.NONE;
+}
+
+/**
+ * What the fire mode adds to the confidence of one shot of a series.
+ * @param {object} mode
+ * @param {{first?: boolean}} [shot] `first`: the shot that starts the series
+ * @returns {number} 0 or {@link SERIES_CONFIDENCE_PENALTY}
+ */
+export function modeConfidenceMod(mode, { first = true } = {}) {
+  const penalty = resolveModeConfidencePenalty(mode);
+  const hit = penalty === CONFIDENCE_PENALTIES.ALL || (penalty === CONFIDENCE_PENALTIES.AFTER_FIRST && !first);
+  return hit ? SERIES_CONFIDENCE_PENALTY : 0;
 }
 
 /** @returns {object} */
@@ -398,6 +426,9 @@ export function normalizeWeaponMode(raw) {
     name: shStr(raw.name),
     fireMode,
     critEffect: normalizeCritEffect(raw.critEffect),
+    confidencePenalty: CONFIDENCE_PENALTY_LIST.includes(raw.confidencePenalty)
+      ? raw.confidencePenalty
+      : CONFIDENCE_PENALTIES.DEFAULT,
     burstCount: Math.max(2, shInt(raw.burstCount, 3, 2)),
     fireDelayAp: Math.max(0, shNum(raw.fireDelayAp, 5)),
     ammoCost: Math.max(1, shInt(raw.ammoCost, 1, 1)),
@@ -912,11 +943,12 @@ export function formatAmmoCounter(block, actor = null) {
  *
  * @param {object} block
  * @param {Actor|null} [actor]
- * @returns {{style: string, text: string, fillPct: number, pips: Array<{filled: boolean}>, ticks: number}}
+ * @param {object|null} [weaponItem] whose look of the gauge the bar has (`charge-gauge.mjs`)
+ * @returns {{style: string, text: string, pips: Array<{filled: boolean}>, gauge: object|null}}
  */
-export function buildAmmoDisplay(block, actor = null) {
+export function buildAmmoDisplay(block, actor = null, weaponItem = null) {
   const text = formatAmmoCounter(block, actor);
-  const numeric = { style: AMMO_DISPLAY_STYLES.NUMBER, text, fillPct: 0, pips: [], ticks: 0 };
+  const numeric = { style: AMMO_DISPLAY_STYLES.NUMBER, text, pips: [], gauge: null };
   const style = block?.displayStyle ?? AMMO_DISPLAY_STYLES.NUMBER;
   if (!block || style === AMMO_DISPLAY_STYLES.NUMBER) return numeric;
 
@@ -927,7 +959,6 @@ export function buildAmmoDisplay(block, actor = null) {
   const current = fill.current + (chamberSlots ? fill.chamber : 0);
   const max = fill.max + chamberSlots;
   if (max <= 0) return numeric;
-  const fillPct = Math.max(0, Math.min(100, Math.round((current / max) * 100)));
 
   if (style === AMMO_DISPLAY_STYLES.PIPS) {
     if (isCharge || max > AMMO_PIPS_MAX) return numeric;
@@ -935,12 +966,26 @@ export function buildAmmoDisplay(block, actor = null) {
     return {
       style,
       text,
-      fillPct,
       pips: Array.from({ length: max }, (_, i) => ({ filled: i < filled })),
-      ticks: 0,
+      gauge: null,
     };
   }
-  return { style: AMMO_DISPLAY_STYLES.BAR, text, fillPct, pips: [], ticks: ammoBarTicks(max) };
+  const look = gaugeLookOf(weaponItem, blockFeedItem(block, actor));
+  return { style: AMMO_DISPLAY_STYLES.BAR, text, pips: [], gauge: buildGauge({ current, max, look }) };
+}
+
+/**
+ * What feeds a block of a weapon: the magazine in it, or its first power cell.
+ * @param {object} block
+ * @param {Actor|null} [actor]
+ * @returns {object|null} an item or its snapshot
+ */
+export function blockFeedItem(block, actor = null) {
+  const { attachedItemId, magazine, contentItemIds, contents, chamberItemId, chamberItem } = block?.runtime ?? {};
+  if (block?.type === AMMO_BLOCK_TYPES.EXTERNAL_MAGAZINE) return actor?.items?.get(attachedItemId) ?? magazine ?? null;
+  if (block?.type !== AMMO_BLOCK_TYPES.EXTERNAL_CHARGE) return null;
+  const id = [chamberItemId, ...(contentItemIds ?? [])].find((itemId) => actor?.items?.get(itemId));
+  return id ? actor.items.get(id) : chamberItem ?? contents?.[0] ?? null;
 }
 
 /**

@@ -30,7 +30,7 @@
     <span class="sh-token-quick-hud__ammo" aria-hidden="true">
       {{#each ammo as |d|}}
         {{#if d.isBar}}
-          <span class="sh-token-quick-hud__ammo-bar" style="--sh-ammo-ticks: {{d.ticks}}"><span style="width: {{d.fillPct}}%"></span></span>
+          <span class="sh-token-quick-hud__ammo-bar">{{> "systems/spaceholder/templates/partials/sh-charge-gauge.hbs" gauge=d.gauge vertical=false}}</span>
         {{else if d.isPips}}
           <span class="sh-token-quick-hud__ammo-pips">{{#each d.pips as |p|}}<span class="{{#if p.filled}}is-filled{{/if}}"></span>{{/each}}</span>
         {{else}}
@@ -252,6 +252,8 @@
 
       {{!-- Center: the loadout, the tray of item cards and, at the bottom, the actions. --}}
       <div class="sh-token-quick-hud__stack">
+        {{#if handsNote}}<p class="sh-token-quick-hud__hands-note">{{handsNote}}</p>{{/if}}
+
         {{#if hasSelection}}
           <div class="sh-token-quick-hud__selected" role="group" aria-label="{{selectedLabel}}">
             {{#if aimSwitch}}

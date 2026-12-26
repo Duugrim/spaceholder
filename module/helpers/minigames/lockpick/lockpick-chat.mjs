@@ -1,5 +1,5 @@
 /**
- * Chat cards + socket sync for the lockpick minigame (invite / run / observe).
+ * Chat cards + sync for the lockpick minigame (invite / run / observe).
  */
 
 import {
@@ -9,21 +9,15 @@ import {
   serializeLockpickAction,
 } from './lockpick-generator.mjs';
 import { openLockpickMinigameApp, getLockpickMinigameApp } from './lockpick-minigame-app.mjs';
+import { getGmActionManager, requestGmNow } from '../../gm-actions/index.mjs';
 
 const MODULE_NS = 'spaceholder';
 const FLAG_INVITE = 'lockpickInvite';
 const FLAG_RUN = 'lockpickRun';
 const SCHEMA = 1;
-const SOCKET_TYPE = 'spaceholder.lockpick';
-const SOCKET_OP_REQUEST = 'request';
-const SOCKET_OP_RESPONSE = 'response';
-const ACTION_SET_RUN = 'setRun';
+const ACTION_SET_RUN = 'lockpick.setRun';
 
 let _hooksInstalled = false;
-let _socketInstalled = false;
-let _seq = 0;
-/** @type {Map<string, { resolve: Function, reject: Function, timeoutId: any }>} */
-const _pending = new Map();
 
 function L(key, fallback = key) {
   const out = game?.i18n?.localize?.(key);
@@ -45,14 +39,6 @@ function _randomId() {
     return foundry.utils.randomID();
   } catch (_) {
     return `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  }
-}
-
-function _socketName() {
-  try {
-    return `system.${game.system.id}`;
-  } catch (_) {
-    return `system.${MODULE_NS}`;
   }
 }
 
@@ -296,18 +282,6 @@ function _canWriteRunMessage(message) {
   return String(authorId || '') === String(game.user?.id || '');
 }
 
-function _ownerIsActive(ownerUserId) {
-  const user = game.users?.get?.(ownerUserId);
-  return !!user?.active;
-}
-
-function _shouldHandleSocketWrite(run) {
-  const me = String(game.user?.id || '');
-  if (me && me === run.ownerUserId) return true;
-  if (game.user?.isGM && !_ownerIsActive(run.ownerUserId)) return true;
-  return false;
-}
-
 /**
  * @param {ChatMessage} message
  * @param {object} nextRun
@@ -376,7 +350,7 @@ export async function pushLockpickRunState(messageId, patch, opts = {}) {
     return next;
   }
 
-  return requestLockpickSocket(ACTION_SET_RUN, {
+  return requestGmNow(ACTION_SET_RUN, {
     messageId,
     expectedRevision: run.revision,
     run: next,
@@ -384,132 +358,25 @@ export async function pushLockpickRunState(messageId, patch, opts = {}) {
   });
 }
 
-function _emit(message) {
-  try {
-    game.socket.emit(_socketName(), message);
-    return true;
-  } catch (error) {
-    console.error('SpaceHolder | lockpick socket emit failed', error);
-    return false;
-  }
-}
-
-function _nextRequestId() {
-  _seq += 1;
-  return `${Date.now()}-${game.user?.id || 'user'}-${_seq}`;
-}
-
-function _reply(msg, ok, payload = null, error = '') {
-  const userId = String(msg?.userId || '').trim();
-  const requestId = String(msg?.requestId || '').trim();
-  if (!userId || !requestId) return;
-  _emit({
-    type: SOCKET_TYPE,
-    op: SOCKET_OP_RESPONSE,
-    requestId,
-    userId,
-    ok: !!ok,
-    payload,
-    error: String(error || ''),
-  });
-}
-
-/**
- * @param {string} action
- * @param {object} payload
- * @param {{ timeoutMs?: number }} [opts]
- */
-export function requestLockpickSocket(action, payload = {}, { timeoutMs = 8000 } = {}) {
-  return new Promise((resolve, reject) => {
-    const requestId = _nextRequestId();
-    const timeoutId = setTimeout(() => {
-      _pending.delete(requestId);
-      reject(new Error('lockpick socket timeout'));
-    }, timeoutMs);
-    _pending.set(requestId, { resolve, reject, timeoutId });
-    const ok = _emit({
-      type: SOCKET_TYPE,
-      op: SOCKET_OP_REQUEST,
-      action,
-      requestId,
-      userId: String(game.user?.id || ''),
-      payload,
-    });
-    if (!ok) {
-      clearTimeout(timeoutId);
-      _pending.delete(requestId);
-      reject(new Error('lockpick socket emit failed'));
-    }
-  });
-}
-
-async function _handleSocketRequest(msg) {
-  const action = String(msg?.action || '').trim();
-  const payload = msg?.payload || {};
-  const message = game.messages?.get?.(payload.messageId);
-  if (!message) {
-    _reply(msg, false, null, 'message missing');
-    return;
-  }
-  const run = getLockpickRun(message);
-  if (!run) {
-    _reply(msg, false, null, 'run missing');
-    return;
-  }
-  if (!_shouldHandleSocketWrite(run)) return;
-
-  try {
-    if (action === ACTION_SET_RUN) {
-      if (payload.expectedRevision != null && run.revision !== payload.expectedRevision) {
-        _reply(msg, false, null, 'stale revision');
-        return;
-      }
-      const next = payload.run || mergeLockpickRun(run, payload);
+/** The run is written by the GM when the player may not touch the message (a helper, an observer). Does not wait for a GM. */
+function _registerGmActions(manager) {
+  const runOf = (messageId) => {
+    const message = game.messages?.get?.(messageId);
+    const run = message ? getLockpickRun(message) : null;
+    if (!run) throw new Error('lockpick run missing');
+    return { message, run };
+  };
+  manager.register(ACTION_SET_RUN, {
+    queue: false,
+    handler: async (payload) => {
+      const { message, run } = runOf(payload.messageId);
+      if (payload.expectedRevision != null && run.revision !== payload.expectedRevision) throw new Error('stale revision');
+      const next = payload.run;
+      // Keep monotonic revision relative to current
       next.revision = Math.max(run.revision + 1, Number(next.revision) || 0);
-      await writeLockpickRunLocal(message, next, {
-        refreshContent: !!payload.refreshContent || next.status !== 'active',
-      });
-      _reply(msg, true, next);
-      return;
-    }
-    _reply(msg, false, null, 'unknown action');
-  } catch (error) {
-    console.error('SpaceHolder | lockpick socket action failed', error);
-    _reply(msg, false, null, String(error?.message || error));
-  }
-}
-
-function _handleSocketResponse(msg) {
-  const requestId = String(msg?.requestId || '');
-  if (String(msg?.userId || '') !== String(game.user?.id || '')) return;
-  const pending = _pending.get(requestId);
-  if (!pending) return;
-  clearTimeout(pending.timeoutId);
-  _pending.delete(requestId);
-  if (msg?.ok) pending.resolve(msg.payload);
-  else pending.reject(new Error(String(msg?.error || 'lockpick socket failed')));
-}
-
-export function installLockpickSocket() {
-  if (_socketInstalled) return;
-  _socketInstalled = true;
-  if (!game?.socket?.on) {
-    console.warn('SpaceHolder | lockpick: game.socket unavailable');
-    return;
-  }
-  game.socket.on(_socketName(), async (msg) => {
-    try {
-      if (!msg || msg.type !== SOCKET_TYPE) return;
-      if (msg.op === SOCKET_OP_RESPONSE) {
-        _handleSocketResponse(msg);
-        return;
-      }
-      if (msg.op === SOCKET_OP_REQUEST) {
-        await _handleSocketRequest(msg);
-      }
-    } catch (error) {
-      console.error('SpaceHolder | lockpick socket crashed', error);
-    }
+      await writeLockpickRunLocal(message, next, { refreshContent: !!payload.refreshContent || next.status !== 'active' });
+      return next;
+    },
   });
 }
 
@@ -564,11 +431,12 @@ function _syncOpenAppFromMessage(message) {
   app.applyRemoteRun?.(run, message.id);
 }
 
+/** After `installGmActions`. */
 export function installLockpickChatHooks() {
   if (_hooksInstalled) return;
   _hooksInstalled = true;
   _installDelegatedClicks();
-  installLockpickSocket();
+  _registerGmActions(getGmActionManager());
 
   Hooks.on('updateChatMessage', (message) => {
     try {

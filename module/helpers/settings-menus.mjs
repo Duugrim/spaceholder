@@ -142,6 +142,14 @@ export function registerSpaceholderSettingsMenus() {
     type: HitQualitySettingsApp,
     restricted: true,
   });
+  game.settings.registerMenu(MODULE_NS, 'tokenpointer-menu', {
+    name: 'SPACEHOLDER.TokenPointer.Settings.Title',
+    label: 'SPACEHOLDER.TokenPointer.Settings.MenuLabel',
+    hint: 'SPACEHOLDER.TokenPointer.Settings.MenuHint',
+    icon: 'fa-solid fa-location-arrow',
+    type: TokenPointerSettingsApp,
+    restricted: true,
+  });
   game.settings.registerMenu(MODULE_NS, 'tokenrotator-menu', {
     name: 'SPACEHOLDER.TokenRotator.Settings.Title',
     label: 'SPACEHOLDER.TokenRotator.Settings.MenuLabel',

@@ -1517,7 +1517,7 @@ export class AnatomyEditor {
   }
 
   /**
-   * Species parameters of the anatomy (`SPECIES_DEFAULTS`): height, combat speed, mass, footing.
+   * Species parameters of the anatomy (`SPECIES_DEFAULTS`): height, combat speed, mass, footing, view.
    * They live with the anatomy (a preset carries them), not on the character sheet.
    */
   async openSpeciesDialog() {
@@ -1546,6 +1546,10 @@ export class AnatomyEditor {
           <div class="form-group">
             <label for="sp-footing">${L("SPACEHOLDER.Derived.Footing")}</label>
             <input id="sp-footing" type="number" min="0.05" step="0.1" value="${species.footing}"/>
+          </div>
+          <div class="form-group">
+            <label for="sp-viewAngle">${L("SPACEHOLDER.Derived.ViewAngle")}</label>
+            <input id="sp-viewAngle" type="number" min="1" max="360" step="1" value="${species.viewAngle}"/>
           </div>
           <p class="notes">${L("SPACEHOLDER.AnatomySpecies.Hint")}</p>
         </div>`,

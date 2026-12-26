@@ -337,6 +337,7 @@ export class HackMinigameApp extends foundry.applications.api.HandlebarsApplicat
         await joinHackRun(this._runMessageId, String(game.user?.id || ''));
       } catch (err) {
         console.warn('SpaceHolder | hack join failed', err);
+        ui.notifications.warn(err.message);
       }
     }
     this.render(false);
@@ -1166,6 +1167,7 @@ export class HackMinigameApp extends foundry.applications.api.HandlebarsApplicat
     if (this._runMessageId) {
       void this._pushRunState('active').catch((err) => {
         console.warn('SpaceHolder | hack undo sync failed', err);
+        ui.notifications.warn(L('SPACEHOLDER.HackMinigame.Messages.SyncFailed', 'Failed to sync hack state.'));
         void this._resyncFromMessage();
       });
     }

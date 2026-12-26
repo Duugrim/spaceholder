@@ -3538,6 +3538,15 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   justify-content: center;
   gap: 6px;
 }
+.window-app.spaceholder .sh-held-items-note,
+.spaceholder .sh-held-items-note {
+  margin: 0;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--sh-border);
+  font-size: 12px;
+  font-style: italic;
+  color: var(--sh-text-muted);
+}
 .window-app.spaceholder .sh-held-items-summary,
 .spaceholder .sh-held-items-summary {
   margin: auto 0 0;
@@ -3806,8 +3815,6 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   display: flex;
   flex-direction: column;
   gap: 0;
-  --sh-actions-custom-handle-h: 34px;
-  --sh-actions-custom-open-part: 0.5;
 }
 .window-app.spaceholder .sh-actions-main-block,
 .spaceholder .sh-actions-main-block {
@@ -3815,7 +3822,6 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  transition: flex-basis 0.28s ease;
 }
 .window-app.spaceholder .sh-actions-main-body,
 .spaceholder .sh-actions-main-body {
@@ -3824,166 +3830,9 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   overflow-y: auto;
   overflow-x: hidden;
 }
-.window-app.spaceholder .sh-actions-custom-block,
-.spaceholder .sh-actions-custom-block {
-  flex: 0 0 var(--sh-actions-custom-handle-h);
-  margin-top: auto;
-  border: 1px solid var(--sh-border);
-  border-radius: var(--sh-radius-md) var(--sh-radius-md) 0 0;
-  background: var(--sh-bg);
-  overflow: hidden;
-  min-height: var(--sh-actions-custom-handle-h);
-  transition: flex-basis 0.28s ease, box-shadow 0.22s ease;
-}
-.window-app.spaceholder .sh-actions-custom-body,
-.spaceholder .sh-actions-custom-body {
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 0.2s ease, transform 0.22s ease;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
-}
-.window-app.spaceholder .sh-actions-custom-scroll,
-.spaceholder .sh-actions-custom-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 0 10px 10px 10px;
-  box-sizing: border-box;
-}
 .window-app.spaceholder .sh-actions-subheader.sh-actions-subheader--row,
 .spaceholder .sh-actions-subheader.sh-actions-subheader--row {
   margin-bottom: 6px;
-}
-.window-app.spaceholder .sh-actions-custom-body .sh-actions-subheader.sh-actions-subheader--row,
-.spaceholder .sh-actions-custom-body .sh-actions-subheader.sh-actions-subheader--row {
-  margin: 8px 10px 6px 10px;
-}
-.window-app.spaceholder .sh-actions-custom-body .sh-item-actions-empty,
-.spaceholder .sh-actions-custom-body .sh-item-actions-empty {
-  margin: 0 0 10px 0;
-}
-.window-app.spaceholder .sh-actions-custom-body .sh-item-action-list,
-.spaceholder .sh-actions-custom-body .sh-item-action-list {
-  gap: 8px;
-}
-.window-app.spaceholder .sh-actions-custom-body .sh-item-action-card,
-.spaceholder .sh-actions-custom-body .sh-item-action-card {
-  padding: 8px;
-}
-.window-app.spaceholder .sh-actions-custom-body .sh-item-action-card__title,
-.spaceholder .sh-actions-custom-body .sh-item-action-card__title {
-  margin-bottom: 4px;
-}
-.window-app.spaceholder .sh-actions-custom-body .sh-item-action-card__meta,
-.spaceholder .sh-actions-custom-body .sh-item-action-card__meta {
-  gap: 4px;
-}
-.window-app.spaceholder .sh-actions-custom-handle,
-.spaceholder .sh-actions-custom-handle {
-  margin: 0;
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 34px;
-  padding: 6px 10px;
-  border: none;
-  border-bottom: 1px solid var(--sh-border);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--sh-text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.window-app.spaceholder .sh-actions-custom-handle i,
-.spaceholder .sh-actions-custom-handle i {
-  transition: transform 0.22s ease;
-}
-.window-app.spaceholder .sh-actions-custom-handle.active i,
-.spaceholder .sh-actions-custom-handle.active i {
-  transform: rotate(180deg);
-}
-.window-app.spaceholder .sh-actions-custom-header,
-.spaceholder .sh-actions-custom-header {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-  padding: 4px 6px 4px 6px;
-  border-bottom: 1px solid var(--sh-border);
-  background: rgba(255, 255, 255, 0.04);
-}
-.window-app.spaceholder .sh-actions-custom-header .sh-actions-custom-handle,
-.spaceholder .sh-actions-custom-header .sh-actions-custom-handle {
-  flex: 1 1 auto;
-  border-bottom: none;
-  background: transparent;
-  min-height: 30px;
-  padding: 4px 6px;
-}
-.window-app.spaceholder .sh-actions-custom-add-btn,
-.spaceholder .sh-actions-custom-add-btn {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-}
-.window-app.spaceholder .sh-actions-custom-block.is-open .sh-actions-custom-header,
-.spaceholder .sh-actions-custom-block.is-open .sh-actions-custom-header {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-}
-.window-app.spaceholder .sh-actions-custom-block .sh-actions-custom-scroll,
-.window-app.spaceholder .sh-actions-custom-block .sh-item-actions-empty,
-.spaceholder .sh-actions-custom-block .sh-actions-custom-scroll,
-.spaceholder .sh-actions-custom-block .sh-item-actions-empty {
-  opacity: 0;
-  transition: opacity 0.16s ease;
-}
-.window-app.spaceholder .sh-actions-custom-block.is-open .sh-actions-custom-scroll,
-.window-app.spaceholder .sh-actions-custom-block.is-open .sh-item-actions-empty,
-.spaceholder .sh-actions-custom-block.is-open .sh-actions-custom-scroll,
-.spaceholder .sh-actions-custom-block.is-open .sh-item-actions-empty {
-  opacity: 1;
-}
-.window-app.spaceholder .sh-actions-layout[data-actions-pane=main] .sh-actions-custom-body *,
-.spaceholder .sh-actions-layout[data-actions-pane=main] .sh-actions-custom-body * {
-  pointer-events: none;
-}
-.window-app.spaceholder .sh-actions-layout[data-actions-pane=custom] .sh-actions-main-block,
-.spaceholder .sh-actions-layout[data-actions-pane=custom] .sh-actions-main-block {
-  flex-basis: calc((1 - var(--sh-actions-custom-open-part)) * 100%);
-}
-.window-app.spaceholder .sh-actions-layout[data-actions-pane=custom] .sh-actions-custom-block,
-.spaceholder .sh-actions-layout[data-actions-pane=custom] .sh-actions-custom-block {
-  flex-basis: calc(var(--sh-actions-custom-open-part) * 100%);
-}
-.window-app.spaceholder .sh-actions-layout[data-actions-pane=custom] .sh-actions-custom-body,
-.spaceholder .sh-actions-layout[data-actions-pane=custom] .sh-actions-custom-body {
-  opacity: 1;
-  transform: translateY(0);
-}
-.window-app.spaceholder .sh-actions-layout[data-actions-pane=custom] .sh-actions-custom-body *,
-.spaceholder .sh-actions-layout[data-actions-pane=custom] .sh-actions-custom-body * {
-  pointer-events: auto;
-}
-.window-app.spaceholder .sh-actions-custom-block.is-open,
-.spaceholder .sh-actions-custom-block.is-open {
-  box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.22);
-}
-.window-app.spaceholder .sh-actions-custom-block,
-.spaceholder .sh-actions-custom-block {
-  display: flex;
-  flex-direction: column;
-  min-height: 34px;
 }
 .window-app.spaceholder .sh-action-chip--fav-toggle .sh-action-chip__main,
 .spaceholder .sh-action-chip--fav-toggle .sh-action-chip__main {
@@ -4183,19 +4032,6 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 .window-app.spaceholder .sh-item-actions-empty p,
 .spaceholder .sh-item-actions-empty p {
   margin: 0;
-}
-.window-app.spaceholder .sh-actor-action-dialog__macro,
-.spaceholder .sh-actor-action-dialog__macro {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  min-height: 120px;
-  resize: vertical;
-}
-.window-app.spaceholder .sh-actor-action-dialog__flags,
-.spaceholder .sh-actor-action-dialog__flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 8px;
 }
 @media (max-width: 900px) {
   .window-app.spaceholder .sh-actions-columns,
@@ -5366,112 +5202,6 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   align-self: stretch;
   min-height: 420px;
   height: auto;
-}
-.window-app.spaceholder .health-anatomy-editor-column--3d-capable:not(.health-anatomy-editor-column--force-2d) > .anatomy-editor-wrap--fixed,
-.spaceholder .health-anatomy-editor-column--3d-capable:not(.health-anatomy-editor-column--force-2d) > .anatomy-editor-wrap--fixed {
-  position: absolute;
-  width: 378px;
-  height: 420px;
-  left: -12000px;
-  top: 0;
-  opacity: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: -1;
-}
-.window-app.spaceholder .health-anatomy-editor-column--3d-capable.health-anatomy-editor-column--force-2d > .anatomy-editor-wrap--fixed,
-.spaceholder .health-anatomy-editor-column--3d-capable.health-anatomy-editor-column--force-2d > .anatomy-editor-wrap--fixed {
-  position: relative;
-  left: auto;
-  top: auto;
-  opacity: 1;
-  pointer-events: auto;
-  z-index: auto;
-  overflow: visible;
-}
-.window-app.spaceholder .health-anatomy-editor-column--3d-capable.health-anatomy-editor-column--force-2d .health-anatomy-3d-section,
-.spaceholder .health-anatomy-editor-column--3d-capable.health-anatomy-editor-column--force-2d .health-anatomy-3d-section {
-  display: none;
-}
-.window-app.spaceholder .health-anatomy-3d-section,
-.spaceholder .health-anatomy-3d-section {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  padding: 6px 0 0;
-  border-top: 1px solid var(--sh-border);
-}
-.window-app.spaceholder .health-anatomy-editor-column--3d-capable:not(.health-anatomy-editor-column--force-2d) .health-anatomy-3d-section,
-.spaceholder .health-anatomy-editor-column--3d-capable:not(.health-anatomy-editor-column--force-2d) .health-anatomy-3d-section {
-  border-top: none;
-  padding-top: 0;
-  flex: 1 1 auto;
-}
-.window-app.spaceholder .health-anatomy-3d-head,
-.spaceholder .health-anatomy-3d-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 2px;
-}
-.window-app.spaceholder .health-anatomy-3d-title,
-.spaceholder .health-anatomy-3d-title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--sh-text-muted);
-}
-.window-app.spaceholder .health-anatomy-3d-hint,
-.spaceholder .health-anatomy-3d-hint {
-  font-size: 10px;
-  line-height: 1.35;
-  color: var(--sh-text-dim);
-}
-.window-app.spaceholder .health-anatomy-3d-canvas-host,
-.spaceholder .health-anatomy-3d-canvas-host {
-  flex: 1 1 auto;
-  min-height: 200px;
-  height: 220px;
-  width: 100%;
-  position: relative;
-  border-radius: var(--sh-radius-sm);
-  overflow: hidden;
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid var(--sh-border);
-}
-.window-app.spaceholder .health-anatomy-editor-column--3d-capable:not(.health-anatomy-editor-column--force-2d) .health-anatomy-3d-canvas-host,
-.spaceholder .health-anatomy-editor-column--3d-capable:not(.health-anatomy-editor-column--force-2d) .health-anatomy-3d-canvas-host {
-  min-height: 380px;
-  height: 400px;
-  flex: 1 1 auto;
-}
-.window-app.spaceholder .spaceholder-anatomy-3d,
-.spaceholder .spaceholder-anatomy-3d {
-  position: absolute;
-  inset: 0;
-}
-.window-app.spaceholder .spaceholder-anatomy-3d-canvas,
-.spaceholder .spaceholder-anatomy-3d-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: grab;
-}
-.window-app.spaceholder .spaceholder-anatomy-3d-empty,
-.spaceholder .spaceholder-anatomy-3d-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 12px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--sh-text-dim);
-  font-style: italic;
 }
 .window-app.spaceholder .anatomy-editor-wrap,
 .spaceholder .anatomy-editor-wrap {
@@ -6910,6 +6640,63 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   color: #ff8a8a;
 }
 
+.spaceholder-gauge {
+  --sh-gauge-from: var(--sh-gauge-color, var(--sh-accent-strong));
+  --sh-gauge-to: color-mix(in srgb, var(--sh-gauge-from) 80%, white);
+  --sh-gauge-dir: 90deg;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 8px;
+}
+
+.spaceholder-gauge__lane {
+  display: flex;
+  flex: 1 1 0;
+  align-self: flex-start;
+  width: calc(var(--sh-gauge-share) * 100%);
+  min-height: 3px;
+}
+
+.spaceholder-gauge__fill {
+  width: calc(var(--sh-gauge-percent) * 100%);
+  background: linear-gradient(var(--sh-gauge-dir), var(--sh-gauge-from), var(--sh-gauge-to));
+}
+
+.spaceholder-gauge--vertical {
+  --sh-gauge-dir: 0deg;
+  flex-direction: row;
+  height: 100%;
+  min-height: 80px;
+}
+.spaceholder-gauge--vertical .spaceholder-gauge__lane {
+  flex-direction: column;
+  justify-content: flex-end;
+  align-self: flex-end;
+  width: auto;
+  min-width: 0;
+  height: calc(var(--sh-gauge-share) * 100%);
+}
+.spaceholder-gauge--vertical .spaceholder-gauge__fill {
+  width: 100%;
+  height: calc(var(--sh-gauge-percent) * 100%);
+}
+
+.spaceholder-gauge--solid {
+  overflow: hidden;
+  border: 1px solid var(--sh-border-strong);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.spaceholder-gauge--segments .spaceholder-gauge__lane {
+  --sh-gauge-step: calc(100% / var(--sh-gauge-slots));
+  background: rgba(255, 255, 255, 0.16);
+  mask-image: repeating-linear-gradient(var(--sh-gauge-dir), #000 0, #000 calc(var(--sh-gauge-step) - 1px), transparent calc(var(--sh-gauge-step) - 1px), transparent var(--sh-gauge-step));
+}
+
 .window-app.spaceholder .inventory-panel,
 .spaceholder .inventory-panel {
   background: rgba(0, 0, 0, 0.35);
@@ -7142,43 +6929,6 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 .spaceholder .inventory-preview-gauges--vertical .inventory-preview-gauge {
   flex: 1 1 0;
   width: auto;
-}
-.window-app.spaceholder .inventory-preview-gauge__track,
-.spaceholder .inventory-preview-gauge__track {
-  width: 100%;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid var(--sh-border);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.window-app.spaceholder .inventory-preview-gauges--vertical .inventory-preview-gauge__track,
-.spaceholder .inventory-preview-gauges--vertical .inventory-preview-gauge__track {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  width: 100%;
-  min-height: 80px;
-  height: 100%;
-}
-.window-app.spaceholder .inventory-preview-gauges--horizontal .inventory-preview-gauge__track,
-.spaceholder .inventory-preview-gauges--horizontal .inventory-preview-gauge__track {
-  height: 8px;
-  min-height: 8px;
-}
-.window-app.spaceholder .inventory-preview-gauge__fill,
-.spaceholder .inventory-preview-gauge__fill {
-  background: linear-gradient(to top, var(--sh-accent-strong) 0%, rgba(143, 185, 143, 0.85) 100%);
-}
-.window-app.spaceholder .inventory-preview-gauges--vertical .inventory-preview-gauge__fill,
-.spaceholder .inventory-preview-gauges--vertical .inventory-preview-gauge__fill {
-  width: 100%;
-  height: calc(var(--sh-gauge-percent, 0) * 100%);
-}
-.window-app.spaceholder .inventory-preview-gauges--horizontal .inventory-preview-gauge__fill,
-.spaceholder .inventory-preview-gauges--horizontal .inventory-preview-gauge__fill {
-  height: 100%;
-  width: calc(var(--sh-gauge-percent, 0) * 100%);
-  background: linear-gradient(to right, var(--sh-accent-strong) 0%, rgba(143, 185, 143, 0.85) 100%);
 }
 .window-app.spaceholder .inventory-preview-gauge-overflow,
 .spaceholder .inventory-preview-gauge-overflow {
@@ -8119,12 +7869,14 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 #spaceholder-token-quick-hud .sh-token-quick-hud__identity,
 #spaceholder-token-quick-hud .sh-token-quick-hud__inventory,
 #spaceholder-token-quick-hud .sh-token-quick-hud__held-islands,
+#spaceholder-token-quick-hud .sh-token-quick-hud__hands-note,
 #spaceholder-token-quick-hud .sh-token-quick-hud__selected,
 #spaceholder-token-quick-hud .sh-token-quick-hud__drawer,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__dock,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__identity,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__inventory,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__held-islands,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__hands-note,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__selected,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__drawer {
   min-width: 0;
@@ -8750,6 +8502,15 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__preview.sh-actions-grid .sh-action-chip.is-clipped {
   visibility: hidden;
 }
+#spaceholder-token-quick-hud .sh-token-quick-hud__hands-note,
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__hands-note {
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--sh-text-muted);
+}
 #spaceholder-token-quick-hud .sh-token-quick-hud__held-islands,
 #spaceholder-token-quick-hud .sh-token-quick-hud__selected,
 #spaceholder-token-quick-hud .sh-token-quick-hud__drawer,
@@ -8922,28 +8683,12 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
 }
 #spaceholder-token-quick-hud .sh-token-quick-hud__ammo-bar,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__ammo-bar {
-  position: relative;
   display: block;
   width: 34px;
-  height: 8px;
-  overflow: hidden;
-  border: 1px solid var(--sh-border-strong);
-  border-radius: 3px;
-  background: var(--sh-surface-3);
 }
-#spaceholder-token-quick-hud .sh-token-quick-hud__ammo-bar > span,
-.spaceholder.sh-token-quick-hud .sh-token-quick-hud__ammo-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--sh-accent-strong);
-}
-#spaceholder-token-quick-hud .sh-token-quick-hud__ammo-bar::after,
-.spaceholder.sh-token-quick-hud .sh-token-quick-hud__ammo-bar::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--sh-ammo-ticks, 1) - 1px), rgba(0, 0, 0, 0.7) calc(100% / var(--sh-ammo-ticks, 1) - 1px), rgba(0, 0, 0, 0.7) calc(100% / var(--sh-ammo-ticks, 1)));
+#spaceholder-token-quick-hud .sh-token-quick-hud__ammo-bar:has(.spaceholder-gauge--segments),
+.spaceholder.sh-token-quick-hud .sh-token-quick-hud__ammo-bar:has(.spaceholder-gauge--segments) {
+  width: 6rem;
 }
 #spaceholder-token-quick-hud .sh-token-quick-hud__ammo-pips,
 .spaceholder.sh-token-quick-hud .sh-token-quick-hud__ammo-pips {
@@ -8973,9 +8718,9 @@ body.game #context-menu [role=menuitem][aria-disabled=true] {
   border-radius: 50%;
   background: var(--sh-accent-strong);
 }
-#spaceholder-token-quick-hud .is-not-ready .sh-token-quick-hud__ammo-bar,
+#spaceholder-token-quick-hud .is-not-ready .spaceholder-gauge--solid,
 #spaceholder-token-quick-hud .is-not-ready .sh-token-quick-hud__ammo-pips > span,
-.spaceholder.sh-token-quick-hud .is-not-ready .sh-token-quick-hud__ammo-bar,
+.spaceholder.sh-token-quick-hud .is-not-ready .spaceholder-gauge--solid,
 .spaceholder.sh-token-quick-hud .is-not-ready .sh-token-quick-hud__ammo-pips > span {
   border-color: color-mix(in srgb, var(--sh-warning) 55%, var(--sh-border));
 }
@@ -12397,16 +12142,20 @@ body.game :is(#chat, #chat-notifications, #chat-popout) .chat-message .message-c
 }
 
 /* A shot that hit nothing: the frame of its zone and no halves. */
-.spaceholder-action-journal__hit--miss .spaceholder-action-journal__hit-block {
+.spaceholder-action-journal__hit--miss .spaceholder-action-journal__hit-block,
+.spaceholder-action-journal__hit--switch .spaceholder-action-journal__hit-block {
   background: rgba(255, 255, 255, 0.04);
 }
-.spaceholder-action-journal__hit--miss .spaceholder-action-journal__hit-fill {
+.spaceholder-action-journal__hit--miss .spaceholder-action-journal__hit-fill,
+.spaceholder-action-journal__hit--switch .spaceholder-action-journal__hit-fill {
   display: none;
 }
-.spaceholder-action-journal__hit--miss .spaceholder-action-journal__hit-block::before {
+.spaceholder-action-journal__hit--miss .spaceholder-action-journal__hit-block::before,
+.spaceholder-action-journal__hit--switch .spaceholder-action-journal__hit-block::before {
   opacity: 0.65;
 }
-.spaceholder-action-journal__hit--miss .spaceholder-action-journal__hit-part {
+.spaceholder-action-journal__hit--miss .spaceholder-action-journal__hit-part,
+.spaceholder-action-journal__hit--switch .spaceholder-action-journal__hit-part {
   font-weight: 500;
   color: #c8c8c8;
   text-shadow: none;
@@ -12436,6 +12185,59 @@ body.game :is(#chat, #chat-notifications, #chat-popout) .chat-message .message-c
 }
 .spaceholder-free-action-dialog__field--ap {
   max-width: 160px;
+}
+.spaceholder-free-action-dialog__list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--sh-border, rgba(255, 255, 255, 0.12));
+  border-radius: var(--sh-radius-sm, 4px);
+}
+.spaceholder-free-action-dialog__row {
+  display: flex;
+  background: var(--sh-surface-1, rgba(0, 0, 0, 0.28));
+}
+.spaceholder-free-action-dialog__row + .spaceholder-free-action-dialog__row {
+  border-top: 1px solid var(--sh-border, rgba(255, 255, 255, 0.12));
+}
+.spaceholder-free-action-dialog__repeat, .spaceholder-free-action-dialog__star {
+  min-height: 30px;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sh-text, #e8e8ee);
+  cursor: pointer;
+}
+.spaceholder-free-action-dialog__repeat:hover, .spaceholder-free-action-dialog__repeat:focus-visible, .spaceholder-free-action-dialog__star:hover, .spaceholder-free-action-dialog__star:focus-visible {
+  background: var(--sh-surface-2, rgba(255, 255, 255, 0.08));
+}
+.spaceholder-free-action-dialog__repeat {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.spaceholder-free-action-dialog__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spaceholder-free-action-dialog__cost {
+  color: var(--sh-text-muted, rgba(240, 240, 245, 0.72));
+  font-variant-numeric: tabular-nums;
+}
+.spaceholder-free-action-dialog__star {
+  flex: 0 0 32px;
+  padding: 0;
+  color: var(--sh-text-muted, rgba(240, 240, 245, 0.72));
+}
+.spaceholder-free-action-dialog__star[aria-pressed=true] {
+  color: var(--sh-accent, #8fb98f);
 }
 .spaceholder-free-action-dialog__label {
   display: block;

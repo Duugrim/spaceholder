@@ -237,7 +237,7 @@ function shootersAt(scene, uuids = null) {
 }
 
 /** @returns {boolean} at least a piece of the target is not behind walls */
-function isInSight(shooter, target) {
+export function isInSight(shooter, target) {
   if (target.hidden) return false;
   const eye = shooter.getCenterPoint();
   const centre = target.getCenterPoint();

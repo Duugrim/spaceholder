@@ -1,4 +1,4 @@
-<div class="{{#if panelClass}}{{panelClass}}{{else}}sh-actions-panel{{/if}} {{#if showActionsUi}}sh-actions-layout{{/if}}" {{#if showActionsUi}}data-actions-pane="{{actionsUi.rightPane}}"{{/if}}>
+<div class="{{#if panelClass}}{{panelClass}}{{else}}sh-actions-panel{{/if}} {{#if showActionsUi}}sh-actions-layout{{/if}}">
 {{#if showActionsUi}}
   <div class="sh-actions-columns">
     <aside class="sh-actions-preview-column">
@@ -113,67 +113,6 @@
         </div>
       </div>
 
-      <div class="sh-actions-custom-block {{#if (eq actionsUi.rightPane 'custom')}}is-open{{/if}}">
-        <div class="sh-actions-custom-header">
-          <button
-            type="button"
-            class="sh-actions-custom-handle {{#if (eq actionsUi.rightPane 'custom')}}active{{/if}}"
-            data-action="sh-actions-custom-toggle"
-            title="{{localize 'SPACEHOLDER.ActionsSystem.UI.CustomActions'}}"
-          >
-            <span>{{localize 'SPACEHOLDER.ActionsSystem.UI.CustomActions'}}</span>
-            <i class="fa-solid fa-chevron-up"></i>
-          </button>
-          {{#if @root.editable}}
-            <button
-              type="button"
-              class="icon-btn sh-actions-custom-add-btn"
-              data-action="sh-custom-action-add"
-              title="{{localize 'SPACEHOLDER.Actions.Add'}}"
-            ><i class="fas fa-plus"></i></button>
-          {{/if}}
-        </div>
-
-        <div class="sh-actions-custom-body">
-          {{#if showCustomEditor}}
-            <div class="sh-actions-subheader sh-actions-subheader--row">
-              <span></span>
-            </div>
-            <div class="sh-actions-custom-scroll">
-              {{#if @root.system.actions.length}}
-                <div class="sh-item-action-list">
-                  {{#each @root.system.actions as |ca|}}
-                    <article class="sh-item-action-card" data-id="{{ca.id}}">
-                      <div class="sh-item-action-card__main">
-                        <button type="button" class="sh-item-action-card__title sh-item-action-card__title-btn" data-action="sh-actions-open-preview" data-action-id="actor.custom.{{ca.id}}" title="{{ca.name}}">{{#if ca.name}}{{ca.name}}{{else}}<em>{{localize 'SPACEHOLDER.ActionsSystem.UI.UntitledAction'}}</em>{{/if}}</button>
-                        <div class="sh-item-action-card__meta">
-                          <span class="sh-item-action-pill">{{localize 'SPACEHOLDER.ActionsSystem.UI.APCost'}}: {{ca.apCost}}</span>
-                          <span class="sh-item-action-pill">{{localize ca.modeLabelKey}}</span>
-                          {{#if ca.showInCombat}}<span class="sh-item-action-pill">{{localize 'SPACEHOLDER.ActionsSystem.UI.ShowInCombatShort'}}</span>{{/if}}
-                          {{#if ca.showInQuickbar}}<span class="sh-item-action-pill">{{localize 'SPACEHOLDER.ActionsSystem.UI.ShowInQuickbarShort'}}</span>{{/if}}
-                          {{#if ca.macro}}<span class="sh-item-action-pill">{{localize 'SPACEHOLDER.ActionsSystem.UI.ModeMacro'}}</span>{{/if}}
-                        </div>
-                      </div>
-                      {{#if @root.editable}}
-                        <div class="sh-item-action-card__controls">
-                          <button type="button" class="icon-btn" data-action="sh-custom-action-edit-open" data-id="{{ca.id}}" title="{{localize 'SPACEHOLDER.Actions.Edit'}}"><i class="fas fa-pen"></i></button>
-                          <button type="button" class="icon-btn" data-action="sh-custom-action-duplicate" data-id="{{ca.id}}" title="{{localize 'SPACEHOLDER.ActionsSystem.UI.DuplicateAction'}}"><i class="fas fa-copy"></i></button>
-                          <button type="button" class="icon-btn" data-action="sh-custom-action-remove" data-id="{{ca.id}}" title="{{localize 'SPACEHOLDER.Actions.Delete'}}"><i class="fas fa-trash"></i></button>
-                        </div>
-                      {{/if}}
-                    </article>
-                  {{/each}}
-                </div>
-              {{else}}
-                <div class="sh-item-actions-empty">
-                  <i class="fa-solid fa-bolt"></i>
-                  <p><em>{{localize 'SPACEHOLDER.ActionsSystem.UI.CustomEmpty'}}</em></p>
-                </div>
-              {{/if}}
-            </div>
-          {{/if}}
-        </div>
-      </div>
     </section>
   </div>
 {{else}}

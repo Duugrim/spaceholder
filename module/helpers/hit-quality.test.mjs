@@ -16,7 +16,7 @@ import {
   normalizeCritEffect,
   normalizeHitQualityConfig,
 } from './hit-quality.mjs';
-import { createWeaponMode, normalizeWeaponMode, resolveModeCritEffect } from './weapon/weapon-model.mjs';
+import { createWeaponMode, modeConfidenceMod, normalizeWeaponMode, resolveModeCritEffect } from './weapon/weapon-model.mjs';
 
 let failed = 0;
 
@@ -113,17 +113,28 @@ assert('crit effect: known values pass', normalizeCritEffect('pickPart') === CRI
 assert('crit effect: unknown / empty means "by the fire mode"',
   normalizeCritEffect('') === CRIT_EFFECTS.DEFAULT && normalizeCritEffect(undefined) === CRIT_EFFECTS.DEFAULT && normalizeCritEffect('boom') === CRIT_EFFECTS.DEFAULT);
 
-// by fire mode: a single shot picks the part, a burst / automatic fire does nothing (yet)
+// by fire mode: a single shot picks the part, automatic fire gets its confidence back, a burst does nothing
 {
   const byMode = (fireMode, critEffect) => resolveModeCritEffect(createWeaponMode({ fireMode, critEffect }));
-  assert('crit effect by fire mode: single → pick the part, burst and auto → nothing',
-    byMode('single') === CRIT_EFFECTS.PICK_PART && byMode('burst') === CRIT_EFFECTS.NONE && byMode('auto') === CRIT_EFFECTS.NONE);
+  assert('crit effect by fire mode: single → pick the part, burst → nothing, auto → confidence',
+    byMode('single') === CRIT_EFFECTS.PICK_PART && byMode('burst') === CRIT_EFFECTS.NONE && byMode('auto') === CRIT_EFFECTS.CONFIDENCE);
   assert('an explicit crit effect beats the fire mode',
     byMode('auto', 'pickPart') === CRIT_EFFECTS.PICK_PART && byMode('single', 'none') === CRIT_EFFECTS.NONE);
   assert('a mode saved without the field resolves by its fire mode',
-    resolveModeCritEffect(normalizeWeaponMode({ fireMode: 'auto' })) === CRIT_EFFECTS.NONE
+    resolveModeCritEffect(normalizeWeaponMode({ fireMode: 'auto' })) === CRIT_EFFECTS.CONFIDENCE
     && resolveModeCritEffect(normalizeWeaponMode({ fireMode: 'single' })) === CRIT_EFFECTS.PICK_PART);
   assert('the mode keeps "by fire mode" as its stored value until it is set', normalizeWeaponMode({}).critEffect === CRIT_EFFECTS.DEFAULT);
+}
+
+// --- confidence of a series ------------------------------------------------------------------------------
+{
+  const series = (seed) => [true, false, false].map((first) => modeConfidenceMod(createWeaponMode(seed), { first })).join();
+  assert('single: no penalty', series({ fireMode: 'single' }) === '0,0,0', series({ fireMode: 'single' }));
+  assert('automatic fire: every shot, and it does not grow', series({ fireMode: 'auto' }) === '-1,-1,-1');
+  assert('burst: every shot but the first', series({ fireMode: 'burst' }) === '0,-1,-1');
+  assert('the weapon decides', series({ fireMode: 'burst', confidencePenalty: 'all' }) === '-1,-1,-1'
+    && series({ fireMode: 'auto', confidencePenalty: 'none' }) === '0,0,0');
+  assert('an unknown value goes by the fire mode', series({ fireMode: 'auto', confidencePenalty: 'boom' }) === '-1,-1,-1');
 }
 
 if (failed) {

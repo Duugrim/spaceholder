@@ -22,6 +22,8 @@ import { coverPiecesFor, groundOf, metresPerPixel, shootsThroughCover } from './
 import { getAimTarget, pickHitParts } from './hit-location.mjs';
 import { aimOf, aimedPartOn } from './aim-steps.mjs';
 import { computeHitQuality, getHitQualityConfig } from './hit-quality.mjs';
+import { isInSight } from './aim-action.mjs';
+import { HUMAN_VIEW_ANGLE, isInView } from './field-of-view.mjs';
 import { PRONE_RESISTANCE_FROM_M, createTokenJudge, hitResistanceOfActor } from './shot-confidence.mjs';
 import { STATUS_IDS } from './status-effects.mjs';
 import { movePathOf } from './status-lifecycle.mjs';
@@ -393,11 +395,11 @@ export class ShotManager {
    * What a run gives depends on the shot: where it comes from and how fast the projectile is.
    * @private
    * @param {Token|null|undefined} token
-   * @param {{ origin?: {x: number, y: number}, projectileSpeed?: number, cover?: number|null }} [shot] px, m/s and
-   *   what the cover on the line of fire gives
+   * @param {{ origin?: {x: number, y: number}, shooter?: Token, projectileSpeed?: number, cover?: number|null }} [shot]
+   *   px, m/s and what the cover on the line of fire gives
    * @returns {ReturnType<typeof hitResistanceOfActor>}
    */
-  _hitResistanceFor(token, { origin = null, projectileSpeed = 0, cover = null } = {}) {
+  _hitResistanceFor(token, { origin = null, shooter = null, projectileSpeed = 0, cover = null } = {}) {
     if (!origin || !token?.center) return hitResistanceOfActor(token?.actor, { cover });
     const metres = (px) => Math.sign(px) * this._hitDistanceSceneUnits({ distance: Math.abs(px) });
     const fire = { x: metres(token.center.x - origin.x), y: metres(token.center.y - origin.y) };
@@ -406,7 +408,25 @@ export class ShotManager {
       moving: path ? movingResistance({ segments: path, fire, projectileSpeed }) : null,
       prone: Math.hypot(fire.x, fire.y) < PRONE_RESISTANCE_FROM_M ? 0 : null,
       cover,
+      seen: this._seesShooter(token, shooter),
     });
+  }
+
+  /**
+   * Whether a target sees who shoots at it: before its eyes, not behind a wall, not hidden.
+   * @private
+   * @param {Token} token
+   * @param {Token|null} shooter none (a debug shot) counts as seen
+   */
+  _seesShooter(token, shooter) {
+    if (!shooter?.document) return true;
+    if (shooter.actor?.statuses?.has(STATUS_IDS.HIDDEN)) return false;
+    return isInView({
+      eye: token.document.getCenterPoint(),
+      facingDeg: this._tokenPointerDeg(token),
+      angle: token.actor?.system?.derivedStats?.viewAngle ?? HUMAN_VIEW_ANGLE,
+      point: shooter.document.getCenterPoint(),
+    }) && isInSight(token.document, shooter.document);
   }
 
   /**
@@ -2700,18 +2720,21 @@ export class ShotManager {
    * @param {number|null} [options.confidence] - уверенность выстрела (`zoneConfidence` зоны дуги): токен,
    *   у которого сопротивление попаданию не ниже, снаряд пролетает мимо (shot-confidence.mjs).
    *   Без неё — каждое касание хитбокса попадание.
+   * @param {number} [options.critConfidence] - прибавка к уверенности, если луч идёт в «яблочко» цели
+   *   (крит автоогня, `CRIT_EFFECTS.CONFIDENCE`).
    * @param {number} [options.projectileSpeed] - скорость снаряда, м/с (0 — мгновенно): упреждение по бегущей цели.
    * @returns {string} UID созданного выстрела
    */
-  createShot(token, payload, direction, { penetration = null, confidence = null, projectileSpeed = 0 } = {}) {
+  createShot(token, payload, direction, { penetration = null, confidence = null, critConfidence = 0, projectileSpeed = 0 } = {}) {
     // 1. Генерация UID и регистрация выстрела
     const uid = this.shotSystem.generateUID();
     const shot = this.shotSystem.registerShot(uid);
     shot.judgeToken = createTokenJudge({
       confidence,
-      resistanceFor: (tokenObject, { cover } = {}) => this._hitResistanceFor(tokenObject, { origin: shot.origin, projectileSpeed, cover }),
+      resistanceFor: (tokenObject, { cover } = {}) => this._hitResistanceFor(tokenObject, { origin: shot.origin, shooter: token, projectileSpeed, cover }),
       coverFor: (collision) => this._coverOnLine(shot, token, collision),
       throughCover: shootsThroughCover(token?.actor),
+      bonusFor: (collision) => (critConfidence && computeHitQuality(collision?.details?.centrality).crit ? critConfidence : 0),
     });
     shot.shooter = token;
     const penetrationApps = penetration?.applications;

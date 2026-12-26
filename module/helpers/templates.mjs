@@ -15,7 +15,7 @@ export const preloadHandlebarsTemplates = async function () {
     'systems/spaceholder/templates/actor/parts/actor-inventory.hbs',
     'systems/spaceholder/templates/actor/parts/actor-effects.hbs',
     'systems/spaceholder/templates/actor/parts/actor-actions.hbs',
-    'systems/spaceholder/templates/actor/parts/actor-action-dialog.hbs',
+    'systems/spaceholder/templates/actor/parts/actor-free-action-dialog.hbs',
     'systems/spaceholder/templates/actor/parts/actor-held-items.hbs',
     'systems/spaceholder/templates/actor/parts/actor-item-action-chips.hbs',
     'systems/spaceholder/templates/actor/parts/actor-aiming-arc.hbs',
@@ -30,6 +30,7 @@ export const preloadHandlebarsTemplates = async function () {
     'systems/spaceholder/templates/partials/sh-tab-banner.hbs',
     'systems/spaceholder/templates/partials/sh-tag-row.hbs',
     'systems/spaceholder/templates/partials/sh-item-glyph.hbs',
+    'systems/spaceholder/templates/partials/sh-charge-gauge.hbs',
     'systems/spaceholder/templates/partials/sh-inventory-kind-strip.hbs',
     // Item partials
     'systems/spaceholder/templates/item/parts/item-sheet-header.hbs',

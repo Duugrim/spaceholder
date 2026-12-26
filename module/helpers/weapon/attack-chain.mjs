@@ -37,7 +37,7 @@ import {
   notEnoughApMessage,
   spendAp,
 } from '../actions/transaction-ledger.mjs';
-import { beginCombatAction, logCombatAction } from '../actions/combat-action-log.mjs';
+import { announceCombatAction, beginCombatAction, logCombatAction } from '../actions/combat-action-log.mjs';
 import { DEFAULT_ACTION_TAGS, reloadTags } from '../action-tags.mjs';
 import { shootsFromHip } from '../hip-fire.mjs';
 import { keepAimFor } from '../aim-action.mjs';
@@ -144,7 +144,7 @@ function _buildModeSwitchSteps(weapon, line, mode) {
       });
     }
   }
-  if (line.enterCost?.enabled) {
+  if (line.enterCost?.enabled && state.activeLineId !== line.id) {
     steps.push({
       kind: 'enterLine',
       label: _t('SPACEHOLDER.WeaponV3.Chain.EnterLine', { name: line.name || _t('SPACEHOLDER.WeaponV3.Line.Default') }),
@@ -439,10 +439,12 @@ async function _spendStepAp(actor, step, combatant) {
  * @param {string} args.lineId
  * @param {string} args.modeId
  * @param {AttackChainStep[]} args.steps
+ * @param {Array<() => Promise<void>>} [args.later] collects the messages about the steps instead of sending them: the
+ *   steps are part of an attack that goes on, and are written on their own only if it comes to nothing
  * @param {number} [args.reserveAp] AP the caller still needs after the steps (the first shot), checked together with them
  * @returns {Promise<boolean>}
  */
-export async function executeAttackChain({ actor, weaponItem, token, lineId, modeId, steps, reserveAp = 0 }) {
+export async function executeAttackChain({ actor, weaponItem, token, lineId, modeId, steps, reserveAp = 0, later = null }) {
   await ensureCharacterApSynced(actor);
 
   // The first action of a round starts the actor's official turn (and refills the pool): that comes
@@ -461,7 +463,7 @@ export async function executeAttackChain({ actor, weaponItem, token, lineId, mod
     const paid = await _spendStepAp(actor, step, combatant);
     if (!paid.ok) return false;
     if (combatant && _isLoggedStep(step)) {
-      await logCombatAction({
+      const entry = {
         actor,
         tokenDoc: token?.document ?? null,
         actionId: `weaponChain.${step.kind}`,
@@ -475,8 +477,19 @@ export async function executeAttackChain({ actor, weaponItem, token, lineId, mod
         tags: step.tags ?? [],
         // Readying and a change of mode are part of the attack: they do not shake the aim.
         grantsStatus: AIM_KEEPING_STEPS.has(step.kind) ? STATUS_IDS.AIMING : '',
-      });
+      };
+      if (later) {
+        announceCombatAction(entry);
+        later.push(() => logCombatAction({ ...entry, announced: true }));
+      } else {
+        await logCombatAction(entry);
+      }
     }
+    const announceStep = async () => {
+      if (!(step.apCost > 0) || combatant) return;
+      if (later) later.push(() => _announceModeStep(actor, weaponItem, step));
+      else await _announceModeStep(actor, weaponItem, step);
+    };
 
     switch (step.kind) {
       case 'hold': {
@@ -491,7 +504,7 @@ export async function executeAttackChain({ actor, weaponItem, token, lineId, mod
         weapon.state.activeModeId = '';
         weapon.state.activeLineId = '';
         await persistWeaponData(weaponItem, weapon);
-        if (step.apCost > 0 && !combatant) await _announceModeStep(actor, weaponItem, step);
+        await announceStep();
         break;
       }
       case 'enterLine':
@@ -503,7 +516,7 @@ export async function executeAttackChain({ actor, weaponItem, token, lineId, mod
         weapon.state.activeModeId = modeId;
         await persistWeaponData(weaponItem, weapon);
         await keepAimFor(actor, { weaponUuid: weaponItem.uuid, lineId });
-        if (step.apCost > 0 && !combatant) await _announceModeStep(actor, weaponItem, step);
+        await announceStep();
         break;
       }
       case 'reload': {
@@ -778,9 +791,28 @@ export async function switchWeaponMode({ actor, weaponItem, lineId, modeId }) {
     const confirmed = await confirmAttackChain({ actor, steps: describeChainForConfirm(steps, 0), totalAp, title });
     if (!confirmed) return false;
   }
-  const switched = await executeAttackChain({ actor, weaponItem, token: null, lineId, modeId, steps });
-  if (switched) await aiming?.syncWeaponV3Attack?.({ weaponItem, lineId, modeId });
-  return switched;
+  // While aiming with this weapon the change is a part of the attack.
+  const attack = aiming?.holdAttack?.(weaponItem) ?? null;
+  if (!attack) return executeAttackChain({ actor, weaponItem, token: null, lineId, modeId, steps });
+  try {
+    const lineChanged = weapon.state?.activeLineId !== lineId;
+    const later = [];
+    const switched = await executeAttackChain({ actor, weaponItem, token: attack.token, lineId, modeId, steps, later });
+    if (!switched) {
+      for (const write of later) await write();
+      return false;
+    }
+    await aiming.syncWeaponV3Attack({ weaponItem, lineId, modeId });
+    aiming.recordModeSwitch(attack, {
+      lineName: lineChanged ? line.name || _t('SPACEHOLDER.WeaponV3.Line.Default') : '',
+      modeName: mode.name || _t('SPACEHOLDER.WeaponV3.Mode.Default'),
+      apCost: totalAp,
+      baseApCost: steps.reduce((sum, s) => sum + Math.max(0, Number(s.baseApCost ?? s.apCost) || 0), 0),
+    }, later);
+    return true;
+  } finally {
+    aiming.releaseAttack(attack);
+  }
 }
 
 /**

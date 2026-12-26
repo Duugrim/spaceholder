@@ -100,18 +100,20 @@ export function normalizeHitResistanceMod(raw) {
 }
 
 /**
- * @param {{ states?: Iterable<string>, modifier?: unknown, moving?: number|null, cover?: number|null, prone?: number|null }} [args]
+ * @param {{ states?: Iterable<string>, modifier?: unknown, moving?: number|null, cover?: number|null, prone?: number|null, seen?: boolean }} [args]
  *   ids of the actor's statuses (those not in {@link HIT_RESISTANCE_STATES} are ignored), the actor's flat modifier,
  *   what «moving», «in cover» and «prone» give against this shot (none — the number of the table). `cover` counts
- *   whether the status is on or not: 0 — not in cover
+ *   whether the status is on or not: 0 — not in cover. `seen`: the target sees the shooter; «combat-ready» is nothing
+ *   against one it does not see
  * @returns {{ value: number, base: number, modifier: number, states: string[], stateValues: Record<string, number> }}
  *   `value` is never below 0; `states` are the ones that count, at most one of each source
  */
-export function computeHitResistance({ states = [], modifier = 0, moving = null, cover = null, prone = null } = {}) {
+export function computeHitResistance({ states = [], modifier = 0, moving = null, cover = null, prone = null, seen = true } = {}) {
   const active = new Set(states);
   if (cover > 0) active.add(STATUS_IDS.COVER);
   else if (cover === 0) active.delete(STATUS_IDS.COVER);
   if (prone === 0) active.delete(STATUS_IDS.PRONE);
+  if (!seen) active.delete(STATUS_IDS.COMBAT_READY);
   const ofShot = { [STATUS_IDS.MOVING]: moving, [STATUS_IDS.COVER]: cover, [STATUS_IDS.PRONE]: prone };
   const valueOf = (id) => ofShot[id] ?? HIT_RESISTANCE_STATES[id];
   const stateValues = {};
@@ -128,22 +130,24 @@ export function computeHitResistance({ states = [], modifier = 0, moving = null,
 /**
  * How hard an actor is to hit right now: its statuses that count as states plus its flat modifier.
  * @param {{ statuses?: Iterable<string>, system?: { hitResistanceMod?: unknown } }|null|undefined} actor
- * @param {{ moving?: number|null, cover?: number|null, prone?: number|null }} [options] what the states give against
+ * @param {{ moving?: number|null, cover?: number|null, prone?: number|null, seen?: boolean }} [options] what the states give against
  *   this shot, see {@link computeHitResistance}
  * @returns {ReturnType<typeof computeHitResistance>} an actor-less token has no resistance
  */
-export function hitResistanceOfActor(actor, { moving = null, cover = null, prone = null } = {}) {
+export function hitResistanceOfActor(actor, { moving = null, cover = null, prone = null, seen = true } = {}) {
   return computeHitResistance({
     states: actor?.statuses ?? [],
     modifier: actor?.system?.hitResistanceMod,
     moving,
     cover,
     prone,
+    seen,
   });
 }
 
 /**
- * The resistance to show without a shooter: what a run and a cover give depends on who shoots, so it is a range.
+ * The resistance to show without a shooter: what readiness, a run and a cover give depends on who shoots, so it is a
+ * range.
  * @param {Parameters<typeof hitResistanceOfActor>[0]} actor
  * @param {boolean} [hasPath] the target has run this turn
  * @param {boolean} [byCover] there is a cover by the target: it may hide it from the shooter or not
@@ -151,9 +155,10 @@ export function hitResistanceOfActor(actor, { moving = null, cover = null, prone
  */
 export function hitResistanceRange(actor, hasPath = false, byCover = false) {
   const { min, max } = MOVING_RESISTANCE_RANGE;
-  const at = (moving, cover, prone = null) => hitResistanceOfActor(actor, { moving: hasPath ? moving : null, cover, prone }).value;
+  const at = (moving, cover, prone = null, seen = true) => (
+    hitResistanceOfActor(actor, { moving: hasPath ? moving : null, cover, prone, seen }).value);
   // Off the line of fire the cover gives nothing, unless the status is hung by hand.
-  return { min: at(min, null, 0), max: Math.max(at(max, null), byCover ? at(max, COVER_RESISTANCE_RANGE.max) : 0) };
+  return { min: at(min, null, 0, false), max: Math.max(at(max, null), byCover ? at(max, COVER_RESISTANCE_RANGE.max) : 0) };
 }
 
 /** What comes of a projectile that touched a hitbox. */
@@ -184,15 +189,17 @@ export function judgeShot(confidence, resistance) {
  *   confidence: number|null|undefined,
  *   resistanceFor: (tokenObject: any, options?: { cover?: number|null }) => ReturnType<typeof computeHitResistance>,
  *   coverFor?: (collision: object) => ReturnType<typeof import('./cover.mjs').coverOnLine>,
- *   throughCover?: boolean
- * }} args `confidence` null/undefined — the shot carries no confidence (AoE, debug shots): no judging
+ *   throughCover?: boolean,
+ *   bonusFor?: (collision: object) => number
+ * }} args `confidence` null/undefined — the shot carries no confidence (AoE, debug shots): no judging; `bonusFor`:
+ *   what the way the ray meets this token adds to the confidence (the bullseye of automatic fire)
  * @returns {((collision: { object?: any }) => { pass: boolean, details: object, cover?: object })|null} `null` when
  *   there is nothing to judge with
  */
-export function createTokenJudge({ confidence, resistanceFor, coverFor = null, throughCover = false }) {
+export function createTokenJudge({ confidence, resistanceFor, coverFor = null, throughCover = false, bonusFor = null }) {
   if (confidence == null || !Number.isFinite(Number(confidence)) || typeof resistanceFor !== 'function') return null;
-  const shotConfidence = Number(confidence);
   return (collision) => {
+    const shotConfidence = Number(confidence) + (Number(bonusFor?.(collision)) || 0);
     const line = coverFor?.(collision) ?? null;
     let resistance = resistanceFor(collision?.object, { cover: line ? coverResistance(line.share) : null });
     let verdict = judgeShot(shotConfidence, resistance.value);

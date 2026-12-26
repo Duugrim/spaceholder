@@ -321,7 +321,7 @@ export async function commitTransaction({ operations = [], meta = {} } = {}) {
         .filter((o) => o.documentUuid && o.path.startsWith("system."));
       if (!ops.length) return { ok: false, error: "No valid operations" };
       const transactionId = _randomId();
-      return mgr.requestLedgerCommitFromClient({
+      return await mgr.requestLedgerCommitFromClient({
         transactionId,
         operations: ops,
         meta: { ...meta, combatId: ledgerTarget.combat.id },

@@ -13,6 +13,7 @@ import { applyPush, pushThresholdOf } from './push.mjs';
 import {
   AP_PER_SECOND,
   FIRE_MODES,
+  modeConfidenceMod,
   resolveModeCritEffect,
   applyDamageModifiers,
   buildProjectileFromDamageEntries,
@@ -38,7 +39,7 @@ import { announceCombatAction, beginCombatAction } from './actions/combat-action
 import { reportAttack } from './actions/attack-report.mjs';
 import { shotApCost } from './weapon/attack-chain.mjs';
 import { skillSway, swayRadius, weaponSkillLevels, weaponSkillOf } from './weapon/weapon-skill.mjs';
-import { addShot, createAttackLog, formatNumber } from './weapon/attack-log.mjs';
+import { addModeSwitch, addShot, createAttackLog, formatNumber } from './weapon/attack-log.mjs';
 import { classifyBodyResult, worseBodyResult } from './weapon/hit-result.mjs';
 import {
   normalizeTrajectoryKind,
@@ -51,7 +52,7 @@ import { totalApplicationsDamage } from './walls/wall-penetration.mjs';
 import { MIN_CARRY_DAMAGE, clockToHitFace } from './hit-luck.mjs';
 import { computeShotConfidence } from './shot-confidence.mjs';
 import { pushOfProjectile } from './stability.mjs';
-import { CRIT_EFFECTS, computeHitQuality, getHitQualityConfig, localizeHitQualityTier } from './hit-quality.mjs';
+import { CRIT_CONFIDENCE_BONUS, CRIT_EFFECTS, computeHitQuality, getHitQualityConfig, localizeHitQualityTier } from './hit-quality.mjs';
 import { isPartAlive } from './anatomy-groups.mjs';
 import { GM_ACTION_TYPES } from './gm-actions/gm-action-handlers.mjs';
 import { composeProjectileApplications } from '../documents/item.mjs';
@@ -230,12 +231,19 @@ function _stateReason(id, value, { signed = false } = {}) {
   return `${name} ${signed && n > 0 ? '+' : ''}${n < 0 ? `\u2212${-n}` : n}`;
 }
 
+/** A number with its sign, a real minus. */
+function _signed(value) {
+  const n = Number(value) || 0;
+  return n < 0 ? `\u2212${-n}` : `+${n}`;
+}
+
 /**
  * Luck from the technical line vs the token pointer. Arcs no longer jitter
  * the shot direction. Clamped-behind shots are always red. `confidence` is the zone as a number
  * with what the shooter's states add (`computeShotConfidence`): the shot flies past a token whose hit resistance is greater, and hits it with a penalty when equal.
+ * `modeMod` is what the fire mode adds (`modeConfidenceMod`: automatic fire is less sure).
  */
-function _sampleShotLuck(token, lineDeg, ergo = null, clamped = false) {
+function _sampleShotLuck(token, lineDeg, ergo = null, clamped = false, modeMod = 0) {
   const { zones } = resolveAimingArcZones(token?.actor, ergo);
   const pointerDeg = _pointerDeg(token);
   const deltaFromPointer = _normalizeAngleDeltaDeg(lineDeg, pointerDeg);
@@ -244,6 +252,7 @@ function _sampleShotLuck(token, lineDeg, ergo = null, clamped = false) {
   const labelIndex = clamped ? 4 : zoneIndex;
   const confidence = computeShotConfidence(zone, token?.actor?.statuses);
   const reasons = confidence.states.map(({ id, value }) => _stateReason(id, value, { signed: true }));
+  if (modeMod) reasons.push(game.i18n.format('SPACEHOLDER.AimingManager.Messages.ConfidenceSeries', { value: _signed(modeMod) }));
   const steps = aimStepsOf(token?.actor);
   if (steps) reasons.push(game.i18n.format('SPACEHOLDER.Aim.Steps', { steps }));
   const zoneLabel = [game.i18n?.localize?.(_zoneKeyByIndex(labelIndex)) ?? zone, ...reasons].join(', ');
@@ -251,7 +260,7 @@ function _sampleShotLuck(token, lineDeg, ergo = null, clamped = false) {
     zone,
     zoneIndex,
     zoneLabel,
-    confidence: confidence.value,
+    confidence: confidence.value + modeMod,
     lineDeg: Number(lineDeg) || 0,
     pointerDeg,
     clamped: !!clamped,
@@ -1079,11 +1088,11 @@ export class AimingManager {
     return Math.atan2(dy, dx) * (180 / Math.PI);
   }
 
-  _currentShotLuck() {
+  _currentShotLuck({ modeMod = 0 } = {}) {
     if (_normalizeAimingType(this.currentOptions?.type) !== 'standard') return null;
     const lineDeg = this._getCurrentDirection();
     const clamped = !!this._standardState?.clamped;
-    return _sampleShotLuck(this.currentToken, lineDeg, this._aimingErgo, clamped);
+    return _sampleShotLuck(this.currentToken, lineDeg, this._aimingErgo, clamped, modeMod);
   }
 
   /**
@@ -1149,23 +1158,55 @@ export class AimingManager {
    * @param {{weaponItem?: Item, eff?: object}} [weaponCtx] the v3 weapon context of the shot, if any
    */
   _attackSession(weaponCtx = null) {
-    if (this._attack) return this._attack;
+    this._attack ??= this._startAttack(weaponCtx);
+    const { log } = this._attack;
+    const eff = weaponCtx?.eff ?? null;
+    // A change of the mode may come before the first shot: the log is named after the mode of the shot.
+    if (eff && !this._attack.modeNamed) {
+      this._attack.modeNamed = true;
+      log.lineName = eff.line?.name ?? '';
+      log.modeName = eff.mode?.name ?? '';
+      log.fireMode = eff.mode?.fireMode ?? '';
+    }
+    return this._attack;
+  }
+
+  /** @private */
+  _startAttack(weaponCtx) {
     const token = this.currentToken;
     const actor = token?.actor ?? null;
     const weaponItem = weaponCtx?.weaponItem ?? null;
-    const eff = weaponCtx?.eff ?? null;
     const log = createAttackLog({
       actor: { uuid: actor?.uuid, name: actor?.name },
       token: { uuid: token?.document?.uuid, name: token?.name },
       weapon: weaponItem
         ? { uuid: weaponItem.uuid, name: weaponItem.name }
         : { name: this.currentOptions?.actionName ?? '' },
-      lineName: eff?.line?.name,
-      modeName: eff?.mode?.name,
-      fireMode: eff?.mode?.fireMode,
     });
-    this._attack = { log, actor, token, inFlight: 0, closing: false };
-    return this._attack;
+    return { log, actor, token, inFlight: 0, closing: false, modeNamed: false, ownRows: [] };
+  }
+
+  /**
+   * Keep the attack with a weapon open while something that belongs to it goes on; `releaseAttack` lets it go.
+   * @param {Item} weaponItem
+   * @returns {object|null} the attack, `null`: this weapon is not being aimed
+   */
+  holdAttack(weaponItem) {
+    if (!this.isAiming || this.currentOptions?.weaponV3?.weaponItemUuid !== weaponItem.uuid) return null;
+    const session = this._attackSession({ weaponItem });
+    session.inFlight += 1;
+    return session;
+  }
+
+  /**
+   * The mode of fire was changed in the middle of the attack.
+   * @param {object} session what `holdAttack` gave
+   * @param {{ lineName: string, modeName: string, apCost: number, baseApCost: number }} entry
+   * @param {Array<() => Promise<void>>} ownRows write the change as an action of its own, if nothing is shot
+   */
+  recordModeSwitch(session, entry, ownRows) {
+    addModeSwitch(session.log, entry);
+    session.ownRows.push(...ownRows);
   }
 
   /**
@@ -1178,8 +1219,8 @@ export class AimingManager {
     if (session.inFlight <= 0) void this._flushAttack(session);
   }
 
-  /** A shot of the session has landed (or failed); report the attack if it was waiting for it. @private */
-  _releaseShot(session) {
+  /** A shot of the session has landed (or failed), a change of the mode is over; report the attack if it was waiting for it. */
+  releaseAttack(session) {
     session.inFlight -= 1;
     if (session.closing && session.inFlight <= 0) void this._flushAttack(session);
   }
@@ -1189,6 +1230,7 @@ export class AimingManager {
     if (session.flushed) return;
     session.flushed = true;
     try {
+      if (!session.log.shots.length) for (const write of session.ownRows) await write();
       await reportAttack(session.log, { actor: session.actor, token: session.token });
     } catch (error) {
       console.error('AimingManager: could not report the attack', error);
@@ -1446,11 +1488,12 @@ export class AimingManager {
    * @private
    * @param {{log: object}} session
    * @param {ReturnType<AimingManager['_collectRay']>[]} rays
-   * @param {{apCost?: number, baseApCost?: number}} [cost]
+   * @param {{at?: number, apCost?: number, baseApCost?: number}} [cost] `at`: when the trigger was pulled
    */
-  _logShot(session, rays, { apCost = 0, baseApCost = apCost } = {}) {
+  _logShot(session, rays, { at, apCost = 0, baseApCost = apCost } = {}) {
     const first = rays[0] ?? {};
     return addShot(session.log, {
+      at,
       apCost,
       baseApCost,
       rays: rays.length,
@@ -1523,7 +1566,7 @@ export class AimingManager {
 
       // Не останавливаем прицеливание автоматически - пользователь может продолжить
     } finally {
-      this._releaseShot(session);
+      this.releaseAttack(session);
     }
   }
 
@@ -1629,6 +1672,7 @@ export class AimingManager {
       }
       session = this._attackSession(ctx);
       session.inFlight += 1;
+      const firedAt = Date.now();
 
       const preflight = await preflightLineShotReadiness(actor, weapon, lineId);
       if (!preflight.ready) {
@@ -1729,7 +1773,8 @@ export class AimingManager {
 
       // --- Направление: техлиния + удачность дуги + веер + per-ray spread ---
       const baseDirection = this._getCurrentDirection();
-      const luck = this._currentShotLuck();
+      const luck = this._currentShotLuck({ modeMod: modeConfidenceMod(eff.mode, { first }) });
+      const critEffect = resolveModeCritEffect(eff.mode);
       const coneDirs = multishot.enabled && multishot.count > 1
         ? uniformConeDirections(baseDirection, multishot.count, multishot.coneDegrees)
         : [baseDirection];
@@ -1755,6 +1800,7 @@ export class AimingManager {
         const uid = shotManager.createShot(token, payload, direction, {
           penetration,
           confidence: luck?.confidence ?? null,
+          critConfidence: critEffect === CRIT_EFFECTS.CONFIDENCE ? CRIT_CONFIDENCE_BONUS : 0,
           projectileSpeed: projectile?.speed ?? 0,
         });
         this._attachShotDiagnostics(uid, {
@@ -1772,7 +1818,7 @@ export class AimingManager {
         projectile,
         weaponItem,
         ammoItem: firstRound,
-        critEffect: resolveModeCritEffect(eff.mode),
+        critEffect,
         aim,
         singleShot: eff.mode.fireMode === FIRE_MODES.SINGLE,
       }, { coneDegrees: multishot.enabled ? multishot.coneDegrees : 0 });
@@ -1780,14 +1826,14 @@ export class AimingManager {
       const projectileName = String(firstRound?.name || weaponItem?.name || '');
       const rays = uids.map((uid, i) => this._collectRay(uid, volleyImpacts[i], { autoRender, projectile: projectileName }));
       this._showPenetration(rays, { broadcast: autoRender });
-      this._logShot(session, rays, { apCost, baseApCost });
+      this._logShot(session, rays, { at: firedAt, apCost, baseApCost });
 
       // Камера осталась пустой без автоподачи → серия прерывается затвором.
       if (consumed.needsBolt) return false;
       return true;
     } finally {
       this._fireBusy = false;
-      if (session) this._releaseShot(session);
+      if (session) this.releaseAttack(session);
     }
   }
 

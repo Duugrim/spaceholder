@@ -1,0 +1,6 @@
+{{!-- Шкала заряда. Контекст: gauge — см. buildGauge (module/helpers/charge-gauge.mjs); vertical — столбцом --}}
+<span class="spaceholder-gauge spaceholder-gauge--{{gauge.style}}{{#if vertical}} spaceholder-gauge--vertical{{/if}}" style="--sh-gauge-pitch: {{gauge.pitch}};{{#if gauge.color}} --sh-gauge-color: {{gauge.color}};{{/if}}">
+  {{#each gauge.lanes as |lane|}}
+    <span class="spaceholder-gauge__lane" style="--sh-gauge-slots: {{lane.slots}}; --sh-gauge-share: {{lane.share}}; --sh-gauge-percent: {{lane.percent}};"><span class="spaceholder-gauge__fill"></span></span>
+  {{/each}}
+</span>

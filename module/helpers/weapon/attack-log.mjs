@@ -9,13 +9,16 @@
  *
  * Shape:
  * - `AttackLog`: `{ v, id, startedAt, endedAt, actorUuid, actorName, tokenUuid, tokenName, weaponUuid,
- *   weaponName, lineName, modeName, fireMode, shots: ShotEntry[] }`
+ *   weaponName, lineName, modeName, fireMode, shots: ShotEntry[], switches: ModeSwitch[] }` — the line and the mode are
+ *   those of the first shot
  * - `ShotEntry`: one trigger pull — `{ n, at, apCost, baseApCost, rays, luck, spread, passes: string[], misses: Miss[],
  *   impacts: Impact[], ids: string[], records: ShotRecord[], tracks: PenetrationTrack[] }` — a
  *   multishot volley is several rays of one shot, `ids` their ids (`shot_…`; the penetration view opens by one
  *   of them); `records` are the rays' trails (`shot-trail.mjs`), kept for redrawing;
  *   `tracks` are the rays' penetration tracks (`damage/penetration-track.mjs`: the layers the projectile went
  *   through and what became of its energy in each), keyed by the same shot id as the trail record
+ * - `ModeSwitch`: the mode of fire changed in the middle of the attack: `{ at, lineName, modeName, apCost, baseApCost }`;
+ *   `at` puts it between the shots (`attackSegments`), `lineName` is empty while the line stays the same
  * - `Impact`: one token the shot reached: `{ tokenUuid, name, kind: 'line'|'area', outcome:
  *   'hit'|'area'|'pass', shotId, clock, centrality, energyScale, quality: 'crit'|'full'|'glancing', qualityLabel,
  *   crit, picked, aim, aimedPart, drift, coverage, coverageMode, effectScale, partName, organs: string[], damage: [{type, amount}],
@@ -94,7 +97,37 @@ export function createAttackLog(meta = {}) {
     modeName: toText(meta.modeName),
     fireMode: toText(meta.fireMode),
     shots: [],
+    switches: [],
   };
+}
+
+/**
+ * Append a change of the mode of fire.
+ * @param {object} log AttackLog
+ * @param {{ at?: number, lineName?: string, modeName?: string, apCost?: number, baseApCost?: number }} entry
+ */
+export function addModeSwitch(log, entry = {}) {
+  log.switches.push({
+    at: toNumber(entry.at, Date.now()),
+    lineName: toText(entry.lineName),
+    modeName: toText(entry.modeName),
+    apCost: Math.max(0, toNumber(entry.apCost)),
+    baseApCost: Math.max(0, toNumber(entry.baseApCost, entry.apCost)),
+  });
+}
+
+/**
+ * The attack cut at the changes of the mode of fire: the shots before the first one, then each change with the shots
+ * after it.
+ * @param {object} log
+ * @returns {Array<{ modeSwitch: object|null, shots: object[] }>}
+ */
+export function attackSegments(log) {
+  const shots = log?.shots ?? [];
+  const switches = log?.switches ?? [];
+  const segments = [null, ...switches].map((modeSwitch) => ({ modeSwitch, shots: [] }));
+  for (const shot of shots) segments[switches.filter((entry) => entry.at <= shot.at).length].shots.push(shot);
+  return segments;
 }
 
 /**
@@ -169,16 +202,16 @@ export function missedTargets(shot) {
 }
 
 /**
- * AP of the whole attack: what was charged and what it would have cost without the actor's action speed.
+ * AP of the whole attack, changes of the mode included: what was charged and what it would have cost without the actor's action speed.
  * @param {object} log
  * @returns {{ ap: number, baseAp: number }}
  */
 export function attackApTotals(log) {
   let ap = 0;
   let baseAp = 0;
-  for (const shot of log?.shots ?? []) {
-    ap += Math.max(0, toNumber(shot.apCost));
-    baseAp += Math.max(0, toNumber(shot.baseApCost, shot.apCost));
+  for (const entry of [...(log?.shots ?? []), ...(log?.switches ?? [])]) {
+    ap += Math.max(0, toNumber(entry.apCost));
+    baseAp += Math.max(0, toNumber(entry.baseApCost, entry.apCost));
   }
   return { ap, baseAp };
 }

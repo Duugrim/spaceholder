@@ -306,6 +306,7 @@ export class LockpickMinigameApp extends foundry.applications.api.HandlebarsAppl
       this._pushTimer = null;
       void this._pushRunState(status).catch((err) => {
         console.warn('SpaceHolder | lockpick sync failed', err);
+        ui.notifications.warn(err.message);
         void this._resyncFromMessage();
       });
     }, 80);

@@ -10,7 +10,7 @@ export const ItemPilesShApi = {
    * @returns {Promise<{tokenId: string | null, actorId: string | null}>}
    */
   async createItemPile(params = {}) {
-    return executeItemPilesShAsGm(ITEM_PILES_SH.SOCKET_ACTION_CREATE_PILE, params);
+    return executeItemPilesShAsGm(ITEM_PILES_SH.ACTION_CREATE_PILE, params);
   },
 
   /**
@@ -19,26 +19,26 @@ export const ItemPilesShApi = {
    * @returns {Promise<object>}
    */
   async dropData(params = {}) {
-    return executeItemPilesShAsGm(ITEM_PILES_SH.SOCKET_ACTION_DROP_ITEM, params);
+    return executeItemPilesShAsGm(ITEM_PILES_SH.ACTION_DROP_ITEM, params);
   },
 
   async transferItem(params = {}) {
-    return executeItemPilesShAsGm(ITEM_PILES_SH.SOCKET_ACTION_TRANSFER_ITEM, params);
+    return executeItemPilesShAsGm(ITEM_PILES_SH.ACTION_TRANSFER_ITEM, params);
   },
 
   async transferAll(params = {}) {
-    return executeItemPilesShAsGm(ITEM_PILES_SH.SOCKET_ACTION_TRANSFER_ALL, params);
+    return executeItemPilesShAsGm(ITEM_PILES_SH.ACTION_TRANSFER_ALL, params);
   },
 
   async splitItem(params = {}) {
-    return executeItemPilesShAsGm(ITEM_PILES_SH.SOCKET_ACTION_SPLIT_ITEM, params);
+    return executeItemPilesShAsGm(ITEM_PILES_SH.ACTION_SPLIT_ITEM, params);
   },
 
   async openPile(params = {}) {
-    return executeItemPilesShAsGm(ITEM_PILES_SH.SOCKET_ACTION_OPEN_PILE, params);
+    return executeItemPilesShAsGm(ITEM_PILES_SH.ACTION_OPEN_PILE, params);
   },
 
   async canOpenPile(params = {}) {
-    return executeItemPilesShAsGm(ITEM_PILES_SH.SOCKET_ACTION_OPEN_PILE, params);
+    return executeItemPilesShAsGm(ITEM_PILES_SH.ACTION_OPEN_PILE, params);
   },
 };

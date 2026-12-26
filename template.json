@@ -31,6 +31,7 @@
       "speedMps": 3,
       "massKg": 80,
       "footing": 1,
+      "viewAngle": 180,
       "params": {
         "gravity": 1,
         "awarenessMult": 0.5,
@@ -113,6 +114,7 @@
       "equipped": false,
       "held": false,
       "quickAccess": false,
+      "gauge": { "style": "", "color": "" },
       "anatomyId": null,
       "coveredParts": [],
       "containerHostId": "",

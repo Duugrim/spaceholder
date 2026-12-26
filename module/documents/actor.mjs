@@ -1,3 +1,4 @@
+import { viewAngleOf } from '../helpers/field-of-view.mjs';
 import { anatomyManager, resolveBodyPartDisplayName, resolveInnerDisplayName } from '../anatomy-manager.mjs';
 import { getMaxApFromAbilities } from '../helpers/actions/transaction-ledger.mjs';
 import { resolveCoverageEntryToActorSlots, coverageEntryMatchesSlotFace } from '../helpers/body-part-coverage.mjs';
@@ -199,6 +200,8 @@ export class SpaceHolderActor extends Actor {
       stability: computeStability({
         massKg: systemData.massKg, footing: systemData.footing, loadKg: derived.loadKg, gravity: derived.gravity,
       }),
+      /** How wide it sees around the pointer of its token, degrees. */
+      viewAngle: viewAngleOf(systemData.viewAngle, abilities.per),
     };
   }
 

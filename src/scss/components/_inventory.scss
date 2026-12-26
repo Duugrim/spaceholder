@@ -237,51 +237,6 @@
     width: auto;
   }
 
-  .inventory-preview-gauge__track {
-    width: 100%;
-    background: rgba(0, 0, 0, 0.35);
-    border: 1px solid var(--sh-border);
-    border-radius: 4px;
-    overflow: hidden;
-  }
-
-  .inventory-preview-gauges--vertical .inventory-preview-gauge__track {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    width: 100%;
-    min-height: 80px;
-    height: 100%;
-  }
-
-  .inventory-preview-gauges--horizontal .inventory-preview-gauge__track {
-    height: 8px;
-    min-height: 8px;
-  }
-
-  .inventory-preview-gauge__fill {
-    background: linear-gradient(
-      to top,
-      var(--sh-accent-strong) 0%,
-      rgba(143, 185, 143, 0.85) 100%
-    );
-  }
-
-  .inventory-preview-gauges--vertical .inventory-preview-gauge__fill {
-    width: 100%;
-    height: calc(var(--sh-gauge-percent, 0) * 100%);
-  }
-
-  .inventory-preview-gauges--horizontal .inventory-preview-gauge__fill {
-    height: 100%;
-    width: calc(var(--sh-gauge-percent, 0) * 100%);
-    background: linear-gradient(
-      to right,
-      var(--sh-accent-strong) 0%,
-      rgba(143, 185, 143, 0.85) 100%
-    );
-  }
-
   .inventory-preview-gauge-overflow {
     display: flex;
     align-items: center;

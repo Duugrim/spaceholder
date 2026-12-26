@@ -46,14 +46,18 @@ export const HIT_QUALITY_TIER = Object.freeze({
 
 /**
  * What a critical hit does, set per fire mode (`mode.critEffect`): a single shot picks the body
- * part, an automatic burst does nothing special (yet). `DEFAULT` = decided by the fire mode, see
+ * part, automatic fire gets `CRIT_CONFIDENCE_BONUS` back. `DEFAULT` = decided by the fire mode, see
  * `weapon-model.mjs` `resolveModeCritEffect`.
  */
 export const CRIT_EFFECTS = Object.freeze({
   DEFAULT: 'default',
   NONE: 'none',
   PICK_PART: 'pickPart',
+  CONFIDENCE: 'confidence',
 });
+
+/** What the crit effect `CONFIDENCE` adds to the confidence of a shot that goes into the bullseye. */
+export const CRIT_CONFIDENCE_BONUS = 1;
 
 export const CRIT_EFFECT_LIST = Object.freeze(Object.values(CRIT_EFFECTS));
 

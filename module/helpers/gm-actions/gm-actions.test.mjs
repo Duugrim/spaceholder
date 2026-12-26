@@ -382,6 +382,21 @@ let queuedWorld;
   assert('17e: a failed late run marks the leftover as failed and removes it', !(r.id in w.queues.p1) && w.messages.m.flags[r.id] === GM_ACTION_STATUS.FAILED, { q: w.queues.p1, f: w.messages.m.flags });
 }
 
+// ---- 18. an action that does not wait ----------------------------------------------------
+{
+  const w = createWorld({ users }); const gm = w.addClient('gm'); const p1 = w.addClient('p1');
+  for (const c of [gm, p1]) c.manager.register('loot', { queue: false, handler: async () => ({ taken: 1 }) });
+  const refused = async () => p1.manager.request('loot', {}, { ackTimeoutMs: 20 }).then(() => null, (e) => e.name);
+  w.activeGM = null;
+  assert('18: no GM — refused at once, nothing parked', (await refused()) === 'GmActionOfflineError' && !Object.keys(w.queues.p1 ?? {}).length, w.queues.p1);
+  w.activeGM = 'gm';
+  const r = await p1.manager.request('loot', {});
+  assert('18: a GM online does it as usual', r.status === 'done' && r.result.taken === 1, r);
+  w.delayTo.gm = 80;
+  assert('18: a GM who does not answer — refused, nothing parked', (await refused()) === 'GmActionOfflineError' && !Object.keys(w.queues.p1 ?? {}).length, w.queues.p1);
+  await sleep(120);
+}
+
 // ---- 16. non-GMs cannot process the queue -----------------------------------------------
 {
   const w = createWorld({ users }); const p1 = w.addClient('p1');

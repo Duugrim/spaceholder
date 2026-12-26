@@ -1,0 +1,38 @@
+{{!-- The «Free action» window: the last ones, the saved ones, the fields of a new one. Context: groups, uid. --}}
+<div class="spaceholder-free-action-dialog">
+  {{#each groups as |group|}}
+    <div class="spaceholder-free-action-dialog__field">
+      <span class="spaceholder-free-action-dialog__label">{{group.label}}</span>
+      <div class="spaceholder-free-action-dialog__list">
+        {{#each group.rows as |row|}}
+          <div class="spaceholder-free-action-dialog__row">
+            <button type="button" class="spaceholder-free-action-dialog__repeat" data-free-action="repeat" data-id="{{row.id}}"
+              {{#if row.description}}data-tooltip="{{row.description}}"{{/if}}>
+              <span class="spaceholder-free-action-dialog__name">{{row.name}}</span>
+              <span class="spaceholder-free-action-dialog__cost">{{row.cost}}</span>
+            </button>
+            <button type="button" class="spaceholder-free-action-dialog__star" data-free-action="star" data-id="{{row.id}}"
+              aria-pressed="{{#if row.isSaved}}true{{else}}false{{/if}}"
+              data-tooltip="{{localize 'SPACEHOLDER.ActionsSystem.FreeAction.Save'}}"
+              aria-label="{{localize 'SPACEHOLDER.ActionsSystem.FreeAction.Save'}}">
+              <i class="{{#if row.isSaved}}fa-solid{{else}}fa-regular{{/if}} fa-star" aria-hidden="true"></i>
+            </button>
+          </div>
+        {{/each}}
+      </div>
+    </div>
+  {{/each}}
+
+  <div class="spaceholder-free-action-dialog__field">
+    <label class="spaceholder-free-action-dialog__label" for="{{uid}}-name">{{localize 'SPACEHOLDER.ActionsSystem.FreeAction.FieldName'}}</label>
+    <input class="spaceholder-free-action-dialog__input" id="{{uid}}-name" name="name" type="text" autocomplete="off" />
+  </div>
+  <div class="spaceholder-free-action-dialog__field">
+    <label class="spaceholder-free-action-dialog__label" for="{{uid}}-desc">{{localize 'SPACEHOLDER.ActionsSystem.FreeAction.FieldDescription'}}</label>
+    <textarea class="spaceholder-free-action-dialog__input" id="{{uid}}-desc" name="description" rows="3"></textarea>
+  </div>
+  <div class="spaceholder-free-action-dialog__field spaceholder-free-action-dialog__field--ap">
+    <label class="spaceholder-free-action-dialog__label" for="{{uid}}-ap">{{localize 'SPACEHOLDER.ActionsSystem.FreeAction.FieldApCost'}}</label>
+    <input class="spaceholder-free-action-dialog__input" id="{{uid}}-ap" name="apCost" type="number" step="1" min="0" value="0" />
+  </div>
+</div>
